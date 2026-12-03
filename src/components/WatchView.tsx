@@ -7,6 +7,7 @@ import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
 import { Bank } from './Bank';
+import { Consumables } from './Consumables';
 
 /** Statuses offered in the palette, in a useful order (wounds are all the same: wound1 stands for them). */
 const PALETTE = ['drunk', 'drugged', 'tamer_guard_1', 'tamer_guard_2', 'immune', 'good_smell', 'hungover', 'addict', 'terror', 'wound1', 'healed', 'infection', 'thirst1', 'thirst2'];
@@ -56,7 +57,10 @@ export function WatchView({ plan, dispatch, onDetails, onEditCitizen, onEditBank
           </section>
         </div>
         <aside className="side">
-          <Bank plan={plan} onEdit={onEditBank} dispatch={dispatch} />
+          <Bank plan={plan} onEdit={onEditBank} />
+        </aside>
+        <aside className="cons">
+          <Consumables plan={plan} dispatch={dispatch} />
         </aside>
       </div>
     </>

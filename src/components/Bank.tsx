@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { GAME, ITEMS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
-import { bankLeft, itemBonuses, itemDefense, reloadNeeds } from '../engine/rules';
+import { bankLeft, itemBonuses, itemDefense } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, Modal } from './common';
@@ -41,42 +41,7 @@ function SubHeader({ sub }: { sub: string }) {
   return <div className="sub-h"><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></div>;
 }
 
-/** Batteries, water… : stock in the bank against what tonight's watch would use up. */
-function Reloads({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
-  const { t, L } = useI18n();
-  const needs = reloadNeeds(plan);
-  return (
-    <div className="reloads" aria-label={t('reloadTitle')}>
-      <div className="sub-h" style={{ background: 'var(--strip)' }}>{t('reloadTitle')}</div>
-      {needs.map((n) => {
-        const r = RESOURCES.get(n.resource)!;
-        const left = n.stock - n.need;
-        const nights = n.need > 0 ? Math.floor(n.stock / n.need) : null;
-        return (
-          <div key={n.resource} className="reload-row">
-            <span className="slotimg"><img className="icon" src={img.item(r)} alt="" /></span>
-            <span className="nm">{L(r.label)}</span>
-            <span className="ctl">
-              <button type="button" className="gw-btn small" disabled={n.stock === 0} aria-label={`− ${L(r.label)}`} onClick={() => dispatch({ type: 'setStock', resource: n.resource, count: n.stock - 1 })}>−</button>
-              <input className="input" type="number" min={0} value={n.stock} aria-label={`${t('inBank')} : ${L(r.label)}`} onChange={(e) => dispatch({ type: 'setStock', resource: n.resource, count: Number(e.target.value) })} />
-              <button type="button" className="gw-btn small" aria-label={`+ ${L(r.label)}`} onClick={() => dispatch({ type: 'setStock', resource: n.resource, count: n.stock + 1 })}>+</button>
-            </span>
-            <span className="need" title={n.items.map((x) => `${L(ITEMS.get(x.id)!.label)} ×${x.count}`).join(', ')}>
-              {n.need > 0 ? <>−{n.need} → <b style={{ color: left < 0 ? 'var(--bad)' : 'var(--ok)' }}>{left}</b></> : <span className="muted">{t('reloadNone')}</span>}
-            </span>
-            {n.need > 0 && (
-              <span className="nights" style={{ color: left < 0 ? 'var(--bad)' : 'var(--strip-text)' }}>
-                {left < 0 ? t('reloadShort', { n: -left }) : t(nights === 1 ? 'reloadNight1' : 'reloadNights', { n: nights ?? 0 })}
-              </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function Bank({ plan, onEdit, dispatch }: { plan: Plan; onEdit: () => void; dispatch: (a: Action) => void }) {
+export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
   const { t } = useI18n();
   const left = bankLeft(plan);
   const groups = useMemo(() => groupItems(Object.keys(plan.bank), plan), [plan]);
@@ -87,8 +52,7 @@ export function Bank({ plan, onEdit, dispatch }: { plan: Plan; onEdit: () => voi
         <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('bank')}
         <span className="hint"><button type="button" className="gw-btn small" onClick={onEdit}>{t('bankEdit')}</button></span>
       </h2>
-      <Reloads plan={plan} dispatch={dispatch} />
-      <div className="muted" style={{ margin: '8px 0 6px' }}>{t('bankHint')} · {t('sortNote')}</div>
+      <div className="muted" style={{ margin: '0 0 6px' }}>{t('bankHint')} · {t('sortNote')}</div>
       <div className="gw-bank">
         {groups.length === 0 && <div className="muted">{t('bankEmpty')}</div>}
         {groups.map((g) => (

@@ -122,15 +122,20 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .bar { height: 8px; background: #2a1810; border: 1px solid #000; margin-top: 4px; }
 .bar > span { display: block; height: 100%; }
 
-.layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.layout .main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.layout .side { flex: 1 1 320px; min-width: 0; position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
-/* wide screens: fixed-width bank, everything else goes to the watch */
+/* watch | bank | consumables. Narrow: stacked. Medium: consumables under the watch. Wide: three columns. */
+.layout { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'side' 'cons'; }
+.layout .main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.layout .side { grid-area: side; min-width: 0; }
+.layout .cons { grid-area: cons; min-width: 0; }
 @media (min-width: 1100px) {
-  .layout { flex-wrap: nowrap; }
-  .layout .main { flex: 1 1 auto; }
-  .layout .side { flex: 0 0 clamp(340px, 24vw, 460px); }
+  .layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 24vw, 460px); grid-template-areas: 'main side' 'cons side'; }
+  .layout .side { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
 }
+@media (min-width: 1600px) {
+  .layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 21vw, 420px) clamp(300px, 17vw, 380px); grid-template-areas: 'main side cons'; }
+  .layout .cons { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
+}
+.cons-total { font-weight: 800; color: var(--warn); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 
 /* roster drawer */
 .drawer-btn {
@@ -197,20 +202,26 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 }
 .bank-group h3 .note { margin-left: auto; font-size: 11px; font-weight: 700; font-variant: normal; color: var(--soft); }
 .bank-sub { padding-left: 6px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
-.bank-sub .sub-h { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
-.bank-sub .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
+.bank-sub .sub-h, .reloads .sub-h { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
+.bank-sub .sub-h .note, .reloads .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
 .bank-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: rgba(60, 30, 15, .55); cursor: grab; }
 .bank-row.none { opacity: .45; filter: grayscale(1); cursor: default; }
 .bank-row .nm { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; font-variant: small-caps; }
 .bank-row .num { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .bank-row .left { min-width: 28px; text-align: right; font-size: 12px; font-weight: 900; }
 .reloads { display: flex; flex-direction: column; gap: 2px; border: 1px solid #efdba8; background: rgba(0, 0, 0, .2); padding: 4px; }
-.reload-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 4px; background: rgba(60, 30, 15, .55); font-size: 13px; }
-.reload-row .nm { flex: 1; min-width: 80px; font-weight: 700; font-variant: small-caps; }
+/* icon | name | −[n]+ | −need → left ; the "enough for N nights" line goes under the name */
+.reload-row {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 62px; column-gap: 6px; align-items: center;
+  padding: 2px 4px; background: rgba(60, 30, 15, .55); font-size: 13px;
+}
+.reload-row .nm { font-weight: 700; font-variant: small-caps; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reload-row .ctl { display: inline-flex; gap: 3px; align-items: center; }
-.reload-row .ctl .input { width: 48px; min-height: 24px; padding: 0 4px; }
-.reload-row .need { font-weight: 800; min-width: 64px; text-align: right; }
-.reload-row .nights { flex-basis: 100%; text-align: right; font-size: 11px; font-weight: 700; }
+.reload-row .ctl .gw-btn.small { min-height: 22px; padding: 0 6px; }
+.reload-row .ctl .input { width: 42px; min-height: 22px; padding: 0 4px; }
+.reload-row .need { font-weight: 800; text-align: right; white-space: nowrap; }
+.reload-row .nights { grid-column: 2 / -1; font-size: 11px; font-weight: 700; line-height: 1.1; }
+.cons-total { font-size: 13px; }
 .slotimg { width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px dotted var(--soft); background: var(--line); }
 
 /* modal */
@@ -254,6 +265,6 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 @media (max-width: 700px) {
   .gw-page { padding: 0 0 40px; }
   .gw-content { padding: 12px 8px; }
-  .layout .side { position: static; max-height: none; }
+  .layout .side, .layout .cons { position: static; max-height: none; }
   .cards { grid-template-columns: 1fr; }
 }

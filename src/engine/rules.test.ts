@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStatus, autoFill, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { addStatus, autoFill, consumption, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS } from '../data/game';
 import type { Citizen, Plan, Town } from './types';
 
@@ -95,6 +95,17 @@ describe('plan helpers', () => {
     expect(r['pile_#00'].stock).toBe(1);
     expect(r['water_#00'].need).toBe(1);
     expect(reloadNeeds({ ...plan, town: town({ armory: false }) }).every((x) => x.need === 0)).toBe(true);
+  });
+  it('consumption: single-use and breakable items carried tonight', () => {
+    const plan = {
+      version: 1, town: town(), citizens: [], season: {}, bank: { 'coffee_#00': 4, 'cutcut_#00': 1, 'shield_#00': 1 },
+      watch: [{ citizenId: 'a', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'shield_#00': 1 } }],
+    } as Plan;
+    const rows = Object.fromEntries(consumption(plan).map((r) => [r.id, r]));
+    expect(rows['coffee_#00']).toMatchObject({ fate: 'used', stock: 4, tonight: 2, after: 2, nights: 2 });
+    expect(rows['cutcut_#00']).toMatchObject({ fate: 'broken', tonight: 1, after: 0, nights: 1 });
+    expect(rows['shield_#00']).toBeUndefined(); // kept intact
+    expect(consumption({ ...plan, town: town({ armory: false }) }).every((r) => r.tonight === 0)).toBe(true);
   });
   it('statuses', () => {
     expect(addStatus(['drunk'], 'hungover')).toEqual(['hungover']);

@@ -259,6 +259,37 @@ export function reloadNeeds(plan: Plan): ReloadNeed[] {
   return [...out.values()];
 }
 
+export interface ConsumptionRow {
+  id: string;
+  /** used = destroyed after the watch, broken = must be repaired */
+  fate: 'used' | 'broken';
+  /** copies in the bank (assigned or not) */
+  stock: number;
+  /** copies the watch carries tonight, lost or broken if zombies get past the walls */
+  tonight: number;
+  /** usable copies left tomorrow in that case */
+  after: number;
+  /** nights the stock lasts if every night uses the same amount (null = not used tonight) */
+  nights: number | null;
+}
+
+/** Single-use and breakable items: what tonight's watch would cost, worst case. */
+export function consumption(plan: Plan): ConsumptionRow[] {
+  const carried: Record<string, number> = {};
+  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) carried[id] = (carried[id] ?? 0) + n;
+  const ids = new Set([...Object.keys(plan.bank), ...Object.keys(carried)]);
+  const rows: ConsumptionRow[] = [];
+  for (const id of ids) {
+    const it = ITEMS.get(id);
+    if (!it || (it.fate !== 'used' && it.fate !== 'broken')) continue;
+    const stock = plan.bank[id] ?? 0;
+    // without the Armory no night action runs, so nothing is used up
+    const tonight = plan.town.armory ? carried[id] ?? 0 : 0;
+    rows.push({ id, fate: it.fate, stock, tonight, after: stock - tonight, nights: tonight > 0 ? Math.floor(stock / tonight) : null });
+  }
+  return rows.sort((a, b) => b.tonight - a.tonight || a.id.localeCompare(b.id));
+}
+
 // ---------- status compatibility ----------
 const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['tamer_guard_1', 'tamer_guard_2'], ['healed', 'wound1', 'wound2', 'wound3', 'wound4', 'wound5', 'wound6']];
 
