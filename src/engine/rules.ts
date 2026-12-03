@@ -425,14 +425,20 @@ export function planForDay(plan: Plan, day: number): Plan {
   const members = plan.citizens.filter((c) => plan.season[c.id]?.includes(day)).map((c) => c.id);
   const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
   members.sort((a, b) => order(a) - order(b));
+  const watch = fitWatch(members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: {} }), plan);
+  return { ...plan, town: { ...plan.town, day }, citizens, watch };
+}
+
+/** Keeps a watch within what exists: known citizens, never more items than the bank holds. */
+export function fitWatch(watch: Watcher[], plan: Plan): Watcher[] {
+  const ids = new Set(plan.citizens.map((c) => c.id));
   const left = { ...plan.bank };
-  const watch = members.map((id) => {
+  return watch.filter((w) => ids.has(w.citizenId)).map((w) => {
     const items: Record<string, number> = {};
-    for (const [it, n] of Object.entries(saved.find((w) => w.citizenId === id)?.items ?? {})) {
+    for (const [it, n] of Object.entries(w.items)) {
       const k = Math.min(n, left[it] ?? 0);
       if (k > 0) { items[it] = k; left[it] -= k; }
     }
-    return { citizenId: id, items };
+    return { citizenId: w.citizenId, items };
   });
-  return { ...plan, town: { ...plan.town, day }, citizens, watch };
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, addStatus, bankLeft, canCarry, computeWatch, computeWatcher, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, addStatus, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -38,6 +38,7 @@ export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitiz
   return (
     <>
       <DayBar day={plan.town.day} today={today} onDay={onDay} />
+      <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
       <Summary plan={plan} totals={totals} preview={preview} />
       <div className="layout">
         <div className="main">
@@ -83,6 +84,61 @@ function DayBar({ day, today, onDay }: { day: number; today: number; onDay: (d: 
       <button type="button" className="gw-btn small" disabled={day >= today + SEASON_MAX_DAYS - 1} aria-label={t('dayNext')} title={t('dayNext')} onClick={() => onDay(day + 1)}>▶</button>
       {future && <button type="button" className="gw-btn small" onClick={() => onDay(today)}>{t('dayBack')}</button>}
       {future && <span className="muted note">{t('dayProjected')}</span>}
+    </div>
+  );
+}
+
+// ---------- scenarios ----------
+const letter = (i: number) => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '');
+
+/** Versions of this day's watch: the active one is the one the watch plan uses; the others wait on the side. */
+function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTotals; dispatch: (a: Action) => void }) {
+  const { t, lang } = useI18n();
+  const day = plan.town.day;
+  const firstName = t('scenarioName', { x: 'A' });
+  const set = plan.scenarios?.[day];
+  const list = set?.list ?? [{ name: firstName, watch: plan.watch }];
+  const active = set?.active ?? 0;
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const nextName = () => {
+    const used = new Set(list.map((s) => s.name));
+    for (let i = 0; ; i++) { const n = t('scenarioName', { x: letter(i) }); if (!used.has(n)) return n; }
+  };
+  const num = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
+  return (
+    <div className="scenbar" role="tablist" aria-label={t('scenarios')}>
+      <span className="lbl" title={t('scenarioHint')}>{t('scenarios')}</span>
+      {list.map((s, i) => {
+        const tot = i === active ? totals : computeWatch({ ...plan, watch: fitWatch(s.watch, plan) });
+        const cov = Math.round(tot.coverage * 100);
+        const on = i === active;
+        return (
+          <span key={i} className={`scen ${on ? 'on' : ''}`}>
+            {on && renaming !== null ? (
+              <input
+                className="input" autoFocus value={renaming} aria-label={t('scenarioRename')}
+                onChange={(e) => setRenaming(e.target.value)}
+                onBlur={() => { dispatch({ type: 'scenarioRename', day, index: i, name: renaming, firstName }); setRenaming(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(null); }}
+              />
+            ) : (
+              <button type="button" role="tab" aria-selected={on} className="nm" title={on ? t('scenarioRename') : t('scenarioOpen')}
+                onClick={() => (on ? setRenaming(s.name) : dispatch({ type: 'scenarioSwitch', day, index: i }))}>
+                {s.name}
+              </button>
+            )}
+            <span className="st">
+              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '—'} · {num(tot.expectedDeaths)}<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
+            </span>
+            {list.length > 1 && (
+              <button type="button" className="gw-x" aria-label={`${t('scenarioDelete')} : ${s.name}`} title={t('scenarioDelete')}
+                onClick={() => { if (confirm(t('scenarioDeleteConfirm', { name: s.name }))) dispatch({ type: 'scenarioDelete', day, index: i }); }}>✕</button>
+            )}
+          </span>
+        );
+      })}
+      <button type="button" className="gw-btn small" title={t('scenarioCopyTitle')} onClick={() => dispatch({ type: 'scenarioNew', day, copy: true, name: nextName(), firstName })}>{t('scenarioCopy')}</button>
+      <button type="button" className="gw-btn small" title={t('scenarioEmptyTitle')} onClick={() => dispatch({ type: 'scenarioNew', day, copy: false, name: nextName(), firstName })}>{t('scenarioEmpty')}</button>
     </div>
   );
 }

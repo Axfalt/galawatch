@@ -175,3 +175,35 @@ describe('watch of a later day', () => {
     expect(plan.dayWatch?.[8]).toBeUndefined();
   });
 });
+
+describe('scenarios', () => {
+  it('several versions of a day: copy, switch back and forth, delete', async () => {
+    const { reducer } = await import('../state');
+    let plan = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], bank: { 'coffee_#00': 1 },
+      watch: [{ citizenId: 'a', items: { 'coffee_#00': 1 } }], season: {},
+    } as unknown as Plan;
+    const go = (a: Parameters<typeof reducer>[1]) => (plan = reducer(plan, a));
+    // tonight: B starts as a copy of A, then gets b instead of a
+    go({ type: 'scenarioNew', day: 5, copy: true, name: 'B', firstName: 'A' });
+    expect(plan.scenarios?.[5]).toMatchObject({ active: 1, list: [{ name: 'A' }, { name: 'B' }] });
+    go({ type: 'removeWatcher', citizenId: 'a' });
+    go({ type: 'addWatcher', citizenId: 'b' });
+    go({ type: 'scenarioSwitch', day: 5, index: 0 });
+    expect(plan.watch).toEqual([{ citizenId: 'a', items: { 'coffee_#00': 1 } }]);
+    go({ type: 'scenarioSwitch', day: 5, index: 1 });
+    expect(plan.watch).toEqual([{ citizenId: 'b', items: {} }]);
+    // a later day: an empty scenario clears who watches that day in the season plan, switching back restores it
+    go({ type: 'onDay', day: 7, action: { type: 'addWatcher', citizenId: 'a' } });
+    go({ type: 'scenarioNew', day: 7, copy: false, name: 'Rest', firstName: 'A' });
+    expect(plan.season.a).toEqual([]);
+    go({ type: 'scenarioSwitch', day: 7, index: 0 });
+    expect(plan.season.a).toEqual([7]);
+    // deleting the active scenario falls back on its neighbour
+    go({ type: 'scenarioDelete', day: 5, index: 1 });
+    expect(plan.scenarios?.[5]).toMatchObject({ active: 0, list: [{ name: 'A' }] });
+    expect(plan.watch[0].citizenId).toBe('a');
+    go({ type: 'scenarioRename', day: 5, index: 0, name: ' Plan prudent ', firstName: 'A' });
+    expect(plan.scenarios?.[5].list[0].name).toBe('Plan prudent');
+  });
+});

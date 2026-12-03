@@ -55,6 +55,9 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
                   <th key={d} scope="col">
                     <button type="button" className="day-link" title={t('openDay', { n: d })} onClick={() => onOpenDay(d)}>
                       {t('day')} {d}{d === today ? <><br />{t('today')}</> : null}
+                      {(plan.scenarios?.[d]?.list.length ?? 0) > 1 && (
+                        <><br /><small className="sc" title={plan.scenarios![d].list[plan.scenarios![d].active].name}>{t('scenariosN', { n: plan.scenarios![d].list.length })}</small></>
+                      )}
                     </button>
                   </th>
                 ))}

@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { addStatus, autoFill, bankLeft, planForDay, watcherCap } from './engine/rules';
-import type { Citizen, Plan, Town, Watcher } from './engine/types';
+import { addStatus, autoFill, bankLeft, fitWatch, planForDay, watcherCap } from './engine/rules';
+import type { Citizen, Plan, ScenarioSet, Town, Watcher } from './engine/types';
 
 export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
 
@@ -22,7 +22,12 @@ export type Action =
   | { type: 'seasonRange'; from: number; to: number }
   | { type: 'setStock'; resource: string; count: number }
   /** an action made while looking at a later day's watch (see onDay below) */
-  | { type: 'onDay'; day: number; action: Action };
+  | { type: 'onDay'; day: number; action: Action }
+  // scenarios: other versions of a day's watch. `firstName` names the current watch if the day had none yet.
+  | { type: 'scenarioNew'; day: number; copy: boolean; name: string; firstName: string }
+  | { type: 'scenarioSwitch'; day: number; index: number }
+  | { type: 'scenarioRename'; day: number; index: number; name: string; firstName: string }
+  | { type: 'scenarioDelete'; day: number; index: number };
 
 /** Actions that change that day's watch; on a later day they are played on planForDay and written back. */
 const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'clearWatch']);
@@ -32,8 +37,16 @@ function onDay(plan: Plan, day: number, a: Action): Plan {
   // statuses of a later day are projected from tonight's: they are changed on tonight's watch
   if (a.type === 'addStatus' || a.type === 'removeStatus' || a.type === 'onDay') return plan;
   if (!DAY_ACTIONS.has(a.type)) return reducer(plan, a); // bank, stock, citizens: shared by every day
-  const next = reducer(planForDay(plan, day), a);
-  const on = new Set(next.watch.map((w) => w.citizenId));
+  return writeDay(plan, day, reducer(planForDay(plan, day), a).watch);
+}
+
+/** The watch of a day: tonight's, or a later one from the season plan. */
+const dayWatchOf = (plan: Plan, day: number) => planForDay(plan, day).watch;
+
+/** Sets the watch of a day: tonight's watch, or for a later day who watches (plan.season) and their items. */
+function writeDay(plan: Plan, day: number, watch: Watcher[]): Plan {
+  if (day <= plan.town.day) return { ...plan, watch: fitWatch(watch, plan) };
+  const on = new Set(watch.map((w) => w.citizenId));
   const season = { ...plan.season };
   for (const c of plan.citizens) {
     const days = new Set(season[c.id] ?? []);
@@ -41,9 +54,47 @@ function onDay(plan: Plan, day: number, a: Action): Plan {
     if (on.has(c.id)) days.add(day); else days.delete(day);
     season[c.id] = [...days].sort((x, y) => x - y);
   }
-  const dayWatch: Record<string, Watcher[]> = { ...plan.dayWatch, [day]: next.watch };
-  if (!next.watch.length) delete dayWatch[day];
+  const dayWatch: Record<string, Watcher[]> = { ...plan.dayWatch, [day]: watch };
+  if (!watch.length) delete dayWatch[day];
   return { ...plan, season, dayWatch };
+}
+
+function scenarios(plan: Plan, a: Extract<Action, { type: `scenario${string}` }>): Plan {
+  const cur = plan.scenarios?.[a.day];
+  const set: ScenarioSet = cur
+    ? { active: cur.active, list: cur.list.map((s) => ({ ...s })) }
+    : { active: 0, list: [{ name: 'firstName' in a ? a.firstName : '?', watch: [] }] };
+  const save = (p: Plan, s: ScenarioSet) => ({ ...p, scenarios: { ...p.scenarios, [a.day]: s } });
+  // the active scenario's watch is the live one: copy it in before leaving it
+  set.list[set.active].watch = dayWatchOf(plan, a.day);
+  switch (a.type) {
+    case 'scenarioNew': {
+      set.list.push({ name: a.name, watch: a.copy ? set.list[set.active].watch : [] });
+      set.active = set.list.length - 1;
+      return save(writeDay(plan, a.day, set.list[set.active].watch), set);
+    }
+    case 'scenarioSwitch': {
+      if (!set.list[a.index] || a.index === set.active) return plan;
+      set.active = a.index;
+      return save(writeDay(plan, a.day, set.list[a.index].watch), set);
+    }
+    case 'scenarioRename': {
+      if (!set.list[a.index] || !a.name.trim()) return plan;
+      set.list[a.index].name = a.name.trim();
+      return save(plan, set);
+    }
+    case 'scenarioDelete': {
+      if (set.list.length < 2 || !set.list[a.index]) return plan;
+      let p = plan;
+      if (a.index === set.active) {
+        set.active = a.index === 0 ? 1 : a.index - 1;
+        p = writeDay(plan, a.day, set.list[set.active].watch);
+      }
+      set.list.splice(a.index, 1);
+      if (set.active > a.index) set.active--;
+      return save(p, set);
+    }
+  }
 }
 
 const addItems = (items: Record<string, number>, id: string, n: number) => {
@@ -143,6 +194,11 @@ export function reducer(plan: Plan, a: Action): Plan {
       return { ...plan, stock: { ...plan.stock, [a.resource]: Math.max(0, Math.floor(a.count) || 0) } };
     case 'onDay':
       return onDay(plan, a.day, a.action);
+    case 'scenarioNew':
+    case 'scenarioSwitch':
+    case 'scenarioRename':
+    case 'scenarioDelete':
+      return scenarios(plan, a);
     case 'seasonRange':
       return { ...plan, seasonRange: { from: a.from, to: a.to } };
   }
@@ -186,6 +242,12 @@ export function normalize(p: unknown): Plan | null {
     bank,
     watch: cleanWatch(o.watch, ids),
     dayWatch: Object.fromEntries(Object.entries(o.dayWatch ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, l]) => [d, cleanWatch(l, ids)])),
+    scenarios: Object.fromEntries(Object.entries(o.scenarios ?? {})
+      .filter(([d, s]) => Number.isFinite(Number(d)) && s && Array.isArray(s.list) && s.list.length > 0)
+      .map(([d, s]) => {
+        const list = s.list.map((x, i) => ({ name: String(x?.name ?? `#${i + 1}`), watch: cleanWatch(x?.watch, ids) }));
+        return [d, { active: Math.min(Math.max(0, Number(s.active) || 0), list.length - 1), list }];
+      })),
     season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
     stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)

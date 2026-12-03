@@ -64,4 +64,18 @@ export interface Plan {
   stock?: Record<string, number>;
   /** future days (key = day number): watcher order and the items they carry; who watches is plan.season */
   dayWatch?: Record<string, Watcher[]>;
+  /**
+   * Alternative versions of a day's watch (key = day number). The active one lives in watch / season+dayWatch
+   * (its `watch` here is stale); the others are kept here until switched to.
+   */
+  scenarios?: Record<string, ScenarioSet>;
+}
+
+export interface Scenario {
+  name: string;
+  watch: Watcher[];
+}
+export interface ScenarioSet {
+  active: number;
+  list: Scenario[];
 }

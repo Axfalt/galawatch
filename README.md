@@ -12,6 +12,7 @@ French by default, English available.
   citizens. Every element can also be clicked, then a target clicked (touch screens, keyboard).
   *Remplir auto* picks the safest citizens and spreads the items to cover the maximum attack.
 - **Plan de veille**: click or drag across days to plan future watches and see how fatigue grows.
+- **Scénarios**: each day's watch can have several versions (copy or empty), compared side by side; the active one feeds the watch plan.
 - **Ville**: town type, tonight's attack estimate and the buildings that change the watch.
 - **Partager** copies a link containing the whole plan (nothing is stored on a server; the plan is
   also kept in the browser's local storage).
