@@ -203,8 +203,8 @@ export function computeWatch(plan: Plan): WatchTotals {
   raw = Math.max(0, raw);
   const scale = defenseScale(town);
   const total = Math.floor(raw * scale);
-  const need = Math.max(0, town.attackMax - town.townDef);
-  const needMin = Math.max(0, town.attackMin - town.townDef);
+  const need = Math.max(0, town.attackMax - fullTownDef(town));
+  const needMin = Math.max(0, town.attackMin - fullTownDef(town));
   return {
     cap: watcherCap(town), count: calcs.size, raw, counsel, scale, total, need, needMin,
     coverage: need > 0 ? total / need : 1, expectedDeaths, calcs,
@@ -315,7 +315,7 @@ export function canCarry(items: Record<string, number>, it: ItemProto, slots: nu
 export function autoFill(plan: Plan): Watcher[] {
   const { town } = plan;
   const cap = watcherCap(town);
-  const need = Math.max(0, town.attackMax - town.townDef);
+  const need = Math.max(0, town.attackMax - fullTownDef(town));
   const pool: Record<string, number> = { ...plan.bank };
   const candidates = plan.citizens
     .filter((c) => !c.away)
@@ -518,8 +518,11 @@ export function townForDay(plan: Plan, day: number): Town {
     const v = plan.dayTown?.[d]?.townDef;
     if (v !== undefined) { townDef = v; break; }
   }
-  return { ...plan.town, day, attackMin, attackMax, townDef };
+  return { ...plan.town, day, attackMin, attackMax, townDef, dump: o.dump ?? 0 };
 }
+
+/** Town defense the watch adds to: buildings etc. plus that night's dump. */
+export const fullTownDef = (town: Town) => town.townDef + (town.dump ?? 0);
 
 /** Keeps a watch within what exists: known citizens, never more items than the bank holds. */
 export function fitWatch(watch: Watcher[], plan: Plan): Watcher[] {

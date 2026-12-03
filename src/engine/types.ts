@@ -8,6 +8,8 @@ export interface Town {
   attackMax: number;
   /** town defense shown in the game (without the watch) */
   townDef: number;
+  /** defense from the items thrown in the dump tonight (temporary: that night only) */
+  dump?: number;
   /** Battlements level, -1 = not built (no watch at all) */
   roundPath: number;
   /** Defensive Adjustment level, -1 = not built */
@@ -86,4 +88,6 @@ export interface DayTown {
   attackMin?: number;
   attackMax?: number;
   townDef?: number;
+  /** dump defense that night (not carried over) */
+  dump?: number;
 }

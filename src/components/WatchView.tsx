@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, addStatus, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, addStatus, fullTownDef, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -155,7 +155,7 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
   return (
     <div className="tiles" aria-live="polite">
       <div className="tile"><div className="lbl"><Icon name="small_zombie" />{t('sumAttack')}</div><div className="val">{town.attackMin === town.attackMax ? town.attackMax : `${town.attackMin}–${town.attackMax}`}</div></div>
-      <div className="tile"><div className="lbl"><Icon name="small_def" />{t('sumTownDef')}</div><div className="val">{town.townDef}</div></div>
+      <div className="tile"><div className="lbl"><Icon name="small_def" />{t('sumTownDef')}</div><div className="val">{fullTownDef(town)}{(town.dump ?? 0) > 0 && <small>{t('dumpOf', { n: town.dump ?? 0 })}</small>}</div></div>
       <div className="tile">
         <div className="lbl"><Icon name="small_zombie" />{t('sumNeed')}</div>
         <div className="val" style={{ color: 'var(--warn)' }}>{totals.need}{totals.need === 0 && <small>{t('noNeed')}</small>}</div>

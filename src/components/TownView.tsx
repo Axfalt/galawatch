@@ -1,6 +1,6 @@
 import { BUILDINGS, img } from '../data/game';
 import { fmtPct, useI18n, type Key } from '../i18n';
-import { BASE_DEATH, computeWatcher, defenseScale, watcherCap } from '../engine/rules';
+import { BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
 import type { Plan, Town, TownType } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, riskColor } from './common';
@@ -59,6 +59,7 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
             <label className="field">{t('attackMin')}<input type="number" min={0} value={town.attackMin} onChange={(e) => set({ attackMin: num(e.target.value) })} /></label>
             <label className="field">{t('attackMax')}<input type="number" min={0} value={town.attackMax} onChange={(e) => set({ attackMax: num(e.target.value) })} /></label>
             <label className="field">{t('townDefLabel')}<input type="number" min={0} value={town.townDef} onChange={(e) => set({ townDef: num(e.target.value) })} /></label>
+            <label className="field" title={t('dumpHint')}>{t('dumpTonight')}<input type="number" min={0} value={town.dump ?? 0} onChange={(e) => set({ dump: num(e.target.value) })} /></label>
           </div>
           <p className="muted" style={{ marginBottom: 0 }}>{t('attackHint')}</p>
         </section>
@@ -99,7 +100,7 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
         <div className="tiles" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <div className="tile"><div className="lbl">{t('capLabel')}</div><div className="val"><Icon name="small_human" />{watcherCap(town)}</div></div>
           <div className="tile"><div className="lbl">{t('scaleLabel')}</div><div className="val"><Icon name="small_def" />×{String(scale).replace('.', lang === 'fr' ? ',' : '.')}</div></div>
-          <div className="tile"><div className="lbl">{t('sumNeed')}</div><div className="val" style={{ color: 'var(--warn)' }}><Icon name="small_zombie" />{Math.max(0, town.attackMax - town.townDef)}</div></div>
+          <div className="tile"><div className="lbl">{t('sumNeed')}</div><div className="val" style={{ color: 'var(--warn)' }}><Icon name="small_zombie" />{Math.max(0, town.attackMax - fullTownDef(town))}</div></div>
           <div className="tile"><div className="lbl">{t('freshDeath')}</div><div className="val" style={{ color: riskColor(fresh) }}><Icon name="death" />{fmtPct(lang, fresh)}</div></div>
         </div>
         {town.roundPath < 0 && <div className="warn"><Icon name="small_warning" />{t('watchClosed')}</div>}

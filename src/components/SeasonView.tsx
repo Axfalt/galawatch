@@ -163,6 +163,11 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
             onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { townDef: num(e.target.value) } })} />
         );
       }, 'edit')}
+      {row(t('dump'), 'small_def', (p) => (
+        <input className="input" type="number" min={0} value={p.town.dump || ''} placeholder="0" title={t('dumpHint')}
+          aria-label={`${t('dump')} · ${t('day')} ${p.d}`}
+          onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { dump: num(e.target.value) } })} />
+      ), 'edit')}
       {row(t('sumNeed'), 'small_zombie', (p) => <b style={{ color: 'var(--warn)' }}>{p.tot.need}</b>)}
       {row(t('sumWatch'), 'small_def', (p) => <b>{p.tot.total}</b>)}
       {row(t('leftToCover'), null, (p) => {

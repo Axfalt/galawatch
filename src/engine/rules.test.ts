@@ -190,6 +190,12 @@ describe('town figures of later days', () => {
     expect(townForDay(plan, 6).townDef).toBe(300);
     plan = reducer(plan, { type: 'dayTown', day: 7, patch: { attackMax: null, townDef: null } });
     expect(plan.dayTown?.[7]).toBeUndefined();
+    // the dump adds to the town defense for its night only
+    plan = reducer(plan, { type: 'dayTown', day: 7, patch: { attackMax: 900, townDef: 450, dump: 100 } });
+    expect(computeWatch(planForDay(plan, 7)).need).toBe(900 - 450 - 100);
+    expect(townForDay(plan, 8).dump).toBe(0);
+    plan = reducer(plan, { type: 'dayTown', day: 5, patch: { dump: 40 } });
+    expect(plan.town.dump).toBe(40);
     plan = reducer(plan, { type: 'dayTown', day: 5, patch: { attackMax: 700 } });
     expect(plan.town.attackMax).toBe(700); // tonight = town settings
   });

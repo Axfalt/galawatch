@@ -260,7 +260,7 @@ export function normalize(p: unknown): Plan | null {
     watch: cleanWatch(o.watch, ids),
     dayWatch: Object.fromEntries(Object.entries(o.dayWatch ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, l]) => [d, cleanWatch(l, ids)])),
     dayTown: Object.fromEntries(Object.entries(o.dayTown ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, v]) => [d,
-      Object.fromEntries(Object.entries(v ?? {}).filter(([k, x]) => ['attackMin', 'attackMax', 'townDef'].includes(k) && Number.isFinite(Number(x))).map(([k, x]) => [k, Number(x)]))])),
+      Object.fromEntries(Object.entries(v ?? {}).filter(([k, x]) => ['attackMin', 'attackMax', 'townDef', 'dump'].includes(k) && Number.isFinite(Number(x))).map(([k, x]) => [k, Number(x)]))])),
     scenarios: Object.fromEntries(Object.entries(o.scenarios ?? {})
       .filter(([d, s]) => Number.isFinite(Number(d)) && s && Array.isArray(s.list) && s.list.length > 0)
       .map(([d, s]) => {
