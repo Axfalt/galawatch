@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStatus, autoFill, consumption, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { addStatus, autoFill, consumption, planForDay, projectCitizen, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS } from '../data/game';
 import type { Citizen, Plan, Town } from './types';
 
@@ -107,6 +107,23 @@ describe('plan helpers', () => {
     expect(rows['shield_#00']).toBeUndefined(); // kept intact
     expect(consumption({ ...plan, town: town({ armory: false }) }).every((r) => r.tonight === 0)).toBe(true);
   });
+  it('a later day: projected citizens, season watchers, saved items within the bank', () => {
+    const a = cit({ id: 'a', pastWatches: 2, statuses: ['drunk'] });
+    const b = cit({ id: 'b' });
+    const plan = {
+      version: 1, town: town({ day: 5 }), citizens: [a, b], bank: { 'coffee_#00': 1 },
+      watch: [{ citizenId: 'a', items: {} }], season: { a: [7], b: [6, 7] },
+      dayWatch: { 7: [{ citizenId: 'b', items: { 'coffee_#00': 3 } }] },
+    } as unknown as Plan;
+    // a watches tonight (day 5) only before day 7; drunk turns into hungover the next day, which lasts a day
+    expect(projectCitizen(plan, a, 6)).toMatchObject({ pastWatches: 3, statuses: ['hungover'] });
+    expect(projectCitizen(plan, a, 7)).toMatchObject({ pastWatches: 3, statuses: [] });
+    expect(projectCitizen(plan, b, 7).pastWatches).toBe(1);
+    const v = planForDay(plan, 7);
+    expect(v.town.day).toBe(7);
+    expect(v.watch).toEqual([{ citizenId: 'b', items: { 'coffee_#00': 1 } }, { citizenId: 'a', items: {} }]);
+    expect(planForDay(plan, 5)).toBe(plan);
+  });
   it('statuses', () => {
     expect(addStatus(['drunk'], 'hungover')).toEqual(['hungover']);
     expect(addStatus(['wound1'], 'wound3')).toBeNull();
@@ -135,5 +152,26 @@ describe('plan helpers', () => {
     const c = cit({ id: 'a', pastWatches: 2 });
     const plan = { version: 1, town: town(), citizens: [c], bank: {}, season: { a: [10, 11] }, watch: [{ citizenId: 'a', items: {} }] } as Plan;
     expect(projectSeason(plan, c, [9, 10, 11, 12]).map((x) => x.death)).toEqual([12, 17, 28, 38]);
+  });
+});
+
+describe('watch of a later day', () => {
+  it('adding, giving items and removing write back to the season plan', async () => {
+    const { reducer } = await import('../state');
+    let plan = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], bank: { 'coffee_#00': 2 },
+      watch: [{ citizenId: 'a', items: { 'coffee_#00': 2 } }], season: {},
+    } as unknown as Plan;
+    const on8 = (action: Parameters<typeof reducer>[1]) => (plan = reducer(plan, { type: 'onDay', day: 8, action }));
+    on8({ type: 'addWatcher', citizenId: 'b' });
+    expect(plan.season.b).toEqual([8]);
+    on8({ type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'bank' }, to: { kind: 'watcher', citizenId: 'b' } });
+    expect(plan.dayWatch?.[8]).toEqual([{ citizenId: 'b', items: { 'coffee_#00': 1 } }]);
+    expect(plan.watch[0].items['coffee_#00']).toBe(2); // tonight untouched: each day has the whole bank
+    on8({ type: 'addStatus', citizenId: 'b', status: 'drunk' });
+    expect(plan.citizens[1].statuses).toEqual([]); // projected, not editable on a later day
+    on8({ type: 'removeWatcher', citizenId: 'b' });
+    expect(plan.season.b).toEqual([]);
+    expect(plan.dayWatch?.[8]).toBeUndefined();
   });
 });

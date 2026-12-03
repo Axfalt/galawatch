@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Label, Lang } from './data/game';
 import { LangContext, makeT, useI18n } from './i18n';
 import { DndProvider, useDnd } from './dnd';
-import { emptyPlan, encodePlan, usePlan } from './state';
+import { emptyPlan, encodePlan, usePlan, type Action } from './state';
+import { SEASON_MAX_DAYS, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { WatchView } from './components/WatchView';
 import { BankEditor } from './components/Bank';
@@ -28,17 +29,26 @@ export function App() {
   }, [lang]);
   const i18n = useMemo(() => ({ lang, t: makeT(lang), L: (l: Label) => l[lang] }), [lang]);
   const [plan, dispatch] = usePlan(demoPlan);
+  // day shown on the watch tab: tonight, or a later day of the season plan
+  const [watchDay, setWatchDay] = useState<number | null>(null);
+  const today = plan.town.day;
+  const day = watchDay !== null && watchDay > today ? Math.min(watchDay, today + SEASON_MAX_DAYS - 1) : today;
+  const view = useMemo(() => planForDay(plan, day), [plan, day]);
+  const viewDispatch = useCallback((a: Action) => dispatch(day > today ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
     <LangContext.Provider value={i18n}>
-      <DndProvider dispatch={dispatch}>
-        <Shell plan={plan} dispatch={dispatch} lang={lang} setLang={setLang} />
+      <DndProvider dispatch={viewDispatch}>
+        <Shell plan={plan} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} />
       </DndProvider>
     </LangContext.Provider>
   );
 }
 
-function Shell({ plan, dispatch, lang, setLang }: {
-  plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1]; lang: Lang; setLang: (l: Lang) => void;
+function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang }: {
+  plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
+  /** the plan as seen on the day shown on the watch tab, and the dispatch that writes to that day */
+  view: ReturnType<typeof usePlan>[0]; viewDispatch: (a: Action) => void;
+  day: number; setDay: (d: number | null) => void; lang: Lang; setLang: (l: Lang) => void;
 }) {
   const { t } = useI18n();
   const { picked, end } = useDnd();
@@ -67,7 +77,9 @@ function Shell({ plan, dispatch, lang, setLang }: {
     }
   }, [plan, t]);
 
-  const tabs: [Tab, string][] = [['watch', t('tabWatch')], ['season', t('tabSeason')], ['town', t('tabTown')]];
+  const future = day > plan.town.day;
+  const tabs: [Tab, string][] = [['watch', future ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['season', t('tabSeason')], ['town', t('tabTown')]];
+  const openDay = (d: number) => { setDay(d > plan.town.day ? d : null); setTab('watch'); window.scrollTo({ top: 0 }); };
   return (
     <div className="gw-page" onClick={() => picked && end()}>
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
@@ -84,7 +96,7 @@ function Shell({ plan, dispatch, lang, setLang }: {
           ))}
           <span className="spacer" />
           {tab === 'watch' && (
-            <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => dispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
+            <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => viewDispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
           )}
           <button type="button" className="gw-btn" onClick={share}>{t('share')}</button>
           <span className="lang" role="group" aria-label={t('langSwitch')}>
@@ -94,9 +106,9 @@ function Shell({ plan, dispatch, lang, setLang }: {
         </nav>
         <main className="gw-content">
           {tab === 'watch' && (
-            <WatchView plan={plan} dispatch={dispatch} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
+            <WatchView plan={view} dispatch={viewDispatch} today={plan.town.day} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
           )}
-          {tab === 'season' && <SeasonView plan={plan} dispatch={dispatch} />}
+          {tab === 'season' && <SeasonView plan={plan} dispatch={dispatch} onOpenDay={openDay} />}
           {tab === 'town' && (
             <TownView
               plan={plan}
@@ -108,7 +120,7 @@ function Shell({ plan, dispatch, lang, setLang }: {
         </main>
         <div className="gw-foot" />
       </div>
-      {details && <Breakdown plan={plan} citizenId={details} onClose={() => setDetails(null)} />}
+      {details && <Breakdown plan={view} citizenId={details} onClose={() => setDetails(null)} />}
       {editCitizen !== undefined && <CitizenEditor key={editCitizen ?? 'new'} plan={plan} citizenId={editCitizen} dispatch={dispatch} onClose={() => setEditCitizen(undefined)} />}
       {bankEdit && <BankEditor plan={plan} dispatch={dispatch} onClose={() => setBankEdit(false)} />}
       {picked && <div className="pickbar" role="status">{t('picked')} · Échap / Esc</div>}

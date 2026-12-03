@@ -382,19 +382,57 @@ export interface SeasonCell {
 }
 
 /** Projects each future day: past watches grow with each planned watch; volatile statuses fade. */
-export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCell[] {
+/** Walks a citizen from tonight to `last`: each planned watch adds fatigue, statuses move on to the next day. */
+function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, cc: Citizen, watching: boolean) => void) {
   const planned = new Set(plan.season[c.id] ?? []);
   const today = plan.town.day;
   if (plan.watch.some((w) => w.citizenId === c.id)) planned.add(today);
   let past = c.pastWatches;
   let statuses = c.statuses;
-  const cells: SeasonCell[] = [];
-  for (let d = today; d <= Math.max(...days); d++) {
-    const cc: Citizen = { ...c, pastWatches: past, statuses, baths: d === today ? c.baths : 0 };
+  for (let d = today; d <= last; d++) {
+    // baths and being outside are only known for tonight
+    const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
     const watching = planned.has(d);
-    if (days.includes(d)) cells.push({ day: d, watching, death: computeWatcher(cc, {}, plan.town).death, pastWatches: past });
+    visit(d, cc, watching);
     if (watching) past++;
     statuses = nextDayStatuses(cc);
   }
+}
+
+export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCell[] {
+  const cells: SeasonCell[] = [];
+  walkCitizen(plan, c, Math.max(...days), (d, cc, watching) => {
+    if (days.includes(d)) cells.push({ day: d, watching, death: computeWatcher(cc, {}, plan.town).death, pastWatches: cc.pastWatches });
+  });
   return cells;
+}
+
+/** A citizen as projected for a later day (fatigue from the planned watches before it, next-day statuses). */
+export function projectCitizen(plan: Plan, c: Citizen, day: number): Citizen {
+  let out = c;
+  walkCitizen(plan, c, day, (d, cc) => { if (d === day) out = cc; });
+  return out;
+}
+
+/**
+ * The plan as seen on a later day: projected citizens, the watchers planned that day in the season plan
+ * (in their saved order, with their saved items, never more than the bank holds). Tonight: the plan itself.
+ */
+export function planForDay(plan: Plan, day: number): Plan {
+  if (day <= plan.town.day) return plan;
+  const citizens = plan.citizens.map((c) => projectCitizen(plan, c, day));
+  const saved = plan.dayWatch?.[day] ?? [];
+  const members = plan.citizens.filter((c) => plan.season[c.id]?.includes(day)).map((c) => c.id);
+  const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
+  members.sort((a, b) => order(a) - order(b));
+  const left = { ...plan.bank };
+  const watch = members.map((id) => {
+    const items: Record<string, number> = {};
+    for (const [it, n] of Object.entries(saved.find((w) => w.citizenId === id)?.items ?? {})) {
+      const k = Math.min(n, left[it] ?? 0);
+      if (k > 0) { items[it] = k; left[it] -= k; }
+    }
+    return { citizenId: id, items };
+  });
+  return { ...plan, town: { ...plan.town, day }, citizens, watch };
 }

@@ -6,7 +6,7 @@ import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { riskBg } from './common';
 
-export function SeasonView({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
+export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
   const { t, lang } = useI18n();
   const today = plan.town.day;
   const days = seasonDays(plan);
@@ -51,7 +51,13 @@ export function SeasonView({ plan, dispatch }: { plan: Plan; dispatch: (a: Actio
             <thead>
               <tr>
                 <th />
-                {days.map((d) => <th key={d} scope="col">{t('day')} {d}{d === today ? <><br />{t('today')}</> : null}</th>)}
+                {days.map((d) => (
+                  <th key={d} scope="col">
+                    <button type="button" className="day-link" title={t('openDay', { n: d })} onClick={() => onOpenDay(d)}>
+                      {t('day')} {d}{d === today ? <><br />{t('today')}</> : null}
+                    </button>
+                  </th>
+                ))}
                 <th scope="col">{t('plannedWatches')}</th>
               </tr>
             </thead>

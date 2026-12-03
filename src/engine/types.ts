@@ -62,4 +62,6 @@ export interface Plan {
   seasonRange?: { from: number; to: number };
   /** reload resources in the bank (battery, water…): resource id -> count */
   stock?: Record<string, number>;
+  /** future days (key = day number): watcher order and the items they carry; who watches is plan.season */
+  dayWatch?: Record<string, Watcher[]>;
 }

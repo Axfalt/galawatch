@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { addStatus, bankLeft, canCarry, computeWatch, computeWatcher, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, addStatus, bankLeft, canCarry, computeWatch, computeWatcher, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -18,9 +18,12 @@ interface Props {
   onDetails: (id: string) => void;
   onEditCitizen: (id: string | null) => void;
   onEditBank: () => void;
+  /** tonight's day number; plan.town.day is the day shown (later = projection from the season plan) */
+  today: number;
+  onDay: (day: number) => void;
 }
 
-export function WatchView({ plan, dispatch, onDetails, onEditCitizen, onEditBank }: Props) {
+export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
   const { t } = useI18n();
   const { over } = useDnd();
   const totals = useMemo(() => computeWatch(plan), [plan]);
@@ -30,14 +33,16 @@ export function WatchView({ plan, dispatch, onDetails, onEditCitizen, onEditBank
   }, [over, plan]);
   const byId = new Map(plan.citizens.map((c) => [c.id, c]));
   const closed = totals.cap === 0;
+  const future = plan.town.day > today;
 
   return (
     <>
+      <DayBar day={plan.town.day} today={today} onDay={onDay} />
       <Summary plan={plan} totals={totals} preview={preview} />
       <div className="layout">
         <div className="main">
           <Roster plan={plan} onEditCitizen={onEditCitizen} />
-          <Palette />
+          {!future && <Palette />}
           <section className="gw-cell" aria-labelledby="watch-h">
             <h2 id="watch-h" className="gw-h">
               <Icon name="small_human" />{t('watchers')} <span style={{ fontVariant: 'normal' }}>{totals.count}/{totals.cap}</span>
@@ -50,7 +55,7 @@ export function WatchView({ plan, dispatch, onDetails, onEditCitizen, onEditBank
             <div className="cards">
               {plan.watch.map((w) => {
                 const c = byId.get(w.citizenId);
-                return c ? <WatcherCard key={w.citizenId} plan={plan} citizen={c} watcher={w} totals={totals} onDetails={onDetails} onEdit={() => onEditCitizen(c.id)} dispatch={dispatch} /> : null;
+                return c ? <WatcherCard key={w.citizenId} plan={plan} citizen={c} watcher={w} totals={totals} future={future} onDetails={onDetails} onEdit={() => onEditCitizen(c.id)} dispatch={dispatch} /> : null;
               })}
               {!closed && <EmptySlot plan={plan} />}
             </div>
@@ -64,6 +69,21 @@ export function WatchView({ plan, dispatch, onDetails, onEditCitizen, onEditBank
         </aside>
       </div>
     </>
+  );
+}
+
+// ---------- day switcher ----------
+function DayBar({ day, today, onDay }: { day: number; today: number; onDay: (d: number) => void }) {
+  const { t } = useI18n();
+  const future = day > today;
+  return (
+    <div className={`daybar ${future ? 'future' : ''}`}>
+      <button type="button" className="gw-btn small" disabled={!future} aria-label={t('dayPrev')} title={t('dayPrev')} onClick={() => onDay(day - 1)}>◀</button>
+      <span className="d">{t('day')} {day}{!future && <small> · {t('today')}</small>}</span>
+      <button type="button" className="gw-btn small" disabled={day >= today + SEASON_MAX_DAYS - 1} aria-label={t('dayNext')} title={t('dayNext')} onClick={() => onDay(day + 1)}>▶</button>
+      {future && <button type="button" className="gw-btn small" onClick={() => onDay(today)}>{t('dayBack')}</button>}
+      {future && <span className="muted note">{t('dayProjected')}</span>}
+    </div>
   );
 }
 
@@ -171,8 +191,8 @@ function Palette() {
 }
 
 // ---------- watcher card ----------
-function WatcherCard({ plan, citizen: c, watcher: w, totals, onDetails, onEdit, dispatch }: {
-  plan: Plan; citizen: Citizen; watcher: Watcher; totals: WatchTotals; onDetails: (id: string) => void; onEdit: () => void; dispatch: (a: Action) => void;
+function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, onEdit, dispatch }: {
+  plan: Plan; citizen: Citizen; watcher: Watcher; totals: WatchTotals; future: boolean; onDetails: (id: string) => void; onEdit: () => void; dispatch: (a: Action) => void;
 }) {
   const { t, lang } = useI18n();
   const calc = totals.calcs.get(c.id) ?? computeWatcher(c, w.items, plan.town);
@@ -222,7 +242,9 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, onDetails, onEdit, 
       {c.statuses.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
           {c.statuses.map((s) => (
-            <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
+            future
+              ? <StatusChip key={s} id={s} />
+              : <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
           ))}
         </div>
       )}
