@@ -100,7 +100,6 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
             <StockRows plan={plan} days={days} />
           </table>
         </div>
-        <p className="muted">{t('seasonNote')}</p>
       </section>
     </div>
   );
