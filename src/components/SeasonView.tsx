@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { img } from '../data/game';
 import { fmtPct, useI18n, watchesLabel } from '../i18n';
-import { SEASON_MAX_DAYS, projectSeason, seasonDays } from '../engine/rules';
+import { SEASON_MAX_DAYS, planForDay, projectSeason, seasonDays } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { riskBg } from './common';
@@ -52,13 +52,14 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
               <tr>
                 <th />
                 {days.map((d) => (
-                  <th key={d} scope="col">
+                  <th key={d} scope="col" className={(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : undefined}>
                     <button type="button" className="day-link" title={t('openDay', { n: d })} onClick={() => onOpenDay(d)}>
                       {t('day')} {d}{d === today ? <><br />{t('today')}</> : null}
                       {(plan.scenarios?.[d]?.list.length ?? 0) > 1 && (
-                        <><br /><small className="sc" title={plan.scenarios![d].list[plan.scenarios![d].active].name}>{t('scenariosN', { n: plan.scenarios![d].list.length })}</small></>
+                        <><br /><small className="sc">{t('scenariosN', { n: plan.scenarios![d].list.length })}</small></>
                       )}
                     </button>
+                    {(plan.scenarios?.[d]?.list.length ?? 0) > 1 && <ScenarioPick plan={plan} day={d} dispatch={dispatch} />}
                   </th>
                 ))}
                 <th scope="col">{t('plannedWatches')}</th>
@@ -99,6 +100,26 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
         </div>
         <p className="muted">{t('seasonNote')}</p>
       </section>
+    </div>
+  );
+}
+
+/** Pops up over a day header that has several scenarios: pick the one the watch plan uses. */
+function ScenarioPick({ plan, day, dispatch }: { plan: Plan; day: number; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  const set = plan.scenarios![day];
+  return (
+    <div className="scen-pop" role="radiogroup" aria-label={`${t('scenarios')} · ${t('day')} ${day}`}>
+      <div className="h">{t('scenarioActive')}</div>
+      {set.list.map((s, i) => {
+        const n = i === set.active ? planForDay(plan, day).watch.length : s.watch.length;
+        return (
+          <button key={i} type="button" role="radio" aria-checked={i === set.active} className={i === set.active ? 'on' : ''}
+            onClick={() => dispatch({ type: 'scenarioSwitch', day, index: i })}>
+            <span className="dot" aria-hidden>{i === set.active ? '●' : '○'}</span>{s.name}<span className="n">{n}<img className="icon" src={img.icon('small_human')} alt={t('sumWatchers')} /></span>
+          </button>
+        );
+      })}
     </div>
   );
 }
