@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStatus, attackRange, autoFill, consumption, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS } from '../data/game';
 import type { Citizen, Plan, Town } from './types';
 
@@ -159,7 +159,7 @@ describe('watch of a later day', () => {
   it('adding, giving items and removing write back to the season plan', async () => {
     const { reducer } = await import('../state');
     let plan = {
-      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], bank: { 'coffee_#00': 2 },
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], bank: { 'coffee_#00': 3 },
       watch: [{ citizenId: 'a', items: { 'coffee_#00': 2 } }], season: {},
     } as unknown as Plan;
     const on8 = (action: Parameters<typeof reducer>[1]) => (plan = reducer(plan, { type: 'onDay', day: 8, action }));
@@ -167,7 +167,7 @@ describe('watch of a later day', () => {
     expect(plan.season.b).toEqual([8]);
     on8({ type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'bank' }, to: { kind: 'watcher', citizenId: 'b' } });
     expect(plan.dayWatch?.[8]).toEqual([{ citizenId: 'b', items: { 'coffee_#00': 1 } }]);
-    expect(plan.watch[0].items['coffee_#00']).toBe(2); // tonight untouched: each day has the whole bank
+    expect(plan.watch[0].items['coffee_#00']).toBe(2); // tonight untouched; day 8 gets the coffee tonight leaves
     on8({ type: 'addStatus', citizenId: 'b', status: 'drunk' });
     expect(plan.citizens[1].statuses).toEqual([]); // projected, not editable on a later day
     on8({ type: 'removeWatcher', citizenId: 'b' });
@@ -224,5 +224,24 @@ describe('scenarios', () => {
     expect(plan.watch[0].citizenId).toBe('a');
     go({ type: 'scenarioRename', day: 5, index: 0, name: ' Plan prudent ', firstName: 'A' });
     expect(plan.scenarios?.[5].list[0].name).toBe('Plan prudent');
+  });
+});
+
+describe('stock across planned nights', () => {
+  it('single-use items and batteries go, repairable items stay, later days get what is left', () => {
+    const plan = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })],
+      bank: { 'coffee_#00': 3, 'cutcut_#00': 1, 'taser_#00': 1 }, stock: { 'pile_#00': 1 },
+      watch: [{ citizenId: 'a', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 } }],
+      season: { b: [6] }, dayWatch: { 6: [{ citizenId: 'b', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 } }] },
+    } as unknown as Plan;
+    const [d5, d6] = dayStates(plan, 6);
+    expect(d5.used).toEqual({ 'coffee_#00': 2, 'pile_#00': 1 });
+    expect(d6.bank).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
+    expect(d6.stock['pile_#00']).toBe(0);
+    expect(d6.short).toEqual({ 'coffee_#00': 1 }); // b wanted 2 coffees, only 1 left
+    expect(planForDay(plan, 6).watch[0].items).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
+    // without the Armory nothing is used up
+    expect(dayStates({ ...plan, town: town({ day: 5, armory: false }) }, 6)[1].bank['coffee_#00']).toBe(3);
   });
 });

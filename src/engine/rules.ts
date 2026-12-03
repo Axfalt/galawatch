@@ -4,7 +4,7 @@
 //   watch total:            src/Service/TownHandler.php (calculate_watch_def) + NightlyHandler.php (scale)
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
-import { COUNSEL_ID, GAME, ITEMS, STATUSES, type CatProp, type ItemProto } from '../data/game';
+import { COUNSEL_ID, GAME, ITEMS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
 import type { Citizen, Plan, Town, Watcher } from './types';
 
 export const BASE_DEATH = 8;
@@ -428,12 +428,65 @@ export function projectCitizen(plan: Plan, c: Citizen, day: number): Citizen {
 export function planForDay(plan: Plan, day: number): Plan {
   if (day <= plan.town.day) return plan;
   const citizens = plan.citizens.map((c) => projectCitizen(plan, c, day));
+  const s = dayStates(plan, day).at(-1)!;
+  return { ...plan, town: townForDay(plan, day), citizens, watch: s.watch, bank: s.bank, stock: s.stock };
+}
+
+/** Who watches a later day (season plan), in their saved order, with the items saved for that day. */
+function wantedWatch(plan: Plan, day: number): Watcher[] {
   const saved = plan.dayWatch?.[day] ?? [];
   const members = plan.citizens.filter((c) => plan.season[c.id]?.includes(day)).map((c) => c.id);
   const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
   members.sort((a, b) => order(a) - order(b));
-  const watch = fitWatch(members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: {} }), plan);
-  return { ...plan, town: townForDay(plan, day), citizens, watch };
+  return members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: {} });
+}
+
+export interface DayState {
+  day: number;
+  /** bank and reload stock at the start of the day */
+  bank: Record<string, number>;
+  stock: Record<string, number>;
+  /** the day's watch, within that bank */
+  watch: Watcher[];
+  /** single-use items destroyed and reload resources spent that night (worst case) */
+  used: Record<string, number>;
+  /** items wanted on that day's watch that the bank no longer has */
+  short: Record<string, number>;
+}
+
+/**
+ * Tonight to `last`, worst case (zombies get past the walls every night, Armory built): single-use items
+ * carried are destroyed and each emptied weapon carried takes one battery / water ration to reload.
+ * Repairable items are not taken out: they are repaired.
+ */
+export function dayStates(plan: Plan, last: number): DayState[] {
+  const today = plan.town.day;
+  let bank = { ...plan.bank };
+  let stock = { ...plan.stock };
+  const out: DayState[] = [];
+  for (let d = today; d <= Math.max(today, last); d++) {
+    const wanted = d === today ? plan.watch : wantedWatch(plan, d);
+    const watch = d === today ? plan.watch : fitWatch(wanted, { ...plan, bank });
+    const short: Record<string, number> = {};
+    const want: Record<string, number> = {}, got: Record<string, number> = {};
+    for (const w of wanted) for (const [id, n] of Object.entries(w.items)) want[id] = (want[id] ?? 0) + n;
+    for (const w of watch) for (const [id, n] of Object.entries(w.items)) got[id] = (got[id] ?? 0) + n;
+    for (const [id, n] of Object.entries(want)) if (n > (got[id] ?? 0)) short[id] = n - (got[id] ?? 0);
+    const used: Record<string, number> = {};
+    if (plan.town.armory) for (const [id, n] of Object.entries(got)) {
+      const it = ITEMS.get(id);
+      if (it?.fate === 'used') used[id] = (used[id] ?? 0) + n;
+      if (it?.reload?.uses) used[it.reload.uses] = (used[it.reload.uses] ?? 0) + n;
+    }
+    out.push({ day: d, bank, stock, watch, used, short });
+    bank = { ...bank };
+    stock = { ...stock };
+    for (const [id, n] of Object.entries(used)) {
+      if (id in bank) { bank[id] -= n; if (bank[id] <= 0) delete bank[id]; }
+      if (RESOURCES.has(id)) stock[id] = Math.max(0, (stock[id] ?? 0) - n);
+    }
+  }
+  return out;
 }
 
 /**

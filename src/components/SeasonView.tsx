@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ITEMS, img } from '../data/game';
+import { ITEMS, RESOURCES, img } from '../data/game';
 import { fmtPct, useI18n, watchesLabel } from '../i18n';
-import { SEASON_MAX_DAYS, attackRange, computeWatch, planForDay, projectSeason, seasonDays } from '../engine/rules';
+import { SEASON_MAX_DAYS, attackRange, computeWatch, dayStates, planForDay, projectSeason, seasonDays } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, riskBg } from './common';
@@ -97,6 +97,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
               })}
             </tbody>
             <DayTotals plan={plan} days={days} dispatch={dispatch} />
+            <StockRows plan={plan} days={days} />
           </table>
         </div>
         <p className="muted">{t('seasonNote')}</p>
@@ -143,7 +144,7 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
     </tr>
   );
   return (
-    <tfoot>
+    <tbody className="totals">
       {row(t('sumAttack'), 'small_zombie', (p) => {
         const s = attackRange(p.d);
         const typed = p.d <= today || p.own?.attackMax !== undefined;
@@ -174,7 +175,7 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
       })}
       {row(t('sumWatchers'), 'small_human', (p) => <>{p.tot.count}<small>/{p.tot.cap}</small></>)}
       {row(t('sumDeaths'), 'death', (p) => deaths(p.tot.expectedDeaths))}
-    </tfoot>
+    </tbody>
   );
 }
 
@@ -191,5 +192,48 @@ function CellItems({ items }: { items: Record<string, number> }) {
       ))}
       {list.length > shown.length && <small>+{list.length - shown.length}</small>}
     </span>
+  );
+}
+
+/**
+ * Stock at the start of each day, worst case: single-use items carried are destroyed, emptied weapons take a
+ * battery / water ration. Only what the shown days use (and the reload stock) is listed.
+ */
+function StockRows({ plan, days }: { plan: Plan; days: number[] }) {
+  const { t, L } = useI18n();
+  const states = new Map(dayStates(plan, days[days.length - 1]).map((s) => [s.day, s]));
+  const shown = days.map((d) => states.get(d)!);
+  const usedIds = new Set(shown.flatMap((s) => [...Object.keys(s.used), ...Object.keys(s.short)]));
+  const res = [...RESOURCES.values()].filter((r) => usedIds.has(r.id) || (plan.stock?.[r.id] ?? 0) > 0);
+  const items = [...usedIds].filter((id) => ITEMS.has(id)).sort((a, b) => {
+    const tot = (id: string) => shown.reduce((n, s) => n + (s.used[id] ?? 0), 0);
+    return tot(b) - tot(a) || a.localeCompare(b);
+  });
+  const rows = [...res.map((r) => ({ id: r.id, proto: r, from: 'stock' as const })), ...items.map((id) => ({ id, proto: ITEMS.get(id)!, from: 'bank' as const }))];
+  return (
+    <tbody className="stock">
+      <tr className="stock-h">
+        <th scope="row" className="who">{t('stockTitle')}</th>
+        <td colSpan={days.length + 1} className="muted">{plan.town.armory ? t('stockNote') : t('consNoArmory')}</td>
+      </tr>
+      {rows.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('stockNone')}</td></tr>}
+      {rows.map(({ id, proto, from }) => (
+        <tr key={id}>
+          <th scope="row" className="who" title={L(proto.label)}><img className="icon" src={img.item(proto)} alt="" /> <span className="nm">{L(proto.label)}</span></th>
+          {shown.map((s) => {
+            const have = (from === 'stock' ? s.stock[id] : s.bank[id]) ?? 0;
+            const use = s.used[id] ?? 0;
+            const short = from === 'bank' ? s.short[id] ?? 0 : Math.max(0, use - have);
+            return (
+              <td key={s.day} className={`st ${short ? 'short' : have === 0 ? 'zero' : ''}`}
+                title={short ? t('stockShort', { n: short }) : use ? t('stockUse', { n: use }) : undefined}>
+                {have}{use > 0 && <small> −{Math.min(use, have)}</small>}
+              </td>
+            );
+          })}
+          <td />
+        </tr>
+      ))}
+    </tbody>
   );
 }

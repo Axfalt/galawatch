@@ -266,15 +266,24 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .scen.on .nm { color: var(--warn); }
 .scen .st { font-size: 12px; font-weight: 700; color: var(--strip-text); display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .scen .input { width: 150px; min-height: 24px; padding: 0 6px; }
-.season tfoot tr.tot td { text-align: center; font-size: 13px; font-weight: 700; padding: 2px 0; }
-.season tfoot tr.tot:first-child td, .season tfoot tr.tot:first-child th { border-top: 2px solid var(--line); padding-top: 6px; }
-.season tfoot tr.tot th.who { font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
-.season tfoot .input { width: 100%; min-width: 60px; box-sizing: border-box; min-height: 22px; padding: 0 2px; font-size: 12px; text-align: center; -moz-appearance: textfield; }
-.season tfoot .input::-webkit-inner-spin-button, .season tfoot .input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.season tfoot .input.sugg { font-style: italic; opacity: .6; }
-.season tfoot .input.sugg:focus { opacity: 1; }
-.season tfoot .left { display: block; color: #fff; padding: 2px 0; border: 1px solid #000; }
-.season tfoot small { color: var(--strip-text); }
+.season tbody.totals tr.tot td { text-align: center; font-size: 13px; font-weight: 700; padding: 2px 0; }
+.season tbody.totals tr.tot:first-child td, .season tbody.totals tr.tot:first-child th { border-top: 2px solid var(--line); padding-top: 6px; }
+.season tbody.totals tr.tot th.who { font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.season tbody.totals .input { width: 100%; min-width: 60px; box-sizing: border-box; min-height: 22px; padding: 0 2px; font-size: 12px; text-align: center; -moz-appearance: textfield; }
+.season tbody.totals .input::-webkit-inner-spin-button, .season tbody.totals .input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.season tbody.totals .input.sugg { font-style: italic; opacity: .6; }
+.season tbody.totals .input.sugg:focus { opacity: 1; }
+.season tbody.totals .left { display: block; color: #fff; padding: 2px 0; border: 1px solid #000; }
+.season tbody.totals small { color: var(--strip-text); }
+.season tbody.stock tr.stock-h th, .season tbody.stock tr.stock-h td { border-top: 2px solid var(--line); padding-top: 8px; font-size: 12px; }
+.season tbody.stock tr.stock-h th { color: var(--warn); font-variant: small-caps; font-size: 13px; }
+.season tbody.stock th.who { font-size: 12px; font-weight: 700; max-width: 170px; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.season tbody.stock th.who .nm { overflow: hidden; text-overflow: ellipsis; }
+.season tbody.stock td.st { text-align: center; font-size: 12px; font-weight: 800; background: rgba(60, 30, 15, .55); border: 1px solid #000; }
+.season tbody.stock td.st small { color: var(--warn); font-weight: 800; }
+.season tbody.stock td.st.zero { opacity: .5; }
+.season tbody.stock td.st.short { background: var(--bad); color: #fff; }
+.season tbody.stock td.st.short small { color: #fff; }
 .season th.has-scen { position: relative; }
 .season th .scen-pop {
   display: none; position: absolute; z-index: 5; top: calc(100% - 2px); left: 50%; transform: translateX(-50%);
