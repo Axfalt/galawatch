@@ -69,6 +69,8 @@ export interface Plan {
    * (its `watch` here is stale); the others are kept here until switched to.
    */
   scenarios?: Record<string, ScenarioSet>;
+  /** later days (key = day number): attack estimate and town defense typed in the watch plan */
+  dayTown?: Record<string, DayTown>;
 }
 
 export interface Scenario {
@@ -78,4 +80,10 @@ export interface Scenario {
 export interface ScenarioSet {
   active: number;
   list: Scenario[];
+}
+
+export interface DayTown {
+  attackMin?: number;
+  attackMax?: number;
+  townDef?: number;
 }

@@ -40,7 +40,7 @@ export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitiz
       <DayBar day={plan.town.day} today={today} onDay={onDay} />
       <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
       <Summary plan={plan} totals={totals} preview={preview} />
-      <div className="layout">
+      <div className="layout three">
         <div className="main">
           <Roster plan={plan} onEditCitizen={onEditCitizen} />
           {!future && <Palette />}
@@ -154,7 +154,7 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
   const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="tiles" aria-live="polite">
-      <div className="tile"><div className="lbl"><Icon name="small_zombie" />{t('sumAttack')}</div><div className="val">{town.attackMin}–{town.attackMax}</div></div>
+      <div className="tile"><div className="lbl"><Icon name="small_zombie" />{t('sumAttack')}</div><div className="val">{town.attackMin === town.attackMax ? town.attackMax : `${town.attackMin}–${town.attackMax}`}</div></div>
       <div className="tile"><div className="lbl"><Icon name="small_def" />{t('sumTownDef')}</div><div className="val">{town.townDef}</div></div>
       <div className="tile">
         <div className="lbl"><Icon name="small_zombie" />{t('sumNeed')}</div>

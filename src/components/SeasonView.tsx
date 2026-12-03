@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { img } from '../data/game';
 import { fmtPct, useI18n, watchesLabel } from '../i18n';
-import { SEASON_MAX_DAYS, planForDay, projectSeason, seasonDays } from '../engine/rules';
+import { SEASON_MAX_DAYS, attackRange, computeWatch, planForDay, projectSeason, seasonDays } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
-import { riskBg } from './common';
+import { Icon, riskBg } from './common';
 
 export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
   const { t, lang } = useI18n();
@@ -30,8 +30,8 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
 
   const citizens = plan.citizens;
   return (
-    <div className="layout">
-      <section className="main gw-cell" aria-labelledby="season-h">
+    <div>
+      <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 10 }}>
@@ -96,6 +96,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
                 );
               })}
             </tbody>
+            <DayTotals plan={plan} days={days} dispatch={dispatch} />
           </table>
         </div>
         <p className="muted">{t('seasonNote')}</p>
@@ -121,5 +122,58 @@ function ScenarioPick({ plan, day, dispatch }: { plan: Plan; day: number; dispat
         );
       })}
     </div>
+  );
+}
+
+/** Under the grid, per day: attack and town defense (editable), what the watch must stop, and how the plan does. */
+function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
+  const { t, lang } = useI18n();
+  const today = plan.town.day;
+  const per = days.map((d) => {
+    const v = planForDay(plan, d);
+    return { d, town: v.town, tot: computeWatch(v), own: d <= today ? null : plan.dayTown?.[d] };
+  });
+  const num = (v: string) => (v.trim() === '' ? null : Number(v));
+  const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
+  const row = (label: string, icon: string | null, cell: (p: (typeof per)[number]) => ReactNode, cls = '') => (
+    <tr className={`tot ${cls}`}>
+      <th scope="row" className="who">{icon && <Icon name={icon} />}{label}</th>
+      {per.map((p) => <td key={p.d}>{cell(p)}</td>)}
+      <td />
+    </tr>
+  );
+  return (
+    <tfoot>
+      {row(t('sumAttack'), 'small_zombie', (p) => {
+        const s = attackRange(p.d);
+        const typed = p.d <= today || p.own?.attackMax !== undefined;
+        return (
+          <input className={`input ${typed ? '' : 'sugg'}`} type="number" min={0} value={p.town.attackMax}
+            title={`${t('attackSugg')} : ${s.min}–${s.max}${typed ? '' : ` · ${t('attackSuggNote')}`}`}
+            aria-label={`${t('sumAttack')} · ${t('day')} ${p.d}`}
+            onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { attackMax: num(e.target.value) } })} />
+        );
+      }, 'edit')}
+      {row(t('sumTownDef'), 'small_def', (p) => {
+        const typed = p.d <= today || p.own?.townDef !== undefined;
+        return (
+          <input className={`input ${typed ? '' : 'sugg'}`} type="number" min={0} value={p.town.townDef}
+            title={typed ? undefined : t('townDefKept')} aria-label={`${t('sumTownDef')} · ${t('day')} ${p.d}`}
+            onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { townDef: num(e.target.value) } })} />
+        );
+      }, 'edit')}
+      {row(t('sumNeed'), 'small_zombie', (p) => <b style={{ color: 'var(--warn)' }}>{p.tot.need}</b>)}
+      {row(t('sumWatch'), 'small_def', (p) => <b>{p.tot.total}</b>)}
+      {row(t('leftToCover'), null, (p) => {
+        const left = p.tot.need - p.tot.total;
+        return (
+          <b className="left" style={{ background: left > 0 ? 'var(--bad)' : '#2f6b3a' }} title={left > 0 ? t('leftMissing') : t('leftOk')}>
+            {left > 0 ? left : '✓'}
+          </b>
+        );
+      })}
+      {row(t('sumWatchers'), 'small_human', (p) => <>{p.tot.count}<small>/{p.tot.cap}</small></>)}
+      {row(t('sumDeaths'), 'death', (p) => deaths(p.tot.expectedDeaths))}
+    </tfoot>
   );
 }

@@ -426,7 +426,39 @@ export function planForDay(plan: Plan, day: number): Plan {
   const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
   members.sort((a, b) => order(a) - order(b));
   const watch = fitWatch(members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: {} }), plan);
-  return { ...plan, town: { ...plan.town, day }, citizens, watch };
+  return { ...plan, town: townForDay(plan, day), citizens, watch };
+}
+
+/**
+ * Range of the attack the game draws for a day (normal attack setting), from
+ * PrepareZombieAttackEstimationAction: min = r·((d−1)·0.75+2.5)³, max = r·(d·0.75+3.5)³.
+ */
+export function attackRange(day: number): { min: number; max: number } {
+  const ratioMin = day <= 3 ? 0.75 : 1.1;
+  const ratioMax = day <= 3 ? (day <= 1 ? 0.5 : 0.75) : 1.1;
+  return {
+    min: Math.round(ratioMin * Math.pow(Math.max(1, day - 1) * 0.75 + 2.5, 3)),
+    max: Math.round(ratioMax * Math.pow(day * 0.75 + 3.5, 3)),
+  };
+}
+
+/**
+ * Town figures of a day. Tonight: the town settings. Later: the attack typed for that day (else the game's
+ * range for that day) and the last town defense typed on or before it (else tonight's).
+ */
+export function townForDay(plan: Plan, day: number): Town {
+  const today = plan.town.day;
+  if (day <= today) return plan.town;
+  const o = plan.dayTown?.[day] ?? {};
+  const sugg = attackRange(day);
+  const attackMax = o.attackMax ?? Math.max(sugg.max, o.attackMin ?? 0);
+  const attackMin = Math.min(o.attackMin ?? sugg.min, attackMax);
+  let townDef = plan.town.townDef;
+  for (let d = day; d > today; d--) {
+    const v = plan.dayTown?.[d]?.townDef;
+    if (v !== undefined) { townDef = v; break; }
+  }
+  return { ...plan.town, day, attackMin, attackMax, townDef };
 }
 
 /** Keeps a watch within what exists: known citizens, never more items than the bank holds. */

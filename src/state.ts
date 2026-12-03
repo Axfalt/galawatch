@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
 import { addStatus, autoFill, bankLeft, fitWatch, planForDay, watcherCap } from './engine/rules';
-import type { Citizen, Plan, ScenarioSet, Town, Watcher } from './engine/types';
+import type { Citizen, DayTown, Plan, ScenarioSet, Town, Watcher } from './engine/types';
 
 export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
 
@@ -27,7 +27,9 @@ export type Action =
   | { type: 'scenarioNew'; day: number; copy: boolean; name: string; firstName: string }
   | { type: 'scenarioSwitch'; day: number; index: number }
   | { type: 'scenarioRename'; day: number; index: number; name: string; firstName: string }
-  | { type: 'scenarioDelete'; day: number; index: number };
+  | { type: 'scenarioDelete'; day: number; index: number }
+  /** attack / town defense of a day; null clears a later day's value (back to the suggestion / inherited) */
+  | { type: 'dayTown'; day: number; patch: { [K in keyof DayTown]?: number | null } };
 
 /** Actions that change that day's watch; on a later day they are played on planForDay and written back. */
 const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'clearWatch']);
@@ -194,6 +196,21 @@ export function reducer(plan: Plan, a: Action): Plan {
       return { ...plan, stock: { ...plan.stock, [a.resource]: Math.max(0, Math.floor(a.count) || 0) } };
     case 'onDay':
       return onDay(plan, a.day, a.action);
+    case 'dayTown': {
+      const clean = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? v : Math.max(0, Math.round(v)));
+      if (a.day <= plan.town.day) {
+        const patch = Object.fromEntries(Object.entries(a.patch).map(([k, v]) => [k, clean(v)]).filter(([, v]) => typeof v === 'number'));
+        return { ...plan, town: { ...plan.town, ...patch } };
+      }
+      const cur: DayTown = { ...plan.dayTown?.[a.day] };
+      for (const [k, v] of Object.entries(a.patch) as [keyof DayTown, number | null][]) {
+        const c = clean(v);
+        if (typeof c === 'number') cur[k] = c; else delete cur[k];
+      }
+      const dayTown: Record<string, DayTown> = { ...plan.dayTown, [a.day]: cur };
+      if (!Object.keys(cur).length) delete dayTown[a.day];
+      return { ...plan, dayTown };
+    }
     case 'scenarioNew':
     case 'scenarioSwitch':
     case 'scenarioRename':
@@ -242,6 +259,8 @@ export function normalize(p: unknown): Plan | null {
     bank,
     watch: cleanWatch(o.watch, ids),
     dayWatch: Object.fromEntries(Object.entries(o.dayWatch ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, l]) => [d, cleanWatch(l, ids)])),
+    dayTown: Object.fromEntries(Object.entries(o.dayTown ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, v]) => [d,
+      Object.fromEntries(Object.entries(v ?? {}).filter(([k, x]) => ['attackMin', 'attackMax', 'townDef'].includes(k) && Number.isFinite(Number(x))).map(([k, x]) => [k, Number(x)]))])),
     scenarios: Object.fromEntries(Object.entries(o.scenarios ?? {})
       .filter(([d, s]) => Number.isFinite(Number(d)) && s && Array.isArray(s.list) && s.list.length > 0)
       .map(([d, s]) => {

@@ -132,7 +132,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   .layout .side { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
 }
 @media (min-width: 1600px) {
-  .layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 21vw, 420px) clamp(300px, 17vw, 380px); grid-template-areas: 'main side cons'; }
+  .layout.three { grid-template-columns: minmax(0, 1fr) clamp(340px, 21vw, 420px) clamp(300px, 17vw, 380px); grid-template-areas: 'main side cons'; }
   .layout .cons { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
 }
 .cons-total { font-weight: 800; color: var(--warn); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -266,6 +266,15 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .scen.on .nm { color: var(--warn); }
 .scen .st { font-size: 12px; font-weight: 700; color: var(--strip-text); display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .scen .input { width: 150px; min-height: 24px; padding: 0 6px; }
+.season tfoot tr.tot td { text-align: center; font-size: 13px; font-weight: 700; padding: 2px 0; }
+.season tfoot tr.tot:first-child td, .season tfoot tr.tot:first-child th { border-top: 2px solid var(--line); padding-top: 6px; }
+.season tfoot tr.tot th.who { font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.season tfoot .input { width: 100%; min-width: 60px; box-sizing: border-box; min-height: 22px; padding: 0 2px; font-size: 12px; text-align: center; -moz-appearance: textfield; }
+.season tfoot .input::-webkit-inner-spin-button, .season tfoot .input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.season tfoot .input.sugg { font-style: italic; opacity: .6; }
+.season tfoot .input.sugg:focus { opacity: 1; }
+.season tfoot .left { display: block; color: #fff; padding: 2px 0; border: 1px solid #000; }
+.season tfoot small { color: var(--strip-text); }
 .season th.has-scen { position: relative; }
 .season th .scen-pop {
   display: none; position: absolute; z-index: 5; top: calc(100% - 2px); left: 50%; transform: translateX(-50%);

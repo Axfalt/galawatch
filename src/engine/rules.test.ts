@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStatus, autoFill, consumption, planForDay, projectCitizen, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { addStatus, attackRange, autoFill, consumption, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS } from '../data/game';
 import type { Citizen, Plan, Town } from './types';
 
@@ -173,6 +173,25 @@ describe('watch of a later day', () => {
     on8({ type: 'removeWatcher', citizenId: 'b' });
     expect(plan.season.b).toEqual([]);
     expect(plan.dayWatch?.[8]).toBeUndefined();
+  });
+});
+
+describe('town figures of later days', () => {
+  it('game attack range, typed values, town defense carried over', async () => {
+    const { reducer } = await import('../state');
+    // PrepareZombieAttackEstimationAction, day 24: 1.1·(23·0.75+2.5)³ and 1.1·(24·0.75+3.5)³
+    expect(attackRange(24)).toEqual({ min: 8474, max: 10932 });
+    expect(attackRange(1)).toEqual({ min: 26, max: 38 }); // 0.75·3.25³, 0.5·4.25³
+    let plan = { version: 1, town: town({ day: 5, townDef: 300 }), citizens: [], bank: {}, watch: [], season: {} } as unknown as Plan;
+    expect(townForDay(plan, 6)).toMatchObject({ day: 6, ...{ attackMin: attackRange(6).min, attackMax: attackRange(6).max }, townDef: 300 });
+    plan = reducer(plan, { type: 'dayTown', day: 7, patch: { attackMax: 900, townDef: 450 } });
+    expect(townForDay(plan, 7)).toMatchObject({ attackMax: 900, townDef: 450 });
+    expect(townForDay(plan, 8).townDef).toBe(450); // kept until changed
+    expect(townForDay(plan, 6).townDef).toBe(300);
+    plan = reducer(plan, { type: 'dayTown', day: 7, patch: { attackMax: null, townDef: null } });
+    expect(plan.dayTown?.[7]).toBeUndefined();
+    plan = reducer(plan, { type: 'dayTown', day: 5, patch: { attackMax: 700 } });
+    expect(plan.town.attackMax).toBe(700); // tonight = town settings
   });
 });
 
