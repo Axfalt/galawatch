@@ -45,6 +45,17 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   mask-composite: intersect;
 }
 .gw-wrap.en::before { background-image: url(/game/ui/bg_content_header_en.jpg); }
+/* the pipe under the tabs runs on to the right edge: a straight piece of it (bg_pipe.png, cut from the
+   header at x 560-750, y 195-210) repeated from where it starts, closed by the game's own end cap */
+@media (min-width: 950px) {
+  .gw-wrap::after {
+    content: ''; position: absolute; z-index: -1; top: 195px; left: 560px; right: 18px; height: 15px;
+    box-sizing: border-box; padding-right: 32px;
+    background: url(/game/ui/bg_pipe_end.png) right top no-repeat, url(/game/ui/bg_pipe.png) left top repeat-x;
+    background-origin: border-box, border-box;
+    background-clip: border-box, content-box; /* the straight pipe stops where the end cap begins */
+  }
+}
 .gw-wrap > main { flex: 1; }
 .gw-header { height: clamp(90px, 14.84vw, 141px); position: relative; }
 .gw-title {
