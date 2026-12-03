@@ -40,7 +40,11 @@ const lookup = (lang, de, dom) => [dom, ...DOMAINS.filter((d) => d !== dom)].map
 const t = (de, dom = 'items') => ({ de, fr: icu(lookup('fr', de, dom)), en: icu(lookup('en', de, dom)) });
 
 // ---------- items ----------
-const strArg = (stmt, m) => { const r = stmt.match(new RegExp(`->${m}\\(\\s*'((?:[^'\\\\]|\\\\.)*)'\\s*\\)`)); return r ? r[1].replace(/\\'/g, "'") : undefined; };
+// PHP string argument, single- or double-quoted (e.g. ->label("'Wake The Dead'"))
+const strArg = (stmt, m) => {
+  const r = stmt.match(new RegExp(`->${m}\\(\\s*(?:'((?:[^'\\\\]|\\\\.)*)'|"((?:[^"\\\\]|\\\\.)*)")\\s*\\)`));
+  return r ? (r[1] ?? r[2]).replace(/\\(['"])/g, '$1') : undefined;
+};
 const numArg = (stmt, m) => { const r = stmt.match(new RegExp(`->${m}\\(\\s*(-?\\d+)\\s*\\)`)); return r ? Number(r[1]) : undefined; };
 const boolArg = (stmt, m) => { const r = stmt.match(new RegExp(`->${m}\\(\\s*(true|false)\\s*\\)`)); return r ? r[1] === 'true' : undefined; };
 
@@ -140,6 +144,35 @@ const resources = [...new Set(watchItems.map((i) => i.reload?.uses).filter(Boole
   if (!it) fail(`reload resource ${id} not found`);
   return { id, icon: it.icon, label: t(it.label) };
 });
+for (const r of resources) r.kind = 'reload';
+
+// Watch boosts kept as merged stocks: alcohol (any item whose action makes you drunk) and drugs whose first
+// dose never makes you addicted (drugged only; the random drug, which can, is left out). Full action text is
+// needed: random drugs list their outcomes in nested groups.
+const actStarts = [...actSrc.matchAll(/^\s*'([a-z0-9_]+)'\s*=>\s*\[\s*'label'/gm)];
+const actionText = {};
+actStarts.forEach((m, i) => { actionText[m[1]] = actSrc.slice(m.index, actStarts[i + 1]?.index ?? m.index + 4000); });
+const resultsOf = (a) => (actionText[a] ?? '').slice((actionText[a] ?? '').indexOf("'result'"));
+// alcohol: 'drunk' is a sure result (top level), not one outcome among others of a random drug
+const topResults = (a) => { const r = resultsOf(a); const g = r.indexOf('[', r.indexOf('[') + 1); return g < 0 ? r : r.slice(0, g); };
+const isAlcohol = (id) => (itemActions[id] ?? []).some((a) => /'drunk'/.test(topResults(a)));
+const isSafeDrug = (id) => (itemActions[id] ?? []).some((a) => {
+  const txt = actionText[a] ?? '';
+  return /'meta'\s*=>\s*\[[^\]]*'drug_1'/.test(txt) && /'drug_any'/.test(resultsOf(a)) && !/'drug_addict'/.test(resultsOf(a));
+});
+const pool = (id, label, test, prefer, status) => {
+  const members = [...items.keys()].filter(test);
+  if (!members.length) fail(`no item for ${id}`);
+  const lead = items.get(members.includes(prefer) ? prefer : members[0]);
+  return { id, kind: 'boost', status, icon: lead.icon, label, members: members.map((m) => ({ id: m, label: t(items.get(m).label) })) };
+};
+resources.push(
+  pool('alcohol', { de: 'Alkohol', fr: 'Alcool', en: 'Alcohol' }, isAlcohol, 'vodka_#00', 'drunk'),
+  pool('drugs', { de: 'Drogen (ohne Sucht)', fr: 'Drogues sans dépendance', en: 'Drugs (no addiction)' }, isSafeDrug, 'drug_#00', 'drugged'),
+);
+console.log('alcohol:', resources.at(-2).members.map((m) => m.id).join(' '));
+console.log('drugs:', resources.at(-1).members.map((m) => m.id).join(' '));
+
 for (const it of watchItems) if (it.reload) {
   const e = items.get(it.reload.empty);
   if (e) it.reload.emptyLabel = t(e.label);

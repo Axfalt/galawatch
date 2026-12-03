@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GAME, ITEMS, RESOURCES, img, type ItemProto } from '../data/game';
+import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
 import { bankLeft, itemBonuses, itemDefense } from '../engine/rules';
@@ -11,7 +11,7 @@ import { Icon, Modal } from './common';
  * Sub-groups of the bank: rechargeable weapons are split by what reloads them (batteries, water…),
  * so each reload resource can be followed on its own.
  */
-const SUBS = ['broken', 'used', ...GAME.resources.map((r) => `emptied:${r.id}`), 'emptied', 'intact'] as const;
+const SUBS = ['broken', 'used', ...RELOADS.map((r) => `emptied:${r.id}`), 'emptied', 'intact'] as const;
 const subOf = (it: ItemProto) => (it.fate === 'emptied' && it.reload?.uses ? `emptied:${it.reload.uses}` : it.fate);
 
 /** Encombrants / Autres, then Réparable / Utilisable / Rechargeable (per resource) / Intact, sorted by survival then defense. */

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { ITEMS, RESOURCES, img } from '../data/game';
+import { BOOSTS, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n } from '../i18n';
-import { consumption, reloadNeeds } from '../engine/rules';
+import { consumption, dayStates, reloadNeeds } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon } from './common';
@@ -36,6 +36,8 @@ function StockRow({ icon, name, stock, onSet, need, title, foot }: {
 export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
   const { t, L } = useI18n();
   const reloads = reloadNeeds(plan);
+  // alcohol / drugs taken tonight: one per drunk / drugged watcher
+  const boostUse = dayStates(plan, plan.town.day)[0].used;
   const rows = consumption(plan);
   const nightsText = (stock: number, need: number) => {
     if (need <= 0) return null;
@@ -81,6 +83,21 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
               title={n.items.map((x) => `${L(ITEMS.get(x.id)!.label)} ×${x.count}`).join(', ')}
               onSet={(c) => dispatch({ type: 'setStock', resource: n.resource, count: c })}
               foot={nightsText(n.stock, n.need)}
+            />
+          );
+        })}
+      </div>
+
+      <div className="reloads" style={{ marginTop: 8 }}>
+        <div className="sub-h"><img className="icon" src={img.item(BOOSTS[0])} alt="" />{t('boostTitle')}<span className="note">{t('boostNote')}</span></div>
+        {BOOSTS.map((b) => {
+          const stock = plan.stock?.[b.id] ?? 0;
+          return (
+            <StockRow
+              key={b.id} icon={img.item(b)} name={L(b.label)} stock={stock} need={boostUse[b.id] ?? 0}
+              title={b.members?.map((m) => L(m.label)).join(', ')}
+              onSet={(c) => dispatch({ type: 'setStock', resource: b.id, count: c })}
+              foot={nightsText(stock, boostUse[b.id] ?? 0)}
             />
           );
         })}

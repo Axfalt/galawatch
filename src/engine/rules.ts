@@ -4,7 +4,7 @@
 //   watch total:            src/Service/TownHandler.php (calculate_watch_def) + NightlyHandler.php (scale)
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
-import { COUNSEL_ID, GAME, ITEMS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
+import { BOOSTS, COUNSEL_ID, GAME, ITEMS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
 import type { Citizen, Plan, Town, Watcher } from './types';
 
 export const BASE_DEATH = 8;
@@ -246,7 +246,7 @@ export interface ReloadNeed {
 /** Batteries, water… the watch will use up tonight if zombies get in, against what the bank holds. */
 export function reloadNeeds(plan: Plan): ReloadNeed[] {
   const out = new Map<string, ReloadNeed>();
-  for (const r of GAME.resources) out.set(r.id, { resource: r.id, need: 0, stock: plan.stock?.[r.id] ?? 0, items: [] });
+  for (const r of RELOADS) out.set(r.id, { resource: r.id, need: 0, stock: plan.stock?.[r.id] ?? 0, items: [] });
   if (!plan.town.armory) return [...out.values()]; // no night action runs without the Armory
   for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) {
     const uses = ITEMS.get(id)?.reload?.uses;
@@ -473,6 +473,12 @@ export function dayStates(plan: Plan, last: number): DayState[] {
     for (const w of watch) for (const [id, n] of Object.entries(w.items)) got[id] = (got[id] ?? 0) + n;
     for (const [id, n] of Object.entries(want)) if (n > (got[id] ?? 0)) short[id] = n - (got[id] ?? 0);
     const used: Record<string, number> = {};
+    // alcohol / drugs: one per watcher who is drunk / drugged tonight (later days' statuses are projected:
+    // these wear off, so nothing is planned there)
+    if (d === today) for (const b of BOOSTS) {
+      const n = watch.filter((w) => plan.citizens.find((c) => c.id === w.citizenId)?.statuses.includes(b.status!)).length;
+      if (n) used[b.id] = n;
+    }
     if (plan.town.armory) for (const [id, n] of Object.entries(got)) {
       const it = ITEMS.get(id);
       if (it?.fate === 'used') used[id] = (used[id] ?? 0) + n;

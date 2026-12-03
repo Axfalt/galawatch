@@ -2343,7 +2343,8 @@
     "de": "Batterie",
     "fr": "Pile",
     "en": "Battery"
-   }
+   },
+   "kind": "reload"
   },
   {
    "id": "water_#00",
@@ -2352,7 +2353,146 @@
     "de": "Ration Wasser",
     "fr": "Ration d'eau",
     "en": "Water Ration"
-   }
+   },
+   "kind": "reload"
+  },
+  {
+   "id": "alcohol",
+   "kind": "boost",
+   "status": "drunk",
+   "icon": "vodka",
+   "label": {
+    "de": "Alkohol",
+    "fr": "Alcool",
+    "en": "Alcohol"
+   },
+   "members": [
+    {
+     "id": "hmbrew_#00",
+     "label": {
+      "de": "Korn-Bräu",
+      "fr": "Cidre claviceps artisanal",
+      "en": "Ergot Homebrew"
+     }
+    },
+    {
+     "id": "vodka_de_#00",
+     "label": {
+      "de": "Grüne Bierflasche",
+      "fr": "Bière",
+      "en": "Green Beer Bottle"
+     }
+    },
+    {
+     "id": "vodka_#00",
+     "label": {
+      "de": "Vodka Marinostov",
+      "fr": "Vodka Marinostov",
+      "en": "Vodka Marinostov"
+     }
+    },
+    {
+     "id": "rhum_#00",
+     "label": {
+      "de": "'Wake The Dead'",
+      "fr": "« Debout-les-morts »",
+      "en": "“Wake The Dead”"
+     }
+    },
+    {
+     "id": "fest_#00",
+     "label": {
+      "de": "Abgestandenes Bier",
+      "fr": "Chope de liquide tiédasse",
+      "en": "Mug of lukewarm liquid"
+     }
+    },
+    {
+     "id": "guiness_#00",
+     "label": {
+      "de": "Klebriges Pint",
+      "fr": "Pinte collante",
+      "en": "Sticky Pint"
+     }
+    }
+   ]
+  },
+  {
+   "id": "drugs",
+   "kind": "boost",
+   "status": "drugged",
+   "icon": "drug",
+   "label": {
+    "de": "Drogen (ohne Sucht)",
+    "fr": "Drogues sans dépendance",
+    "en": "Drugs (no addiction)"
+   },
+   "members": [
+    {
+     "id": "lsd_#00",
+     "label": {
+      "de": "LSD",
+      "fr": "LSD",
+      "en": "LSD"
+     }
+    },
+    {
+     "id": "xanax_#00",
+     "label": {
+      "de": "Beruhigungsspritze",
+      "fr": "Piqûre de calmant",
+      "en": "Valium Shot"
+     }
+    },
+    {
+     "id": "drug_#00",
+     "label": {
+      "de": "Anaboles Steroid",
+      "fr": "Stéroïdes anabolisants",
+      "en": "Anabolic Steroids"
+     }
+    },
+    {
+     "id": "drug_hero_#00",
+     "label": {
+      "de": "Twinoid 500mg",
+      "fr": "Twinoïde 500mg",
+      "en": "Twinoid 500mg"
+     }
+    },
+    {
+     "id": "drug_water_#00",
+     "label": {
+      "de": "Hydraton 100mg",
+      "fr": "Hydratone 100mg",
+      "en": "Hydratone 100mg"
+     }
+    },
+    {
+     "id": "disinfect_#00",
+     "label": {
+      "de": "Paracetoid 7g",
+      "fr": "Paracétoïde 7g",
+      "en": "Paracetoid 7g"
+     }
+    },
+    {
+     "id": "beta_drug_bad_#00",
+     "label": {
+      "de": "Abgelaufene Betapropin-Tablette 5mg",
+      "fr": "Betapropine 5mg périmée",
+      "en": "Betapropine 5mg (expired)"
+     }
+    },
+    {
+     "id": "april_drug_#00",
+     "label": {
+      "de": "Schwarzer Zervixschleim",
+      "fr": "Suintement cervical noir",
+      "en": "Black Neck Ooze"
+     }
+    }
+   ]
   }
  ],
  "statuses": [

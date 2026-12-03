@@ -208,7 +208,8 @@ function StockRows({ plan, days }: { plan: Plan; days: number[] }) {
   const states = new Map(dayStates(plan, days[days.length - 1]).map((s) => [s.day, s]));
   const shown = days.map((d) => states.get(d)!);
   const usedIds = new Set(shown.flatMap((s) => [...Object.keys(s.used), ...Object.keys(s.short)]));
-  const res = [...RESOURCES.values()].filter((r) => usedIds.has(r.id) || (plan.stock?.[r.id] ?? 0) > 0);
+  // batteries, water, alcohol and drugs are always listed; items only when the shown days use them
+  const res = [...RESOURCES.values()];
   const items = [...usedIds].filter((id) => ITEMS.has(id)).sort((a, b) => {
     const tot = (id: string) => shown.reduce((n, s) => n + (s.used[id] ?? 0), 0);
     return tot(b) - tot(a) || a.localeCompare(b);
@@ -223,7 +224,9 @@ function StockRows({ plan, days }: { plan: Plan; days: number[] }) {
       {rows.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('stockNone')}</td></tr>}
       {rows.map(({ id, proto, from }) => (
         <tr key={id}>
-          <th scope="row" className="who" title={L(proto.label)}><img className="icon" src={img.item(proto)} alt="" /> <span className="nm">{L(proto.label)}</span></th>
+          <th scope="row" className="who" title={'members' in proto && proto.members ? `${L(proto.label)} : ${proto.members.map((m) => L(m.label)).join(', ')}` : L(proto.label)}>
+            <img className="icon" src={img.item(proto)} alt="" /> <span className="nm">{L(proto.label)}</span>
+          </th>
           {shown.map((s) => {
             const have = (from === 'stock' ? s.stock[id] : s.bank[id]) ?? 0;
             const use = s.used[id] ?? 0;

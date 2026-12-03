@@ -28,11 +28,18 @@ export interface ItemProto {
   reload?: { empty: string; emptyLabel?: Label; uses?: string; into?: string };
 }
 
-/** Resource used to reload weapons (battery, water ration…). */
+/**
+ * Stock kept as a plain count: reload resources (battery, water ration…) and merged watch boosts
+ * (alcohol, drugs without addiction) whose `members` are the game items counted together.
+ */
 export interface ResourceProto {
   id: string;
+  kind: 'reload' | 'boost';
   icon: string;
   label: Label;
+  /** boosts: the status a watcher gets from it (drunk, drugged) */
+  status?: string;
+  members?: { id: string; label: Label }[];
 }
 
 export interface StatusProto {
@@ -71,6 +78,8 @@ export const GAME = raw as unknown as GameData;
 const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
 export const ITEMS = byId(GAME.items);
 export const RESOURCES = byId(GAME.resources);
+export const RELOADS = GAME.resources.filter((r) => r.kind === 'reload');
+export const BOOSTS = GAME.resources.filter((r) => r.kind === 'boost');
 export const STATUSES = byId(GAME.statuses);
 export const PROFESSIONS = byId(GAME.professions);
 export const BUILDINGS = byId(GAME.buildings);

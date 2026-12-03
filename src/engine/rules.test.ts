@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
-import { ITEMS } from '../data/game';
+import { ITEMS, RESOURCES } from '../data/game';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -249,5 +249,22 @@ describe('stock across planned nights', () => {
     expect(planForDay(plan, 6).watch[0].items).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
     // without the Armory nothing is used up
     expect(dayStates({ ...plan, town: town({ day: 5, armory: false }) }, 6)[1].bank['coffee_#00']).toBe(3);
+  });
+});
+
+describe('alcohol and drugs', () => {
+  it('merged stocks from the game; tonight each drunk / drugged watcher takes one', () => {
+    expect(RESOURCES.get('alcohol')?.members?.map((m) => m.id)).toContain('vodka_#00');
+    expect(RESOURCES.get('alcohol')?.members?.map((m) => m.id)).not.toContain('beta_drug_bad_#00'); // drunk only by chance
+    expect(RESOURCES.get('drugs')?.members?.map((m) => m.id)).toEqual(expect.arrayContaining(['drug_#00', 'xanax_#00']));
+    expect(RESOURCES.get('drugs')?.members?.map((m) => m.id)).not.toContain('drug_random_#00'); // can addict on the first dose
+    const plan = {
+      version: 1, town: town({ day: 5 }), bank: {}, season: {}, stock: { alcohol: 2, drugs: 1 },
+      citizens: [cit({ id: 'a', statuses: ['drunk'] }), cit({ id: 'b', statuses: ['drugged'] }), cit({ id: 'c', statuses: ['drunk'] })],
+      watch: [{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }],
+    } as unknown as Plan;
+    const [d5, d6] = dayStates(plan, 6);
+    expect(d5.used).toMatchObject({ alcohol: 1, drugs: 1 }); // c is drunk but not on the watch
+    expect(d6.stock).toMatchObject({ alcohol: 1, drugs: 0 });
   });
 });
