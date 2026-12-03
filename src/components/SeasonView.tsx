@@ -218,7 +218,7 @@ function StockRows({ plan, days }: { plan: Plan; days: number[] }) {
     <tbody className="stock">
       <tr className="stock-h">
         <th scope="row" className="who">{t('stockTitle')}</th>
-        <td colSpan={days.length + 1} className="muted">{plan.town.armory ? t('stockNote') : t('consNoArmory')}</td>
+        <td colSpan={days.length + 1} className="muted">{!plan.town.armory && t('consNoArmory')}</td>
       </tr>
       {rows.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('stockNone')}</td></tr>}
       {rows.map(({ id, proto, from }) => (
