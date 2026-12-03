@@ -11,7 +11,7 @@ French by default, English available.
 - **Veille de ce soir**: drag citizens onto the watch, items from the bank onto watchers, statuses onto
   citizens. Every element can also be clicked, then a target clicked (touch screens, keyboard).
   *Remplir auto* picks the safest citizens and spreads the items to cover the maximum attack.
-- **Plan de saison**: click or drag across days to plan future watches and see how fatigue grows.
+- **Plan de veille**: click or drag across days to plan future watches and see how fatigue grows.
 - **Ville**: town type, tonight's attack estimate and the buildings that change the watch.
 - **Partager** copies a link containing the whole plan (nothing is stored on a server; the plan is
   also kept in the browser's local storage).
