@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { img } from '../data/game';
+import { ITEMS, img } from '../data/game';
 import { fmtPct, useI18n, watchesLabel } from '../i18n';
 import { SEASON_MAX_DAYS, attackRange, computeWatch, planForDay, projectSeason, seasonDays } from '../engine/rules';
 import type { Plan } from '../engine/types';
@@ -87,7 +87,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
                           onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, cell.day, paint.current.on); }}
                           onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(c.id, cell.day, !cell.watching); } }}
                         >
-                          {cell.watching ? fmtPct(lang, cell.death) : <>{t('rest')}<br />{fmtPct(lang, cell.death)}</>}
+                          {cell.watching ? <>{fmtPct(lang, cell.death)}<CellItems items={cell.items} /></> : <>{t('rest')}<br />{fmtPct(lang, cell.death)}</>}
                         </td>
                       );
                     })}
@@ -175,5 +175,21 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
       {row(t('sumWatchers'), 'small_human', (p) => <>{p.tot.count}<small>/{p.tot.cap}</small></>)}
       {row(t('sumDeaths'), 'death', (p) => deaths(p.tot.expectedDeaths))}
     </tfoot>
+  );
+}
+
+/** The items a watcher carries that day, as small icons (like the letter codes of a spreadsheet plan). */
+function CellItems({ items }: { items: Record<string, number> }) {
+  const { L } = useI18n();
+  const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id));
+  if (!list.length) return null;
+  const shown = list.slice(0, 3);
+  return (
+    <span className="cell-items" title={list.map(([id, n]) => `${L(ITEMS.get(id)!.label)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}>
+      {shown.map(([id, n]) => (
+        <span key={id}><img src={img.item(ITEMS.get(id)!)} alt="" />{n > 1 && <small>{n}</small>}</span>
+      ))}
+      {list.length > shown.length && <small>+{list.length - shown.length}</small>}
+    </span>
   );
 }
