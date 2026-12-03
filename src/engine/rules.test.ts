@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { addStatus, autoFill, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ITEMS } from '../data/game';
+import type { Citizen, Plan, Town } from './types';
+
+const town = (o: Partial<Town> = {}): Town => ({
+  name: 'T', day: 9, type: 'normal', attackMin: 540, attackMax: 590, townDef: 330, roundPath: 1, adjust: -1,
+  armory: true, ikea: false, petShop: false, gutters: false, grinder: false, guardroom: false, sprinkler: false,
+  gasGun: false, trebuchet: false, ...o,
+});
+const cit = (o: Partial<Citizen> = {}): Citizen => ({
+  id: 'a', name: 'A', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false,
+  ghoul: false, away: false, slots: 4, ...o,
+});
+const item = (id: string) => ITEMS.get(id)!;
+
+describe('death chance', () => {
+  it('follows the fatigue table', () => {
+    expect(computeWatcher(cit(), {}, town()).death).toBe(8);
+    expect(computeWatcher(cit({ pastWatches: 3 }), {}, town()).death).toBe(17);
+    expect(computeWatcher(cit({ pastWatches: 4 }), {}, town()).death).toBe(28);
+    expect(computeWatcher(cit({ pastWatches: 4, strategy: 2 }), {}, town()).death).toBe(23);
+  });
+  it('reproduces the PHP out-of-range read (fatigue back to 0)', () => {
+    const c = computeWatcher(cit({ pastWatches: 10 }), {}, town());
+    expect(c.death).toBe(8);
+    expect(c.warnings).toContain('fatigueBug');
+  });
+  it('applies baths only down to the base', () => {
+    expect(computeWatcher(cit({ pastWatches: 2, baths: 1 }), {}, town()).death).toBe(11);
+    expect(computeWatcher(cit({ pastWatches: 1, baths: 5 }), {}, town()).death).toBe(8);
+  });
+  it('stacks coffee and taser, not the riot shield', () => {
+    expect(computeWatcher(cit(), { 'coffee_#00': 3 }, town()).death).toBe(5);
+    expect(computeWatcher(cit(), { 'shield_#00': 2 }, town()).death).toBe(3);
+  });
+  it('the planning example: 3 past watches, drunk, car door', () => {
+    expect(computeWatcher(cit({ pastWatches: 3, statuses: ['drunk'] }), { 'car_door_#00': 1 }, town()).death).toBe(12);
+  });
+  it('buildings and Pandemonium', () => {
+    expect(computeWatcher(cit(), {}, town({ guardroom: true, roundPath: 3 })).death).toBe(2);
+    expect(computeWatcher(cit(), {}, town({ sprinkler: true, type: 'panda' })).death).toBe(24);
+  });
+  it('wound and terror come from base + fatigue only', () => {
+    const c = computeWatcher(cit({ pastWatches: 1, statuses: ['drunk'] }), {}, town());
+    expect(c.wound).toBe(27); // 9 + 91*0.2 = 27.2
+    expect(c.terror).toBe(18); // 9 + 91*0.1 = 18.1
+    expect(computeWatcher(cit({ statuses: ['good_smell'] }), {}, town()).wound).toBe(0);
+  });
+});
+
+describe('defense', () => {
+  it('needs the Armory except for profession items', () => {
+    const t = town({ armory: false });
+    expect(itemDefense(item('chainsaw_#00'), t)).toBe(0);
+    expect(itemDefense(item('shield_#00'), t)).toBe(15);
+  });
+  it('applies building bonuses with floor', () => {
+    expect(itemDefense(item('bed_#00'), town({ ikea: true }))).toBe(26);
+    expect(itemDefense(item('pet_dog_#00'), town({ petShop: true }))).toBe(32);
+    expect(itemDefense(item('chainsaw_#00'), town({ grinder: true }))).toBe(36);
+  });
+  it('sums base, strategy, statuses and items', () => {
+    const c = computeWatcher(cit({ strategy: 0, statuses: ['drunk'] }), { 'chainsaw_#00': 1 }, town());
+    expect(c.def).toBe(10 + 10 + 15 + 30);
+  });
+  it('watch total uses counsel and the Defensive Adjustment', () => {
+    const plan: Plan = {
+      version: 1, town: town({ adjust: 0 }), bank: {}, season: {},
+      citizens: [cit({ id: 'a' }), cit({ id: 'b' })],
+      watch: [{ citizenId: 'a', items: { 'chkspk_#00': 1 } }, { citizenId: 'b', items: {} }],
+    };
+    const w = computeWatch(plan);
+    expect(w.raw).toBe(10 + 10 + 30);
+    expect(w.total).toBe(Math.floor(50 * 1.1));
+    expect(w.need).toBe(260);
+  });
+});
+
+describe('plan helpers', () => {
+  it('watcher cap', () => {
+    expect([-1, 0, 1, 2, 3].map((l) => watcherCap(town({ roundPath: l })))).toEqual([0, 10, 20, 40, 40]);
+  });
+  it('bank left', () => {
+    const plan = { version: 1, town: town(), citizens: [], season: {}, bank: { 'bed_#00': 2 }, watch: [{ citizenId: 'a', items: { 'bed_#00': 1 } }] } as Plan;
+    expect(bankLeft(plan)['bed_#00']).toBe(1);
+  });
+  it('reload needs: batteries and water counted separately', () => {
+    const plan = {
+      version: 1, town: town(), citizens: [], season: {}, bank: {}, stock: { 'pile_#00': 1 },
+      watch: [{ citizenId: 'a', items: { 'taser_#00': 2, 'chainsaw_#00': 1 } }, { citizenId: 'b', items: { 'watergun_3_#00': 1 } }],
+    } as Plan;
+    const r = Object.fromEntries(reloadNeeds(plan).map((x) => [x.resource, x]));
+    expect(r['pile_#00'].need).toBe(3);
+    expect(r['pile_#00'].stock).toBe(1);
+    expect(r['water_#00'].need).toBe(1);
+    expect(reloadNeeds({ ...plan, town: town({ armory: false }) }).every((x) => x.need === 0)).toBe(true);
+  });
+  it('statuses', () => {
+    expect(addStatus(['drunk'], 'hungover')).toEqual(['hungover']);
+    expect(addStatus(['wound1'], 'wound3')).toBeNull();
+    expect(nextDayStatuses(cit({ statuses: ['drunk', 'terror', 'wound2'] })).sort()).toEqual(['hungover', 'infection', 'terror', 'wound2']);
+  });
+  it('auto-fill covers the attack with the safest citizens', () => {
+    const plan: Plan = {
+      version: 1, town: town({ attackMax: 380, townDef: 330 }), season: {}, watch: [],
+      bank: { 'chainsaw_#00': 1, 'coffee_#00': 2 },
+      citizens: [cit({ id: 'tired', pastWatches: 6 }), cit({ id: 'fresh' }), cit({ id: 'fresh2', pastWatches: 1 })],
+    };
+    const watch = autoFill(plan);
+    // fresh + chainsaw = 40 < 50 zombies, so the next safest citizen joins; the tired one stays home
+    expect(watch.map((w) => w.citizenId)).toEqual(['fresh', 'fresh2']);
+    expect(watch[0].items['chainsaw_#00']).toBe(1);
+    expect(watch.reduce((a, w) => a + (w.items['coffee_#00'] ?? 0), 0)).toBe(2);
+    expect(computeWatch({ ...plan, watch }).total).toBeGreaterThanOrEqual(50);
+  });
+  it('season range: never before tonight, clamped to 60 days', () => {
+    const p = { version: 1, town: town(), citizens: [], bank: {}, season: {}, watch: [] } as Plan;
+    expect(seasonDays(p)).toEqual([9, 10, 11, 12, 13, 14, 15]);
+    expect(seasonDays({ ...p, seasonRange: { from: 3, to: 40 } })).toHaveLength(32);
+    expect(seasonDays({ ...p, seasonRange: { from: 12, to: 500 } })).toHaveLength(60);
+  });
+  it('season projection adds fatigue for each planned watch', () => {
+    const c = cit({ id: 'a', pastWatches: 2 });
+    const plan = { version: 1, town: town(), citizens: [c], bank: {}, season: { a: [10, 11] }, watch: [{ citizenId: 'a', items: {} }] } as Plan;
+    expect(projectSeason(plan, c, [9, 10, 11, 12]).map((x) => x.death)).toEqual([12, 17, 28, 38]);
+  });
+});

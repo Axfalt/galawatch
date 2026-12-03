@@ -1,0 +1,369 @@
+// Night-watch rules, ported from MyHordes:
+//   death / wound / terror: src/EventListener/Game/Citizen/CitizenChanceQueryListener.php (getNightWatchDeathChances)
+//   watcher defense:        same file (getNightWatchDefenses) + BuildingQueryListener.php (item bonuses)
+//   watch total:            src/Service/TownHandler.php (calculate_watch_def) + NightlyHandler.php (scale)
+//   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
+// All chances are handled in whole percent.
+import { COUNSEL_ID, GAME, ITEMS, STATUSES, type CatProp, type ItemProto } from '../data/game';
+import type { Citizen, Plan, Town, Watcher } from './types';
+
+export const BASE_DEATH = 8;
+export const BASE_DEF = 10;
+export const COUNSEL_DEF = 15;
+
+/** A line of a calculation, rendered by the breakdown screen. */
+export interface Line {
+  /** i18n key */
+  k: string;
+  /** what the line refers to: status id, item id, building id… */
+  ref?: string;
+  count?: number;
+  value: number;
+}
+
+export const isWound = (s: string) => /^wound\d$/.test(s);
+
+/** Buildings that raise the watch defense of some item categories (order matters: bonuses apply one after another). */
+export const ITEM_BONUSES: { cat: CatProp; town: keyof Town; building: string; pct: number }[] = [
+  { cat: 'nw_trebuchet', town: 'petShop', building: 'small_animfence_#00', pct: 30 },
+  { cat: 'nw_shooting', town: 'gutters', building: 'small_sewers_#00', pct: 30 },
+  { cat: 'nw_ikea', town: 'ikea', building: 'small_ikea_#00', pct: 30 },
+  { cat: 'nw_armory', town: 'grinder', building: 'small_grinder2_#00', pct: 20 },
+];
+
+export function watcherCap(town: Town): number {
+  if (town.roundPath < 0) return 0;
+  return town.roundPath === 0 ? 10 : town.roundPath === 1 ? 20 : 40;
+}
+
+export function defenseScale(town: Town): number {
+  return town.adjust < 0 ? 1 : [1.1, 1.11, 1.12, 1.13][Math.min(3, town.adjust)];
+}
+
+/** Items count on the watch only with the Armory, except profession items. */
+export function itemCounts(it: ItemProto, town: Town): boolean {
+  return it.essential || town.armory;
+}
+
+export function itemBonuses(it: ItemProto, town: Town) {
+  return ITEM_BONUSES.filter((b) => town[b.town] && it.cats.includes(b.cat));
+}
+
+/** Watch defense of one copy of an item, after building bonuses. */
+export function itemDefense(it: ItemProto, town: Town): number {
+  if (!itemCounts(it, town) || it.def === 0) return 0;
+  let d = it.def;
+  for (const b of itemBonuses(it, town)) d = Math.floor(d * (1 + b.pct / 100));
+  return d;
+}
+
+export function isPro(c: Citizen): boolean {
+  return c.proLegacy || c.strategy >= 2;
+}
+
+export function fatigue(c: Citizen): { value: number; table: number[]; overflow: boolean } {
+  const table = isPro(c) ? GAME.fatigue.pro : GAME.fatigue.normal;
+  // PHP reads $watchMap[min(n, count)]: index == count is undefined, i.e. 0 (game bug, reproduced on purpose)
+  const idx = Math.min(c.pastWatches, table.length);
+  return { value: table[idx] ?? 0, table, overflow: idx >= table.length };
+}
+
+export interface WatcherCalc {
+  def: number;
+  defLines: Line[];
+  death: number;
+  deathLines: Line[];
+  /** chance of a wound / terror, as the game shows it */
+  wound: number;
+  terror: number;
+  /** real odds tonight if zombies get past the walls (wound and terror are drawn together, after death) */
+  woundReal: number;
+  terrorReal: number;
+  heavyCount: number;
+  itemCount: number;
+  warnings: string[];
+}
+
+const pct = (x: number) => Math.round(x * 100) / 100;
+
+export function computeWatcher(c: Citizen, items: Record<string, number>, town: Town): WatcherCalc {
+  const warnings: string[] = [];
+  // ---- defense
+  const defLines: Line[] = [{ k: 'base', value: BASE_DEF }];
+  if (c.strategy >= 0) defLines.push({ k: 'strategy', value: 10 });
+  for (const s of c.statuses) {
+    const st = STATUSES.get(s);
+    if (st?.def) defLines.push({ k: 'status', ref: s, value: st.def });
+  }
+  let heavyCount = 0, itemCount = 0;
+  for (const [id, n] of Object.entries(items)) {
+    const it = ITEMS.get(id);
+    if (!it || n <= 0) continue;
+    itemCount += n;
+    if (it.heavy) heavyCount += n;
+    if (it.def === 0) continue;
+    if (!itemCounts(it, town)) { defLines.push({ k: 'itemNoArmory', ref: id, count: n, value: 0 }); continue; }
+    defLines.push({ k: 'item', ref: id, count: n, value: itemDefense(it, town) * n });
+  }
+  const def = defLines.reduce((a, l) => a + l.value, 0);
+  if (heavyCount > 1) warnings.push('heavy');
+  if (itemCount > c.slots) warnings.push('slots');
+
+  // ---- death, wound, terror (same order as the PHP code)
+  const deathLines: Line[] = [{ k: 'base', value: BASE_DEATH }];
+  const fat = fatigue(c);
+  if (fat.value) deathLines.push({ k: isPro(c) ? 'fatiguePro' : 'fatigue', count: c.pastWatches, value: fat.value });
+  if (fat.overflow && c.pastWatches > 0) warnings.push('fatigueBug');
+  const chances = BASE_DEATH + fat.value;
+  let death = Math.max(0, Math.min(chances, 100));
+  const panda = town.type === 'panda';
+  const wr = panda ? 0.3 : 0.2, tr = panda ? 0.2 : 0.1;
+  let wound = Math.round(Math.max(0, Math.min(100, chances + (100 - chances) * wr)));
+  let terror = Math.round(Math.max(0, Math.min(100, chances + (100 - chances) * tr)));
+  if (c.statuses.includes('good_smell')) {
+    // game code: min(0, x - 0.25) -> always 0 (probably meant max)
+    wound = 0; terror = 0;
+  }
+  if (c.baths > 0 && death > BASE_DEATH) {
+    const after = Math.max(BASE_DEATH, death - c.baths);
+    if (after !== death) deathLines.push({ k: 'baths', count: c.baths, value: after - death });
+    death = after;
+  }
+  for (const [id, n] of Object.entries(items)) {
+    const it = ITEMS.get(id);
+    if (!it || !it.survival || n <= 0) continue;
+    const impact = it.stack ? it.survival * n : it.survival;
+    deathLines.push({ k: 'itemSurvival', ref: id, count: it.stack ? n : 1, value: -impact });
+    death -= impact;
+  }
+  if (c.ghoul) { deathLines.push({ k: 'ghoul', value: -5 }); death -= 5; }
+  for (const s of c.statuses) {
+    const st = STATUSES.get(s);
+    if (st?.death) { deathLines.push({ k: 'status', ref: s, value: st.death }); death += st.death; }
+  }
+  if (town.gasGun) terror += 10;
+  if (town.guardroom) { deathLines.push({ k: 'building', ref: 'small_watchmen_#02', value: -5 }); death -= 5; }
+  if (town.roundPath === 3) { deathLines.push({ k: 'building', ref: 'small_round_path_#00', value: -1 }); death -= 1; }
+  if (town.sprinkler) { deathLines.push({ k: 'building', ref: 'small_sprinkler_#00', value: 4 }); death += 4; }
+  if (panda && death >= 0) { deathLines.push({ k: 'panda', value: death }); death += death; }
+  if (c.strategy >= 3) { deathLines.push({ k: 'strategySurvival', value: -2 }); death -= 2; }
+  death = pct(death);
+  const deathShown = Math.max(0, Math.min(100, death));
+
+  const w = Math.max(0, wound), t = town.trebuchet ? 0 : Math.max(0, terror);
+  const sum = Math.max(0, wound) + Math.max(0, terror);
+  const alive = 1 - deathShown / 100;
+  const pAny = Math.min(1, sum / 100);
+  const woundReal = sum > 0 ? Math.round(alive * pAny * (w / sum) * 100) : 0;
+  const terrorReal = sum > 0 ? Math.round(alive * pAny * (t / sum) * 100) : 0;
+
+  if (c.away) warnings.push('away');
+  if (c.statuses.includes('drunk')) warnings.push('hangover');
+  if (c.statuses.includes('drugged')) warnings.push('drugged');
+  if (c.statuses.some(isWound)) warnings.push('infection');
+
+  return {
+    def, defLines, death: deathShown, deathLines, wound: Math.max(0, Math.min(100, wound)), terror: Math.max(0, Math.min(100, terror)),
+    woundReal, terrorReal, heavyCount, itemCount, warnings,
+  };
+}
+
+export interface WatchTotals {
+  cap: number;
+  count: number;
+  /** raw sum of the watchers' defense (+ counsel), before the Defensive Adjustment */
+  raw: number;
+  counsel: boolean;
+  scale: number;
+  /** watch defense as used in the attack */
+  total: number;
+  /** zombies expected to get past the town defense (worst case) */
+  need: number;
+  needMin: number;
+  coverage: number;
+  expectedDeaths: number;
+  calcs: Map<string, WatcherCalc>;
+}
+
+export function computeWatch(plan: Plan): WatchTotals {
+  const { town } = plan;
+  const calcs = new Map<string, WatcherCalc>();
+  let raw = 0, counsel = false, expectedDeaths = 0;
+  const byId = new Map(plan.citizens.map((c) => [c.id, c]));
+  for (const w of plan.watch) {
+    const c = byId.get(w.citizenId);
+    if (!c) continue;
+    const calc = computeWatcher(c, w.items, town);
+    calcs.set(c.id, calc);
+    raw += calc.def;
+    expectedDeaths += calc.death / 100;
+    if ((w.items[COUNSEL_ID] ?? 0) > 0) counsel = true;
+  }
+  if (counsel) raw += COUNSEL_DEF * calcs.size;
+  raw = Math.max(0, raw);
+  const scale = defenseScale(town);
+  const total = Math.floor(raw * scale);
+  const need = Math.max(0, town.attackMax - town.townDef);
+  const needMin = Math.max(0, town.attackMin - town.townDef);
+  return {
+    cap: watcherCap(town), count: calcs.size, raw, counsel, scale, total, need, needMin,
+    coverage: need > 0 ? total / need : 1, expectedDeaths, calcs,
+  };
+}
+
+/** Items still in the bank once the watch plan is applied. */
+export function bankLeft(plan: Plan): Record<string, number> {
+  const left: Record<string, number> = { ...plan.bank };
+  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) left[id] = (left[id] ?? 0) - n;
+  return left;
+}
+
+/** Statuses that disappear overnight. */
+const VOLATILE = new Set(['drunk', 'drugged', 'hungover', 'healed', 'immune', 'good_smell', 'tamer_guard_1', 'tamer_guard_2']);
+
+/** What the citizen looks like tomorrow morning, if nothing bad happens during the attack. */
+export function nextDayStatuses(c: Citizen): string[] {
+  const out = c.statuses.filter((s) => !VOLATILE.has(s));
+  if (c.statuses.includes('drunk')) out.push('hungover');
+  if (c.statuses.some(isWound) && !out.includes('infection')) out.push('infection');
+  return out;
+}
+
+/** Items that will not be there tomorrow (or need work) if zombies get past the walls. */
+export function itemOutcome(it: ItemProto, town: Town): 'kept' | ItemProto['fate'] | 'inactive' {
+  if (!town.armory) return 'inactive'; // without the Armory no night-watch action runs
+  return it.fate === 'intact' ? 'kept' : it.fate;
+}
+
+export interface ReloadNeed {
+  resource: string;
+  /** units needed tomorrow to reload what the watch empties (if zombies get past the walls) */
+  need: number;
+  stock: number;
+  items: { id: string; count: number }[];
+}
+
+/** Batteries, water… the watch will use up tonight if zombies get in, against what the bank holds. */
+export function reloadNeeds(plan: Plan): ReloadNeed[] {
+  const out = new Map<string, ReloadNeed>();
+  for (const r of GAME.resources) out.set(r.id, { resource: r.id, need: 0, stock: plan.stock?.[r.id] ?? 0, items: [] });
+  if (!plan.town.armory) return [...out.values()]; // no night action runs without the Armory
+  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) {
+    const uses = ITEMS.get(id)?.reload?.uses;
+    if (!uses || n <= 0) continue;
+    const r = out.get(uses)!;
+    r.need += n;
+    const row = r.items.find((x) => x.id === id);
+    if (row) row.count += n; else r.items.push({ id, count: n });
+  }
+  return [...out.values()];
+}
+
+// ---------- status compatibility ----------
+const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['tamer_guard_1', 'tamer_guard_2'], ['healed', 'wound1', 'wound2', 'wound3', 'wound4', 'wound5', 'wound6']];
+
+/** Adds a status, removing the ones it cannot coexist with. Returns null if the citizen already has it. */
+export function addStatus(list: string[], s: string): string[] | null {
+  if (list.includes(s) || (isWound(s) && list.some(isWound))) return null;
+  const group = EXCLUSIVE.find((g) => g.includes(s));
+  return [...list.filter((x) => !group || !group.includes(x)), s];
+}
+
+/** Why a watcher cannot take one more of this item (null = fine). */
+export function canCarry(items: Record<string, number>, it: ItemProto, slots: number): 'refuse_heavy' | 'refuse_slots' | null {
+  if (it.heavy && Object.entries(items).some(([id, n]) => n > 0 && ITEMS.get(id)?.heavy)) return 'refuse_heavy';
+  if (Object.values(items).reduce((a, n) => a + n, 0) >= slots) return 'refuse_slots';
+  return null;
+}
+
+// ---------- auto-fill ----------
+/**
+ * Picks the watchers and items that cover the worst-case attack with the fewest expected deaths.
+ * Greedy: safest citizens first; survival items go to the riskiest watchers, defense items to whoever can carry them.
+ */
+export function autoFill(plan: Plan): Watcher[] {
+  const { town } = plan;
+  const cap = watcherCap(town);
+  const need = Math.max(0, town.attackMax - town.townDef);
+  const pool: Record<string, number> = { ...plan.bank };
+  const candidates = plan.citizens
+    .filter((c) => !c.away)
+    .map((c) => ({ c, calc: computeWatcher(c, {}, town) }))
+    .sort((a, b) => a.calc.death - b.calc.death || b.calc.def - a.calc.def);
+
+  const items = GAME.items
+    .filter((it) => (pool[it.id] ?? 0) > 0)
+    .map((it) => ({ it, d: itemDefense(it, town) }));
+  const defItems = items.filter((x) => x.d > 0).sort((a, b) => b.d - a.d);
+  const survItems = items.filter((x) => x.it.survival > 0).sort((a, b) => b.it.survival - a.it.survival);
+
+  const watch: Watcher[] = [];
+  const total = () => {
+    const tmp: Plan = { ...plan, watch };
+    return computeWatch(tmp).total;
+  };
+  const take = (id: string) => { pool[id] = (pool[id] ?? 0) - 1; };
+  const slots = new Map(plan.citizens.map((c) => [c.id, c.slots]));
+  const carry = (w: Watcher, it: ItemProto) => canCarry(w.items, it, slots.get(w.citizenId) ?? 4) === null;
+  const give = (w: Watcher, it: ItemProto) => { w.items[it.id] = (w.items[it.id] ?? 0) + 1; take(it.id); };
+
+  for (const { c } of candidates) {
+    if (need > 0 && total() >= need) break;
+    if (watch.length >= cap) break;
+    const w: Watcher = { citizenId: c.id, items: {} };
+    watch.push(w);
+    // best defense items this watcher can carry
+    for (const { it } of defItems) {
+      while ((pool[it.id] ?? 0) > 0 && carry(w, it)) give(w, it);
+    }
+    if (need === 0) break;
+  }
+  // survival items: riskiest watchers first
+  const risk = () => watch
+    .map((w) => ({ w, d: computeWatcher(plan.citizens.find((c) => c.id === w.citizenId)!, w.items, town).death }))
+    .sort((a, b) => b.d - a.d);
+  for (const { it } of survItems) {
+    while ((pool[it.id] ?? 0) > 0) {
+      const target = risk().find(({ w, d }) => d > 0 && carry(w, it) && (it.stack || !w.items[it.id]));
+      if (!target) break;
+      give(target.w, it);
+    }
+  }
+  return watch;
+}
+
+// ---------- season projection ----------
+export const SEASON_MAX_DAYS = 60;
+
+/** Days shown in the season plan: never before tonight (past watches are an input), at most SEASON_MAX_DAYS. */
+export function seasonDays(plan: Plan): number[] {
+  const today = plan.town.day;
+  const from = Math.max(today, plan.seasonRange?.from ?? today);
+  const to = Math.min(from + SEASON_MAX_DAYS - 1, Math.max(from, plan.seasonRange?.to ?? today + 6));
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+export interface SeasonCell {
+  day: number;
+  watching: boolean;
+  /** death chance if the citizen watches that day */
+  death: number;
+  pastWatches: number;
+}
+
+/** Projects each future day: past watches grow with each planned watch; volatile statuses fade. */
+export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCell[] {
+  const planned = new Set(plan.season[c.id] ?? []);
+  const today = plan.town.day;
+  if (plan.watch.some((w) => w.citizenId === c.id)) planned.add(today);
+  let past = c.pastWatches;
+  let statuses = c.statuses;
+  const cells: SeasonCell[] = [];
+  for (let d = today; d <= Math.max(...days); d++) {
+    const cc: Citizen = { ...c, pastWatches: past, statuses, baths: d === today ? c.baths : 0 };
+    const watching = planned.has(d);
+    if (days.includes(d)) cells.push({ day: d, watching, death: computeWatcher(cc, {}, plan.town).death, pastWatches: past });
+    if (watching) past++;
+    statuses = nextDayStatuses(cc);
+  }
+  return cells;
+}

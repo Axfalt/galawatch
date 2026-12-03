@@ -1,0 +1,88 @@
+// Typed access to the data extracted from the MyHordes code (see scripts/extract.mjs).
+import raw from './game.json';
+
+export type Lang = 'fr' | 'en';
+export type Label = { de: string; fr: string; en: string };
+export type Fate = 'intact' | 'used' | 'broken' | 'emptied';
+export type CatProp = 'nw_ikea' | 'nw_armory' | 'nw_trebuchet' | 'nw_shooting';
+
+export interface ItemProto {
+  id: string;
+  icon: string;
+  label: Label;
+  /** watch defense before building bonuses */
+  def: number;
+  /** death-chance reduction in % (negative = more risk) */
+  survival: number;
+  heavy: boolean;
+  cats: CatProp[];
+  /** survival effect adds up per copy */
+  stack: boolean;
+  /** profession starting item: counts even without the Armory */
+  essential: boolean;
+  /** what the watch does to it when zombies get past the walls */
+  fate: Fate;
+  category: string;
+  hasIcon: boolean;
+  /** emptied weapons: the empty version and what reloads it (one unit per reload) */
+  reload?: { empty: string; emptyLabel?: Label; uses?: string; into?: string };
+}
+
+/** Resource used to reload weapons (battery, water ration…). */
+export interface ResourceProto {
+  id: string;
+  icon: string;
+  label: Label;
+}
+
+export interface StatusProto {
+  id: string;
+  label: Label;
+  def: number;
+  /** death-chance penalty in % */
+  death: number;
+}
+
+export interface ProfessionProto {
+  id: string;
+  hero: boolean;
+  icon: string;
+  label: Label;
+  items: string[];
+}
+
+export interface BuildingProto {
+  id: string;
+  icon: string;
+  label: Label;
+}
+
+interface GameData {
+  fatigue: { normal: number[]; pro: number[] };
+  items: ItemProto[];
+  resources: ResourceProto[];
+  statuses: StatusProto[];
+  professions: ProfessionProto[];
+  buildings: BuildingProto[];
+}
+
+export const GAME = raw as unknown as GameData;
+
+const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
+export const ITEMS = byId(GAME.items);
+export const RESOURCES = byId(GAME.resources);
+export const STATUSES = byId(GAME.statuses);
+export const PROFESSIONS = byId(GAME.professions);
+export const BUILDINGS = byId(GAME.buildings);
+
+export const COUNSEL_ID = 'chkspk_#00';
+
+const BASE = import.meta.env?.BASE_URL ?? '/';
+export const img = {
+  item: (it: { icon: string }) => `${BASE}game/item/${it.icon}.gif`,
+  status: (id: string) => `${BASE}game/status/${id}.gif`,
+  profession: (id: string) => `${BASE}game/professions/${PROFESSIONS.get(id)?.icon ?? 'basic'}.gif`,
+  building: (id: string) => `${BASE}game/building/${BUILDINGS.get(id)?.icon ?? 'small_armor'}.gif`,
+  icon: (name: string) => `${BASE}game/icons/${name}.gif`,
+  ui: (name: string) => `${BASE}game/ui/${name}`,
+};

@@ -1,0 +1,209 @@
+import { useEffect, useReducer } from 'react';
+import { ITEMS, RESOURCES } from './data/game';
+import { addStatus, autoFill, bankLeft, watcherCap } from './engine/rules';
+import type { Citizen, Plan, Town, Watcher } from './engine/types';
+
+export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
+
+export type Action =
+  | { type: 'load'; plan: Plan }
+  | { type: 'town'; patch: Partial<Town> }
+  | { type: 'upsertCitizen'; citizen: Citizen }
+  | { type: 'deleteCitizen'; id: string }
+  | { type: 'addWatcher'; citizenId: string; before?: string }
+  | { type: 'removeWatcher'; citizenId: string }
+  | { type: 'moveItem'; itemId: string; from: Where; to: Where; count?: number }
+  | { type: 'addStatus'; citizenId: string; status: string }
+  | { type: 'removeStatus'; citizenId: string; status: string }
+  | { type: 'setBank'; itemId: string; count: number }
+  | { type: 'autoFill' }
+  | { type: 'clearWatch' }
+  | { type: 'toggleSeason'; citizenId: string; day: number; on: boolean }
+  | { type: 'seasonRange'; from: number; to: number }
+  | { type: 'setStock'; resource: string; count: number };
+
+const addItems = (items: Record<string, number>, id: string, n: number) => {
+  const out = { ...items, [id]: (items[id] ?? 0) + n };
+  if (out[id] <= 0) delete out[id];
+  return out;
+};
+
+export function reducer(plan: Plan, a: Action): Plan {
+  switch (a.type) {
+    case 'load':
+      return a.plan;
+    case 'town':
+      return { ...plan, town: { ...plan.town, ...a.patch } };
+    case 'upsertCitizen': {
+      const exists = plan.citizens.some((c) => c.id === a.citizen.id);
+      const citizens = exists ? plan.citizens.map((c) => (c.id === a.citizen.id ? a.citizen : c)) : [...plan.citizens, a.citizen];
+      return { ...plan, citizens };
+    }
+    case 'deleteCitizen': {
+      const season = { ...plan.season };
+      delete season[a.id];
+      return { ...plan, citizens: plan.citizens.filter((c) => c.id !== a.id), watch: plan.watch.filter((w) => w.citizenId !== a.id), season };
+    }
+    case 'addWatcher': {
+      if (plan.watch.some((w) => w.citizenId === a.citizenId)) {
+        if (!a.before || a.before === a.citizenId) return plan;
+        const moving = plan.watch.find((w) => w.citizenId === a.citizenId)!;
+        const rest = plan.watch.filter((w) => w.citizenId !== a.citizenId);
+        const i = rest.findIndex((w) => w.citizenId === a.before);
+        rest.splice(i < 0 ? rest.length : i, 0, moving);
+        return { ...plan, watch: rest };
+      }
+      if (plan.watch.length >= watcherCap(plan.town)) return plan;
+      const w: Watcher = { citizenId: a.citizenId, items: {} };
+      const watch = [...plan.watch];
+      const i = a.before ? watch.findIndex((x) => x.citizenId === a.before) : -1;
+      watch.splice(i < 0 ? watch.length : i, 0, w);
+      return { ...plan, watch };
+    }
+    case 'removeWatcher':
+      return { ...plan, watch: plan.watch.filter((w) => w.citizenId !== a.citizenId) };
+    case 'moveItem': {
+      const n = a.count ?? 1;
+      if (a.from.kind === 'bank' && a.to.kind === 'bank') return plan;
+      if (a.from.kind === 'watcher' && a.to.kind === 'watcher' && a.from.citizenId === a.to.citizenId) return plan;
+      let watch = plan.watch;
+      if (a.from.kind === 'watcher') {
+        const fromId = a.from.citizenId;
+        watch = watch.map((w) => (w.citizenId === fromId ? { ...w, items: addItems(w.items, a.itemId, -n) } : w));
+      } else if ((bankLeft(plan)[a.itemId] ?? 0) < n) return plan;
+      if (a.to.kind === 'watcher') {
+        const toId = a.to.citizenId;
+        watch = watch.map((w) => (w.citizenId === toId ? { ...w, items: addItems(w.items, a.itemId, n) } : w));
+      }
+      return { ...plan, watch };
+    }
+    case 'addStatus': {
+      const citizens = plan.citizens.map((c) => {
+        if (c.id !== a.citizenId) return c;
+        const next = addStatus(c.statuses, a.status);
+        return next ? { ...c, statuses: next } : c;
+      });
+      return { ...plan, citizens };
+    }
+    case 'removeStatus':
+      return { ...plan, citizens: plan.citizens.map((c) => (c.id === a.citizenId ? { ...c, statuses: c.statuses.filter((s) => s !== a.status) } : c)) };
+    case 'setBank': {
+      const bank = { ...plan.bank, [a.itemId]: Math.max(0, a.count) };
+      if (!bank[a.itemId]) delete bank[a.itemId];
+      // take back items the bank no longer has
+      let watch = plan.watch;
+      let over = Object.values(watch).reduce((s, w) => s + (w.items[a.itemId] ?? 0), 0) - (bank[a.itemId] ?? 0);
+      if (over > 0) {
+        watch = [...watch].reverse().map((w) => {
+          const has = w.items[a.itemId] ?? 0;
+          const take = Math.min(has, over);
+          over -= take;
+          return take ? { ...w, items: addItems(w.items, a.itemId, -take) } : w;
+        }).reverse();
+      }
+      return { ...plan, bank, watch };
+    }
+    case 'autoFill':
+      return { ...plan, watch: autoFill(plan) };
+    case 'clearWatch':
+      return { ...plan, watch: [] };
+    case 'toggleSeason': {
+      const days = new Set(plan.season[a.citizenId] ?? []);
+      if (a.on) days.add(a.day); else days.delete(a.day);
+      return { ...plan, season: { ...plan.season, [a.citizenId]: [...days].sort((x, y) => x - y) } };
+    }
+    case 'setStock':
+      return { ...plan, stock: { ...plan.stock, [a.resource]: Math.max(0, Math.floor(a.count) || 0) } };
+    case 'seasonRange':
+      return { ...plan, seasonRange: { from: a.from, to: a.to } };
+  }
+}
+
+// ---------- persistence & sharing ----------
+const KEY = 'galawatch.plan.v1';
+
+export const emptyTown = (): Town => ({
+  name: '', day: 1, type: 'normal', attackMin: 0, attackMax: 0, townDef: 0, roundPath: 0, adjust: -1,
+  armory: false, ikea: false, petShop: false, gutters: false, grinder: false, guardroom: false, sprinkler: false,
+  gasGun: false, trebuchet: false,
+});
+
+export const emptyPlan = (): Plan => ({ version: 1, town: emptyTown(), citizens: [], watch: [], bank: {}, season: {} });
+
+/** Fills missing fields so older or hand-made plans still load. */
+export function normalize(p: unknown): Plan | null {
+  if (!p || typeof p !== 'object') return null;
+  const o = p as Partial<Plan>;
+  if (!Array.isArray(o.citizens)) return null;
+  const citizens: Citizen[] = o.citizens.map((c, i) => ({
+    id: String(c.id ?? `c${i}`), name: String(c.name ?? '?'), profession: c.profession ?? 'basic',
+    pastWatches: Number(c.pastWatches) || 0, baths: Number(c.baths) || 0,
+    statuses: Array.isArray(c.statuses) ? c.statuses.map(String) : [], strategy: Number.isFinite(c.strategy) ? Number(c.strategy) : -1,
+    proLegacy: !!c.proLegacy, ghoul: !!c.ghoul, away: !!c.away, slots: Number.isFinite(c.slots) ? Number(c.slots) : 4,
+  }));
+  const ids = new Set(citizens.map((c) => c.id));
+  const bank: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.bank ?? {})) if (ITEMS.has(k) && Number(v) > 0) bank[k] = Number(v);
+  return {
+    version: 1,
+    town: { ...emptyTown(), ...(o.town ?? {}) },
+    citizens,
+    bank,
+    watch: (o.watch ?? []).filter((w) => ids.has(w.citizenId)).map((w) => ({
+      citizenId: w.citizenId,
+      items: Object.fromEntries(Object.entries(w.items ?? {}).filter(([k, v]) => ITEMS.has(k) && Number(v) > 0)),
+    })),
+    season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
+    stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
+    ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)
+      ? { seasonRange: { from: Number(o.seasonRange.from), to: Number(o.seasonRange.to) } } : {}),
+  };
+}
+
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const out = new Blob([data as BlobPart]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(out).arrayBuffer());
+}
+
+export async function encodePlan(plan: Plan): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify(plan));
+  return b64url(await pipe(json, new CompressionStream('deflate-raw')));
+}
+
+export async function decodePlan(s: string): Promise<Plan | null> {
+  try {
+    const bytes = await pipe(unb64url(s), new DecompressionStream('deflate-raw'));
+    return normalize(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch {
+    return null;
+  }
+}
+
+function loadLocal(): Plan | null {
+  try {
+    const s = localStorage.getItem(KEY);
+    return s ? normalize(JSON.parse(s)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function usePlan(demo: () => Plan) {
+  const [plan, dispatch] = useReducer(reducer, undefined, () => loadLocal() ?? demo());
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch { /* storage full or disabled */ }
+  }, [plan]);
+  // shared link: #p=<compressed plan>
+  useEffect(() => {
+    const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
+    if (!m) return;
+    decodePlan(m[1]).then((p) => {
+      if (p) dispatch({ type: 'load', plan: p });
+      history.replaceState(null, '', location.pathname + location.search);
+    });
+  }, []);
+  return [plan, dispatch] as const;
+}

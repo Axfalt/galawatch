@@ -1,0 +1,2777 @@
+{
+ "fatigue": {
+  "pro": [
+   0,
+   1,
+   4,
+   9,
+   15,
+   20,
+   30,
+   40,
+   50,
+   60,
+   75,
+   90
+  ],
+  "normal": [
+   0,
+   1,
+   4,
+   9,
+   20,
+   30,
+   42,
+   56,
+   72,
+   90
+  ]
+ },
+ "items": [
+  {
+   "id": "angryc_#00",
+   "icon": "angryc",
+   "label": {
+    "de": "Wütende Mieze (halb verdaut)",
+    "fr": "Petit chaton furieux (partiellement digéré)",
+    "en": "Furious Kitten (partially digested)"
+   },
+   "def": 18,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "badge_#00",
+   "icon": "badge",
+   "label": {
+    "de": "Rostiges Abzeichen",
+    "fr": "Pins de collectionneur",
+    "en": "Collector Pins"
+   },
+   "def": 14,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "bed_#00",
+   "icon": "bed",
+   "label": {
+    "de": "Matratze",
+    "fr": "Matelas",
+    "en": "Mattress"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "bgrenade_#00",
+   "icon": "bgrenade",
+   "label": {
+    "de": "Explodierende Wasserbombe",
+    "fr": "Bombe à eau explosive",
+    "en": "Exploding Water Bomb"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "big_pgun_#00",
+   "icon": "big_pgun",
+   "label": {
+    "de": "Zerstörer (geladen)",
+    "fr": "Devastator (chargé)",
+    "en": "Devastator (loaded)"
+   },
+   "def": 11,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "big_pgun_empty_#00",
+    "uses": "pile_#00",
+    "into": "big_pgun_#00",
+    "emptyLabel": {
+     "de": "Zerstörer (entladen)",
+     "fr": "Devastator (vide)",
+     "en": "Devastator (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "bone_#00",
+   "icon": "bone",
+   "label": {
+    "de": "Angeknackster menschlicher Knochen",
+    "fr": "Os humain fêlé",
+    "en": "Broken Human Bone"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "bone_meat_#00",
+   "icon": "bone_meat",
+   "label": {
+    "de": "Knochen mit Fleisch",
+    "fr": "Os charnu",
+    "en": "Meaty Bone"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Food",
+   "reload": {
+    "empty": "bone_#00",
+    "emptyLabel": {
+     "de": "Angeknackster menschlicher Knochen",
+     "fr": "Os humain fêlé",
+     "en": "Broken Human Bone"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "boomfruit_#00",
+   "icon": "boomfruit",
+   "label": {
+    "de": "Explosive Pampelmuse",
+    "fr": "Pamplemousse explosif",
+    "en": "Exploding Grapefruit"
+   },
+   "def": 12,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "bureau_#00",
+   "icon": "bureau",
+   "label": {
+    "de": "Schnellgebauter Tisch",
+    "fr": "Bureau monté à la rache",
+    "en": "Hastily-built Desk"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "can_open_#00",
+   "icon": "can_open",
+   "label": {
+    "de": "Offene Konservendose",
+    "fr": "Boîte de conserve ouverte",
+    "en": "Open Can"
+   },
+   "def": 2,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "can_opener_#00",
+   "icon": "can_opener",
+   "label": {
+    "de": "Dosenöffner",
+    "fr": "Ouvre-boîte",
+    "en": "Can Opener"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "car_door_#00",
+   "icon": "car_door",
+   "label": {
+    "de": "Autotür",
+    "fr": "Portière de voiture",
+    "en": "Car Door"
+   },
+   "def": 25,
+   "survival": 3,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "cards_#00",
+   "icon": "cards",
+   "label": {
+    "de": "Unvollständiges Kartenspiel",
+    "fr": "Jeu de cartes incomplet",
+    "en": "Incomplete Deck of Cards"
+   },
+   "def": -10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "carpet_#00",
+   "icon": "carpet",
+   "label": {
+    "de": "Perser",
+    "fr": "Tapis persan",
+    "en": "Persian Rug"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "cart_#00",
+   "icon": "cart",
+   "label": {
+    "de": "Einkaufswagen",
+    "fr": "Caddie",
+    "en": "Shopping Trolley"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Box",
+   "hasIcon": true
+  },
+  {
+   "id": "chain_#00",
+   "icon": "chain",
+   "label": {
+    "de": "Große rostige Kette",
+    "fr": "Grosse chaîne rouillée",
+    "en": "Rusty Chain"
+   },
+   "def": 7,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "chainsaw_#00",
+   "icon": "chainsaw",
+   "label": {
+    "de": "Kettensäge (geladen)",
+    "fr": "Tronçonneuse",
+    "en": "Chainsaw (loaded)"
+   },
+   "def": 30,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "chainsaw_empty_#00",
+    "uses": "pile_#00",
+    "into": "chainsaw_#00",
+    "emptyLabel": {
+     "de": "Kettensäge (ohne Strom)",
+     "fr": "Tronçonneuse (éteinte)",
+     "en": "Chainsaw (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "chair_#00",
+   "icon": "chair",
+   "label": {
+    "de": "Schaukelstuhl",
+    "fr": "Rocking Chair",
+    "en": "Rocking Chair"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "chair_basic_#00",
+   "icon": "chair_basic",
+   "label": {
+    "de": "Ektorp-Gluten Stuhl",
+    "fr": "Chaise Ektörp-Gluten",
+    "en": "Ektorp-Gluten Chair"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "chest_#00",
+   "icon": "chest",
+   "label": {
+    "de": "Metallkiste",
+    "fr": "Boîte en métal",
+    "en": "Metal Chest"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Box",
+   "hasIcon": true
+  },
+  {
+   "id": "chest_tools_#00",
+   "icon": "chest_tools",
+   "label": {
+    "de": "Werkzeugkiste",
+    "fr": "Caisse de matériel",
+    "en": "Toolbox"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Box",
+   "hasIcon": true
+  },
+  {
+   "id": "chest_xl_#00",
+   "icon": "chest_xl",
+   "label": {
+    "de": "Großer Metallkoffer",
+    "fr": "Gros coffre en métal",
+    "en": "Large Metal Chest"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Box",
+   "hasIcon": true
+  },
+  {
+   "id": "chkspk_#00",
+   "icon": "chkspk",
+   "label": {
+    "de": "Geistiger Beistand",
+    "fr": "Discours rassurant multicoloré",
+    "en": "Psychadelic Spiritual Counsel"
+   },
+   "def": 0,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "cinema_#00",
+   "icon": "cinema",
+   "label": {
+    "de": "Antiker Videoprojektor",
+    "fr": "Rétroprojecteur rétro",
+    "en": "Retro Overhead Projector"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "lens_#00",
+    "emptyLabel": {
+     "de": "Konvexlinse",
+     "fr": "Lentille convexe",
+     "en": "Convex Lens"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "claymo_#00",
+   "icon": "claymo",
+   "label": {
+    "de": "Tretmine",
+    "fr": "Mine antipersonnel",
+    "en": "Claymore Mine"
+   },
+   "def": 40,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "coffee_#00",
+   "icon": "coffee",
+   "label": {
+    "de": "Heißer Kaffee",
+    "fr": "Café brûlant",
+    "en": "Bloody Hot Coffee"
+   },
+   "def": 0,
+   "survival": 1,
+   "heavy": false,
+   "cats": [],
+   "stack": true,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "concrete_wall_#00",
+   "icon": "concrete_wall",
+   "label": {
+    "de": "Unförmige Zementblöcke",
+    "fr": "Pavés de béton informes",
+    "en": "Unshaped Concrete Blocks"
+   },
+   "def": 17,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "cutcut_#00",
+   "icon": "cutcut",
+   "label": {
+    "de": "Machete",
+    "fr": "Coupe-Coupe",
+    "en": "Machete"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "cutter_#00",
+   "icon": "cutter",
+   "label": {
+    "de": "Teppichmesser",
+    "fr": "Cutter",
+    "en": "Box Cutter"
+   },
+   "def": 7,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "deco_box_#00",
+   "icon": "deco_box",
+   "label": {
+    "de": "Möbelpackung",
+    "fr": "Meuble en kit",
+    "en": "Flatpacked Furniture"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "dice_#00",
+   "icon": "dice",
+   "label": {
+    "de": "Ein paar Würfel",
+    "fr": "Dés",
+    "en": "Dice"
+   },
+   "def": -10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "dish_#00",
+   "icon": "dish",
+   "label": {
+    "de": "Verdächtige Speise",
+    "fr": "Plat fait-maison douteux",
+    "en": "Dodgy Homemade Dish"
+   },
+   "def": 4,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "dish_tasty_#00",
+   "icon": "dish_tasty",
+   "label": {
+    "de": "Leckere Speise",
+    "fr": "Bon plat fait-maison",
+    "en": "Tasty Homemade Dish"
+   },
+   "def": 6,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "distri_#00",
+   "icon": "distri",
+   "label": {
+    "de": "Leerer Automat",
+    "fr": "Distributeur vide",
+    "en": "Empty Vending Machine"
+   },
+   "def": 25,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "door_#00",
+   "icon": "door",
+   "label": {
+    "de": "Alte Tür",
+    "fr": "Vieille porte",
+    "en": "Old Door"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "engine_#00",
+   "icon": "engine",
+   "label": {
+    "de": "Motor",
+    "fr": "Moteur",
+    "en": "Engine"
+   },
+   "def": 30,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "flare_#00",
+   "icon": "flare",
+   "label": {
+    "de": "Leuchtrakete",
+    "fr": "Fusée éclairante",
+    "en": "Spy Flare"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "flash_#00",
+   "icon": "flash",
+   "label": {
+    "de": "Schießpulverbombe",
+    "fr": "Bombe Pulvérine",
+    "en": "Flash Grenade"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "grenade_#00",
+   "icon": "grenade",
+   "label": {
+    "de": "Wasserbombe",
+    "fr": "Bombe à eau",
+    "en": "Water Bomb"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "guitar_#00",
+   "icon": "guitar",
+   "label": {
+    "de": "Selbstgebaute Gitarre",
+    "fr": "Guitare artisanale",
+    "en": "Makeshift Guitar"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "gun_#00",
+   "icon": "gun",
+   "label": {
+    "de": "Revolver (entladen)",
+    "fr": "Revolver (vide)",
+    "en": "Revolver (unloaded)"
+   },
+   "def": -20,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "hmeat_#00",
+   "icon": "hmeat",
+   "label": {
+    "de": "Menschenfleisch",
+    "fr": "Viande humaine",
+    "en": "Human Flesh"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "home_box_#00",
+   "icon": "home_box",
+   "label": {
+    "de": "Kartons",
+    "fr": "Cartons",
+    "en": "Boxes"
+   },
+   "def": 4,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "home_box_xl_#00",
+   "icon": "home_box_xl",
+   "label": {
+    "de": "Schrankkoffer",
+    "fr": "Cantine en fer",
+    "en": "Iron Chest"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "hurling_stick_#00",
+   "icon": "hurling_stick",
+   "label": {
+    "de": "Primitiver Hurlingstock",
+    "fr": "Bâton de hurling primitif",
+    "en": "Primitive Hurling Stick"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "iphone_#00",
+   "icon": "iphone",
+   "label": {
+    "de": "Mobiltelefon",
+    "fr": "Téléphone portable",
+    "en": "Mobile Phone"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "jerrygun_#00",
+   "icon": "jerrygun",
+   "label": {
+    "de": "Kanisterpumpe (einsatzbereit)",
+    "fr": "Pompe à jerrycan (prête)",
+    "en": "Jerrycan Gun (ready)"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "kalach_#00",
+   "icon": "kalach",
+   "label": {
+    "de": "Kalaschni-Splash",
+    "fr": "Kalachnik'eau",
+    "en": "Kalashni-Splash"
+   },
+   "def": 24,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "kalach_#01",
+    "uses": "water_#00",
+    "into": "kalach_#00",
+    "emptyLabel": {
+     "de": "Kalaschni-Splash (leer)",
+     "fr": "Kalachnik'eau (vide)",
+     "en": "Kalashni-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "knife_#00",
+   "icon": "knife",
+   "label": {
+    "de": "Jagdmesser",
+    "fr": "Couteau à dents",
+    "en": "Serrated Knife"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "lamp_#00",
+   "icon": "lamp",
+   "label": {
+    "de": "Ausgeschaltete Nachttischlampe",
+    "fr": "Lampe de chevet (éteinte)",
+    "en": "Bedside Lamp"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "lamp_on_#00",
+   "icon": "lamp_on",
+   "label": {
+    "de": "Nachttischlampe (an)",
+    "fr": "Lampe de chevet (allumée)",
+    "en": "Bedside Lamp (on)"
+   },
+   "def": 5,
+   "survival": -1,
+   "heavy": false,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": true,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Furniture",
+   "reload": {
+    "empty": "lamp_#00",
+    "uses": "pile_#00",
+    "into": "lamp_on_#00",
+    "emptyLabel": {
+     "de": "Ausgeschaltete Nachttischlampe",
+     "fr": "Lampe de chevet (éteinte)",
+     "en": "Bedside Lamp"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "lawn_#00",
+   "icon": "lawn",
+   "label": {
+    "de": "Rasenmäher",
+    "fr": "Tondeuse à gazon",
+    "en": "Lawnmower"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "lpoint1_#00",
+   "icon": "lpoint1",
+   "label": {
+    "de": "Starker Laserpointer (1 Schuss)",
+    "fr": "Pointeur laser brûlant (1 charge)",
+    "en": "Burning Laser Pointer (1 charge)"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "lpoint_#00",
+    "uses": "pile_#00",
+    "into": "lpoint4_#00",
+    "emptyLabel": {
+     "de": "Starker Laserpointer (Leer)",
+     "fr": "Pointeur laser brûlant déchargé",
+     "en": "Burning Laser Pointer (Empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "lpoint2_#00",
+   "icon": "lpoint2",
+   "label": {
+    "de": "Starker Laserpointer (2 Schuss)",
+    "fr": "Pointeur laser brûlant (2 charges)",
+    "en": "Burning Laser Pointer (2 charges)"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "lpoint_#00",
+    "uses": "pile_#00",
+    "into": "lpoint4_#00",
+    "emptyLabel": {
+     "de": "Starker Laserpointer (Leer)",
+     "fr": "Pointeur laser brûlant déchargé",
+     "en": "Burning Laser Pointer (Empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "lpoint3_#00",
+   "icon": "lpoint3",
+   "label": {
+    "de": "Starker Laserpointer (3 Schuss)",
+    "fr": "Pointeur laser brûlant (3 charges)",
+    "en": "Burning Laser Pointer (3 charges)"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "lpoint_#00",
+    "uses": "pile_#00",
+    "into": "lpoint4_#00",
+    "emptyLabel": {
+     "de": "Starker Laserpointer (Leer)",
+     "fr": "Pointeur laser brûlant déchargé",
+     "en": "Burning Laser Pointer (Empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "lpoint4_#00",
+   "icon": "lpoint4",
+   "label": {
+    "de": "Starker Laserpointer (4 Schuss)",
+    "fr": "Pointeur laser brûlant (4 charges)",
+    "en": "Burning Laser Pointer (4 charges)"
+   },
+   "def": 20,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "lpoint_#00",
+    "uses": "pile_#00",
+    "into": "lpoint4_#00",
+    "emptyLabel": {
+     "de": "Starker Laserpointer (Leer)",
+     "fr": "Pointeur laser brûlant déchargé",
+     "en": "Burning Laser Pointer (Empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "machine_1_#00",
+   "icon": "machine_1",
+   "label": {
+    "de": "Alte Waschmaschine",
+    "fr": "Vieille machine à laver",
+    "en": "Old Washing Machine"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "machine_2_#00",
+   "icon": "machine_2",
+   "label": {
+    "de": "Krebserregender Ofen",
+    "fr": "Four cancérigène",
+    "en": "Carcinogenic Oven"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "machine_3_#00",
+   "icon": "machine_3",
+   "label": {
+    "de": "Minibar",
+    "fr": "Réfrigérateur d'étudiant",
+    "en": "Beer Fridge"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "machine_gun_#00",
+   "icon": "machine_gun",
+   "label": {
+    "de": "Sturmgewehr (entladen)",
+    "fr": "Fusil d'assaut (vide)",
+    "en": "Assault Rifle (unloaded)"
+   },
+   "def": -25,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "meat_#00",
+   "icon": "meat",
+   "label": {
+    "de": "Leckeres Steak",
+    "fr": "Steak appétissant",
+    "en": "Tasty-looking Steak"
+   },
+   "def": 4,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "mixergun_#00",
+   "icon": "mixergun",
+   "label": {
+    "de": "Handmixer (geladen)",
+    "fr": "Batteur électrique (chargé)",
+    "en": "Electric Whisk (loaded)"
+   },
+   "def": 18,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "mixergun_empty_#00",
+    "uses": "pile_#00",
+    "into": "mixergun_#00",
+    "emptyLabel": {
+     "de": "Handmixer (ohne Strom)",
+     "fr": "Batteur électrique (éteint)",
+     "en": "Electric Whisk (no battery)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "music_#00",
+   "icon": "music",
+   "label": {
+    "de": "Mini Hi-Fi Anlage (an)",
+    "fr": "Petite chaîne hi-fi (allumée)",
+    "en": "Mini Hi-Fi (on)"
+   },
+   "def": -30,
+   "survival": -2,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Furniture",
+   "reload": {
+    "empty": "music_part_#00",
+    "emptyLabel": {
+     "de": "Mini Hi-Fi Anlage (defekt)",
+     "fr": "Petite chaîne hi-fi en panne",
+     "en": "Mini HI-Fi (Broken)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "paques_#00",
+   "icon": "paques",
+   "label": {
+    "de": "Osterei",
+    "fr": "Oeuf de Pâques",
+    "en": "Easter Egg"
+   },
+   "def": 18,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pc_#00",
+   "icon": "pc",
+   "label": {
+    "de": "PC-Gehäuse",
+    "fr": "Unité centrale",
+    "en": "PC Base Unit"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_cat_#00",
+   "icon": "pet_cat",
+   "label": {
+    "de": "Großer knuddeliger Kater",
+    "fr": "Gros chat mignon",
+    "en": "Fat Cat"
+   },
+   "def": 12,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_chick_#00",
+   "icon": "pet_chick",
+   "label": {
+    "de": "Huhn",
+    "fr": "Poule",
+    "en": "Chicken"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_dog_#00",
+   "icon": "pet_dog",
+   "label": {
+    "de": "Bissiger Hund",
+    "fr": "Chien hargneux (alias Pepette)",
+    "en": "Guard Dog"
+   },
+   "def": 25,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_pig_#00",
+   "icon": "pet_pig",
+   "label": {
+    "de": "Übelriechendes Schwein",
+    "fr": "Cochon malodorant",
+    "en": "Stinking Pig"
+   },
+   "def": 25,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_rat_#00",
+   "icon": "pet_rat",
+   "label": {
+    "de": "Riesige Ratte",
+    "fr": "Rat géant",
+    "en": "Giant Rat"
+   },
+   "def": 12,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_snake_#00",
+   "icon": "pet_snake",
+   "label": {
+    "de": "Zwei-Meter Schlange",
+    "fr": "Serpent de 2 mètres",
+    "en": "Huge Snake (Ophiophagus trouser)"
+   },
+   "def": 25,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pet_snake2_#00",
+   "icon": "pet_snake2",
+   "label": {
+    "de": "Fette Python",
+    "fr": "Serpent agonisant",
+    "en": "Fat Serpent"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "pilegun_#00",
+   "icon": "pilegun",
+   "label": {
+    "de": "Batteriewerfer 1-PDTG (geladen)",
+    "fr": "Lance-Pile 1-PDTG (chargé)",
+    "en": "Battery Launcher 1-ITF (loaded)"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "pilegun_empty_#00",
+    "uses": "pile_#00",
+    "into": "pilegun_#00",
+    "emptyLabel": {
+     "de": "Batteriewerfer 1-PDTG (entladen)",
+     "fr": "Lance-Pile 1-PDTG (vide)",
+     "en": "Battery Launcher 1-ITF (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "pilegun_up_#00",
+   "icon": "pilegun_up",
+   "label": {
+    "de": "Batteriewerfer Mark II (geladen)",
+    "fr": "Lance-pile Mark II (chargé)",
+    "en": "Battery Launcher Mk. II (loaded)"
+   },
+   "def": 11,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "pilegun_up_empty_#00",
+    "uses": "pile_#00",
+    "into": "pilegun_up_#00",
+    "emptyLabel": {
+     "de": "Batteriewerfer Mark II (leer)",
+     "fr": "Lance-pile Mark II (vide)",
+     "en": "Battery Launcher Mk. II (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "pumpkin_tasty_#00",
+   "icon": "pumpkin_tasty",
+   "label": {
+    "de": "Toller Kürbis",
+    "fr": "Citrouille impressionnante",
+    "en": "Impressive Pumpkin"
+   },
+   "def": 15,
+   "survival": 1,
+   "heavy": true,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "radio_on_#00",
+   "icon": "radio_on",
+   "label": {
+    "de": "Kassettenradio",
+    "fr": "Radio K7",
+    "en": "Radio Cassette Player"
+   },
+   "def": -15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Furniture",
+   "reload": {
+    "empty": "radio_off_#00",
+    "uses": "pile_#00",
+    "into": "radio_on_#00",
+    "emptyLabel": {
+     "de": "Kassettenradio (ohne Strom)",
+     "fr": "Radio K7 (éteint)",
+     "en": "Radio Cassette Player (no battery)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "renne_#00",
+   "icon": "renne",
+   "label": {
+    "de": "Santas Rentier",
+    "fr": "Renne du papa noyel",
+    "en": "Santa's Reindeer"
+   },
+   "def": 25,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "rlaunc_#00",
+   "icon": "rlaunc",
+   "label": {
+    "de": "Pfahlwerfer",
+    "fr": "Lance-pieu",
+    "en": "Stake Launcher"
+   },
+   "def": 30,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "screw_#00",
+   "icon": "screw",
+   "label": {
+    "de": "Schraubenzieher",
+    "fr": "Tournevis",
+    "en": "Screwdriver"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "sheet_#00",
+   "icon": "sheet",
+   "label": {
+    "de": "Zeltplane",
+    "fr": "Toile de tente",
+    "en": "Groundsheet"
+   },
+   "def": 10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "shield_#00",
+   "icon": "shield",
+   "label": {
+    "de": "Schutzschild",
+    "fr": "Bouclier Anti-émeutes",
+    "en": "Riot Shield"
+   },
+   "def": 15,
+   "survival": 5,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": true,
+   "fate": "intact",
+   "category": "Misc",
+   "hasIcon": true
+  },
+  {
+   "id": "small_knife_#00",
+   "icon": "small_knife",
+   "label": {
+    "de": "Lächerliches Taschenmesser",
+    "fr": "Canif dérisoire",
+    "en": "Pathetic Penknife"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "sport_elec_#00",
+   "icon": "sport_elec",
+   "label": {
+    "de": "Elektrischer Bauchmuskeltrainer (geladen)",
+    "fr": "Sport-élec (chargé)",
+    "en": "EMS System (charged)"
+   },
+   "def": -10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Misc",
+   "reload": {
+    "empty": "sport_elec_empty_#00",
+    "uses": "pile_#00",
+    "into": "sport_elec_#00",
+    "emptyLabel": {
+     "de": "Elektrischer Bauchmuskeltrainer (ohne Strom)",
+     "fr": "Sport-élec (éteint)",
+     "en": "EMS System (incomplete)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "staff_#00",
+   "icon": "staff",
+   "label": {
+    "de": "Großer trockener Stock",
+    "fr": "Grand Bâton Sec",
+    "en": "Staff"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "staff2_#00",
+    "emptyLabel": {
+     "de": "Kaputter Stock",
+     "fr": "Bâton cassé",
+     "en": "Broken Staff"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "swiss_knife_#00",
+   "icon": "swiss_knife",
+   "label": {
+    "de": "Schweizer Taschenmesser",
+    "fr": "Couteau suisse",
+    "en": "Swiss Army Knife"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_armory"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "table_#00",
+   "icon": "table",
+   "label": {
+    "de": "Järpen-Tisch",
+    "fr": "Table Järpen",
+    "en": "Järpen Table"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "taser_#00",
+   "icon": "taser",
+   "label": {
+    "de": "Taser",
+    "fr": "Taser d'auto-défense",
+    "en": "Taser"
+   },
+   "def": 5,
+   "survival": 1,
+   "heavy": false,
+   "cats": [],
+   "stack": true,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "taser_empty_#00",
+    "uses": "pile_#00",
+    "into": "taser_#00",
+    "emptyLabel": {
+     "de": "Taser (ohne Strom)",
+     "fr": "Taser d'auto-défense (éteint)",
+     "en": "Taser (incomplete)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "teddy_#00",
+   "icon": "teddy",
+   "label": {
+    "de": "Teddybär",
+    "fr": "Teddy n'Ours",
+    "en": "Teddy Bear"
+   },
+   "def": -15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Furniture",
+   "hasIcon": true
+  },
+  {
+   "id": "tekel_#00",
+   "icon": "tekel",
+   "label": {
+    "de": "Räudiger Dackel",
+    "fr": "Teckel galeux",
+    "en": "Mangy Dachshund"
+   },
+   "def": 18,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_trebuchet"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "torch_#00",
+   "icon": "torch",
+   "label": {
+    "de": "Fackel",
+    "fr": "Torche",
+    "en": "Torch"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Armor",
+   "reload": {
+    "empty": "torch_off_#00",
+    "emptyLabel": {
+     "de": "Verbrauchte Fackel",
+     "fr": "Torche consumée",
+     "en": "Burnt out Torch"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "torch_off_#00",
+   "icon": "torch_off",
+   "label": {
+    "de": "Verbrauchte Fackel",
+    "fr": "Torche consumée",
+    "en": "Burnt out Torch"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  },
+  {
+   "id": "trestle_#00",
+   "icon": "trestle",
+   "label": {
+    "de": "Holzbock",
+    "fr": "Tréteau",
+    "en": "Trestle"
+   },
+   "def": 15,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_ikea"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Armor",
+   "hasIcon": true
+  },
+  {
+   "id": "undef_#00",
+   "icon": "undef",
+   "label": {
+    "de": "Undefinierbares Fleisch",
+    "fr": "Viande indéfinissable",
+    "en": "Unspecified Meat"
+   },
+   "def": 2,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "used",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "vibr_#00",
+   "icon": "vibr",
+   "label": {
+    "de": "Vibrator (geladen)",
+    "fr": "Petit manche vibrant (chargé)",
+    "en": "Pocket Vibrator (charged)"
+   },
+   "def": -10,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Misc",
+   "reload": {
+    "empty": "vibr_empty_#00",
+    "uses": "pile_#00",
+    "into": "vibr_#00",
+    "emptyLabel": {
+     "de": "Vibrator (entladen)",
+     "fr": "Petit manche vibrant (déchargé)",
+     "en": "Pocket Vibrator (incomplete)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "water_can_1_#00",
+   "icon": "water_can_1",
+   "label": {
+    "de": "Wasserspender (1 Ration)",
+    "fr": "Bonbonne d'eau (1 ration)",
+    "en": "Water Cooler Bottle (1 Ration)"
+   },
+   "def": 8,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "water_can_2_#00",
+   "icon": "water_can_2",
+   "label": {
+    "de": "Wasserspender (2 Rationen)",
+    "fr": "Bonbonne d'eau (2 rations)",
+    "en": "Water Cooler Bottle (2 Rations)"
+   },
+   "def": 16,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "water_can_3_#00",
+   "icon": "water_can_3",
+   "label": {
+    "de": "Wasserspender (3 Rationen)",
+    "fr": "Bonbonne d'eau (3 rations)",
+    "en": "Water Cooler Bottle (3 Rations)"
+   },
+   "def": 24,
+   "survival": 0,
+   "heavy": true,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Food",
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_1_#00",
+   "icon": "watergun_1",
+   "label": {
+    "de": "Wasserpistole (1 Ladung)",
+    "fr": "Pistolet à eau (1 charge)",
+    "en": "Water Pistol (1 shot)"
+   },
+   "def": 2,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_3_#00",
+    "emptyLabel": {
+     "de": "Wasserpistole (leer)",
+     "fr": "Pistolet à eau (vide)",
+     "en": "Water Pistol (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_2_#00",
+   "icon": "watergun_2",
+   "label": {
+    "de": "Wasserpistole (2 Ladungen)",
+    "fr": "Pistolet à eau (2 charges)",
+    "en": "Water Pistol (2 shots)"
+   },
+   "def": 4,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_3_#00",
+    "emptyLabel": {
+     "de": "Wasserpistole (leer)",
+     "fr": "Pistolet à eau (vide)",
+     "en": "Water Pistol (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_3_#00",
+   "icon": "watergun_3",
+   "label": {
+    "de": "Wasserpistole (3 Ladungen)",
+    "fr": "Pistolet à eau (3 charges)",
+    "en": "Water Pistol (3 shots)"
+   },
+   "def": 6,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_3_#00",
+    "emptyLabel": {
+     "de": "Wasserpistole (leer)",
+     "fr": "Pistolet à eau (vide)",
+     "en": "Water Pistol (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_opt_1_#00",
+   "icon": "watergun_opt_1",
+   "label": {
+    "de": "Aqua-Splash (1 Ladung)",
+    "fr": "Aqua-Splash (1 charge)",
+    "en": "Aqua-Splash (1 shot)"
+   },
+   "def": 2,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_opt_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_opt_5_#00",
+    "emptyLabel": {
+     "de": "Aqua-Splash (leer)",
+     "fr": "Aqua-Splash (vide)",
+     "en": "Aqua-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_opt_2_#00",
+   "icon": "watergun_opt_2",
+   "label": {
+    "de": "Aqua-Splash (2 Ladungen)",
+    "fr": "Aqua-Splash (2 charges)",
+    "en": "Aqua-Splash (2 shots)"
+   },
+   "def": 4,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_opt_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_opt_5_#00",
+    "emptyLabel": {
+     "de": "Aqua-Splash (leer)",
+     "fr": "Aqua-Splash (vide)",
+     "en": "Aqua-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_opt_3_#00",
+   "icon": "watergun_opt_3",
+   "label": {
+    "de": "Aqua-Splash (3 Ladungen)",
+    "fr": "Aqua-Splash (3 charges)",
+    "en": "Aqua-Splash (3 shots)"
+   },
+   "def": 6,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_opt_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_opt_5_#00",
+    "emptyLabel": {
+     "de": "Aqua-Splash (leer)",
+     "fr": "Aqua-Splash (vide)",
+     "en": "Aqua-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_opt_4_#00",
+   "icon": "watergun_opt_4",
+   "label": {
+    "de": "Aqua-Splash (4 Ladungen)",
+    "fr": "Aqua-Splash (4 charges)",
+    "en": "Aqua-Splash (4 shots)"
+   },
+   "def": 9,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_opt_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_opt_5_#00",
+    "emptyLabel": {
+     "de": "Aqua-Splash (leer)",
+     "fr": "Aqua-Splash (vide)",
+     "en": "Aqua-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "watergun_opt_5_#00",
+   "icon": "watergun_opt_5",
+   "label": {
+    "de": "Aqua-Splash (5 Ladungen)",
+    "fr": "Aqua-Splash (5 charges)",
+    "en": "Aqua-Splash (5 shots)"
+   },
+   "def": 12,
+   "survival": 0,
+   "heavy": false,
+   "cats": [
+    "nw_shooting"
+   ],
+   "stack": false,
+   "essential": false,
+   "fate": "emptied",
+   "category": "Weapon",
+   "reload": {
+    "empty": "watergun_opt_empty_#00",
+    "uses": "water_#00",
+    "into": "watergun_opt_5_#00",
+    "emptyLabel": {
+     "de": "Aqua-Splash (leer)",
+     "fr": "Aqua-Splash (vide)",
+     "en": "Aqua-Splash (empty)"
+    }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "wrench_#00",
+   "icon": "wrench",
+   "label": {
+    "de": "Verstellbarer Schraubenschlüssel",
+    "fr": "Clé à molette",
+    "en": "Adjustable Spanner"
+   },
+   "def": 5,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "broken",
+   "category": "Weapon",
+   "hasIcon": true
+  }
+ ],
+ "resources": [
+  {
+   "id": "pile_#00",
+   "icon": "pile",
+   "label": {
+    "de": "Batterie",
+    "fr": "Pile",
+    "en": "Battery"
+   }
+  },
+  {
+   "id": "water_#00",
+   "icon": "water",
+   "label": {
+    "de": "Ration Wasser",
+    "fr": "Ration d'eau",
+    "en": "Water Ration"
+   }
+  }
+ ],
+ "statuses": [
+  {
+   "id": "immune",
+   "label": {
+    "de": "Immunisiert",
+    "fr": "Immunisé(e)",
+    "en": "Immunised"
+   },
+   "def": 0,
+   "death": -1
+  },
+  {
+   "id": "terror",
+   "label": {
+    "de": "Angststarre",
+    "fr": "Terrorisé(e)",
+    "en": "Terrorised"
+   },
+   "def": -30,
+   "death": 5
+  },
+  {
+   "id": "thirst1",
+   "label": {
+    "de": "Durst",
+    "fr": "Soif",
+    "en": "Thirsty"
+   },
+   "def": -5,
+   "death": 0
+  },
+  {
+   "id": "thirst2",
+   "label": {
+    "de": "Dehydriert",
+    "fr": "Déshydraté(e)",
+    "en": "Dehydrated!"
+   },
+   "def": -10,
+   "death": 3
+  },
+  {
+   "id": "drugged",
+   "label": {
+    "de": "Rauschzustand",
+    "fr": "Drogué(e)",
+    "en": "Drugged"
+   },
+   "def": 10,
+   "death": 0
+  },
+  {
+   "id": "addict",
+   "label": {
+    "de": "Drogenabhängig",
+    "fr": "Dépendant(e)",
+    "en": "Hooked!"
+   },
+   "def": 10,
+   "death": 6
+  },
+  {
+   "id": "infection",
+   "label": {
+    "de": "Infektion",
+    "fr": "Infecté(e)",
+    "en": "Infected"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "drunk",
+   "label": {
+    "de": "Trunkenheit",
+    "fr": "Ivre",
+    "en": "Drunk"
+   },
+   "def": 15,
+   "death": -2
+  },
+  {
+   "id": "hungover",
+   "label": {
+    "de": "Kater",
+    "fr": "Gueule de bois",
+    "en": "Hungover"
+   },
+   "def": -15,
+   "death": 6
+  },
+  {
+   "id": "wound1",
+   "label": {
+    "de": "Verwundung - Kopf",
+    "fr": "Blessure - Tête",
+    "en": "Wounded - Head"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "wound2",
+   "label": {
+    "de": "Verwundung - Hände",
+    "fr": "Blessure - Main",
+    "en": "Wounded - Hand"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "wound3",
+   "label": {
+    "de": "Verwundung - Arme",
+    "fr": "Blessure - Bras",
+    "en": "Wounded - Arm"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "wound4",
+   "label": {
+    "de": "Verwundung - Bein",
+    "fr": "Blessure - Jambe",
+    "en": "Wounded - Leg"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "wound5",
+   "label": {
+    "de": "Verwundung - Auge",
+    "fr": "Blessure - Œil",
+    "en": "Wounded - Eye"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "wound6",
+   "label": {
+    "de": "Verwundung - Fuß",
+    "fr": "Blessure - Pied",
+    "en": "Wounded - Foot"
+   },
+   "def": -15,
+   "death": 10
+  },
+  {
+   "id": "healed",
+   "label": {
+    "de": "Bandagiert",
+    "fr": "Convalescent(e)",
+    "en": "Healed"
+   },
+   "def": -15,
+   "death": 5
+  },
+  {
+   "id": "good_smell",
+   "label": {
+    "de": "Angenehmer Geruch",
+    "fr": "Agréable parfum",
+    "en": "Pleasant aroma"
+   },
+   "def": 0,
+   "death": 0
+  },
+  {
+   "id": "tamer_guard_1",
+   "label": {
+    "de": "Wachthund",
+    "fr": "Chien de garde",
+    "en": "Guard dog"
+   },
+   "def": 10,
+   "death": -2
+  },
+  {
+   "id": "tamer_guard_2",
+   "label": {
+    "de": "Gedopter Wachthund",
+    "fr": "Chien de garde dopé",
+    "en": "Doped guard dog"
+   },
+   "def": 15,
+   "death": -3
+  }
+ ],
+ "professions": [
+  {
+   "id": "none",
+   "hero": false,
+   "icon": "looser",
+   "label": {
+    "de": "Gammler",
+    "fr": "Indécis",
+    "en": "Undecided"
+   },
+   "items": [
+    "basic_suit_#00"
+   ]
+  },
+  {
+   "id": "basic",
+   "hero": false,
+   "icon": "basic",
+   "label": {
+    "de": "Einwohner",
+    "fr": "Habitant",
+    "en": "Resident"
+   },
+   "items": [
+    "basic_suit_#00"
+   ]
+  },
+  {
+   "id": "collec",
+   "hero": true,
+   "icon": "dig",
+   "label": {
+    "de": "Buddler",
+    "fr": "Fouineur",
+    "en": "Scavenger"
+   },
+   "items": [
+    "basic_suit_#00",
+    "pelle_#00"
+   ]
+  },
+  {
+   "id": "guardian",
+   "hero": true,
+   "icon": "shield",
+   "label": {
+    "de": "Wächter",
+    "fr": "Gardien",
+    "en": "Guardian"
+   },
+   "items": [
+    "basic_suit_#00",
+    "shield_#00"
+   ]
+  },
+  {
+   "id": "hunter",
+   "hero": true,
+   "icon": "vest",
+   "label": {
+    "de": "Aufklärer",
+    "fr": "Éclaireur",
+    "en": "Scout"
+   },
+   "items": [
+    "basic_suit_#00",
+    "vest_on_#00"
+   ]
+  },
+  {
+   "id": "tamer",
+   "hero": true,
+   "icon": "tamer",
+   "label": {
+    "de": "Dompteur",
+    "fr": "Apprivoiseur",
+    "en": "Tamer"
+   },
+   "items": [
+    "basic_suit_#00",
+    "tamed_pet_#00"
+   ]
+  },
+  {
+   "id": "tech",
+   "hero": true,
+   "icon": "tech",
+   "label": {
+    "de": "Techniker",
+    "fr": "Technicien",
+    "en": "Technician"
+   },
+   "items": [
+    "basic_suit_#00",
+    "keymol_#00"
+   ]
+  },
+  {
+   "id": "shaman",
+   "hero": true,
+   "icon": "shaman",
+   "label": {
+    "de": "Schamane",
+    "fr": "Chaman",
+    "en": "Shaman"
+   },
+   "items": [
+    "basic_suit_#00",
+    "shaman_#00"
+   ]
+  },
+  {
+   "id": "survivalist",
+   "hero": true,
+   "icon": "book",
+   "label": {
+    "de": "Einsiedler",
+    "fr": "Ermite",
+    "en": "Survivalist"
+   },
+   "items": [
+    "basic_suit_#00",
+    "surv_book_#00"
+   ]
+  }
+ ],
+ "buildings": [
+  {
+   "id": "small_round_path_#00",
+   "icon": "small_round_path",
+   "label": {
+    "de": "Brustwehr",
+    "fr": "Chemin de ronde",
+    "en": "Battlements"
+   }
+  },
+  {
+   "id": "small_armor_#00",
+   "icon": "small_armor",
+   "label": {
+    "de": "Kleine Waffenschmiede",
+    "fr": "Armurerie",
+    "en": "Miniature Armory"
+   }
+  },
+  {
+   "id": "small_ikea_#00",
+   "icon": "small_ikea",
+   "label": {
+    "de": "Schwedische Schreinerei",
+    "fr": "Magasin suédois",
+    "en": "Swedish Workshop"
+   }
+  },
+  {
+   "id": "small_animfence_#00",
+   "icon": "small_animfence",
+   "label": {
+    "de": "Tierhandlung",
+    "fr": "Animalerie",
+    "en": "Pet Shop"
+   }
+  },
+  {
+   "id": "small_sewers_#00",
+   "icon": "small_sewers",
+   "label": {
+    "de": "Filtrierende Rinnen",
+    "fr": "Gouttières filtrantes",
+    "en": "Filtering gutters"
+   }
+  },
+  {
+   "id": "small_grinder2_#00",
+   "icon": "small_grinder2",
+   "label": {
+    "de": "Handschleifer",
+    "fr": "Meuleuse manuelle",
+    "en": "Manual grinder"
+   }
+  },
+  {
+   "id": "small_watchmen_#02",
+   "icon": "small_guardroom",
+   "label": {
+    "de": "Wachstube",
+    "fr": "Salle de garde",
+    "en": "Guardroom"
+   }
+  },
+  {
+   "id": "small_sprinkler_#00",
+   "icon": "small_sprinkler",
+   "label": {
+    "de": "Sprinkleranlage",
+    "fr": "Arroseurs auto",
+    "en": "Sprinkler System"
+   }
+  },
+  {
+   "id": "small_gazspray_#00",
+   "icon": "small_gazspray",
+   "label": {
+    "de": "Spraykanone",
+    "fr": "Neurotoxine",
+    "en": "Gas Gun"
+   }
+  },
+  {
+   "id": "small_catapult3_#00",
+   "icon": "small_catapult3",
+   "label": {
+    "de": "Kleiner Tribok",
+    "fr": "Lance-bêtes",
+    "en": "Small Trebuchet"
+   }
+  },
+  {
+   "id": "item_shield_#00",
+   "icon": "item_shield",
+   "label": {
+    "de": "Defensivanpassung",
+    "fr": "Ajustement défensif",
+    "en": "Defensive Adjustment"
+   }
+  }
+ ]
+}

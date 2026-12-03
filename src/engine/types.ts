@@ -1,0 +1,65 @@
+export type TownType = 'normal' | 'small' | 'panda';
+
+export interface Town {
+  name: string;
+  day: number;
+  type: TownType;
+  attackMin: number;
+  attackMax: number;
+  /** town defense shown in the game (without the watch) */
+  townDef: number;
+  /** Battlements level, -1 = not built (no watch at all) */
+  roundPath: number;
+  /** Defensive Adjustment level, -1 = not built */
+  adjust: number;
+  armory: boolean;
+  ikea: boolean;
+  petShop: boolean;
+  gutters: boolean;
+  grinder: boolean;
+  guardroom: boolean;
+  sprinkler: boolean;
+  gasGun: boolean;
+  trebuchet: boolean;
+}
+
+export interface Citizen {
+  id: string;
+  name: string;
+  profession: string;
+  /** number of watches already done in this town (before tonight) */
+  pastWatches: number;
+  /** baths taken (Pool) */
+  baths: number;
+  statuses: string[];
+  /** Strategy hero skill level, -1 = none. 0: +10 def, 2: pro watchman, 3: +2 % survival */
+  strategy: number;
+  /** legacy "Profiwächter" skill */
+  proLegacy: boolean;
+  ghoul: boolean;
+  /** citizen is outside town tonight (cannot watch) */
+  away: boolean;
+  /** free rucksack slots: 4, +1 bag, +2 big bag or cart, +1 pocket belt (the bag itself takes a slot) */
+  slots: number;
+}
+
+export interface Watcher {
+  citizenId: string;
+  /** item id -> count */
+  items: Record<string, number>;
+}
+
+export interface Plan {
+  version: 1;
+  town: Town;
+  citizens: Citizen[];
+  watch: Watcher[];
+  /** item id -> count available in the bank (before assignment) */
+  bank: Record<string, number>;
+  /** citizen id -> planned watch days (future days, absolute day numbers) */
+  season: Record<string, number[]>;
+  /** days shown in the season plan (absolute day numbers); defaults to the next 7 days */
+  seasonRange?: { from: number; to: number };
+  /** reload resources in the bank (battery, water…): resource id -> count */
+  stock?: Record<string, number>;
+}
