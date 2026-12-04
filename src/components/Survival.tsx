@@ -17,7 +17,7 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  * `day` is the day of the watch shown (watch tab); in the plan each dragged icon carries its own day.
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
  */
-export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: number; left?: boolean; hint: Key }) {
+export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: number; left?: boolean; hint?: Key }) {
   const { t, L, lang } = useI18n();
   const drop = useDrop('survival', (p): Resolution => {
     if (p.kind === 'citizen' || p.kind === 'build') return null;
@@ -35,7 +35,7 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
     <div className={`survival ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props}>
       <div className="survival-h">
         <Icon name="small_human" />{t('survivalTitle')}
-        <span className="note">{t(hint)}</span>
+        {hint && <span className="note">{t(hint)}</span>}
       </div>
       <div className="survival-list">
         {SURVIVAL_STATUSES.map((s) => {

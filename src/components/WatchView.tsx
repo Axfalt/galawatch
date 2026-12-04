@@ -46,7 +46,7 @@ export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, o
       <div className="layout three">
         <div className="main">
           <Roster plan={plan} onEditCitizen={onEditCitizen} />
-          <SurvivalBlock plan={plan} day={plan.town.day} left hint="survivalHintWatch" />
+          <SurvivalBlock plan={plan} day={plan.town.day} left />
           {!future && <Palette />}
           <section className="gw-cell" aria-labelledby="watch-h">
             <h2 id="watch-h" className="gw-h">
