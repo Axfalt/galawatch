@@ -346,8 +346,11 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season td.cell { position: relative; }
 
 /* buildings row (top of the plan) */
-.season tr.builds th.who { font-size: 13px; }
-.season td.bcell { height: 30px; text-align: center; vertical-align: middle; border: 1px dashed var(--line); background: rgba(0, 0, 0, .18); cursor: pointer; padding: 2px; }
+/* buildings row: a band set apart from the citizens' rows */
+.season tr.builds th.who {
+  font-size: 13px; font-weight: 900; color: var(--warn); background: var(--strip); border: 1px solid #000; border-left: 4px solid var(--warn); box-shadow: inset 0 0 3px #a84e3a; padding: 4px 8px;
+}
+.season td.bcell { height: 30px; text-align: center; vertical-align: middle; border: 1px dashed rgba(253, 203, 112, .55); background: #3a1a12; box-shadow: inset 0 0 4px #000; cursor: pointer; padding: 2px; }
 .season td.bcell:hover, .season td.bcell.open, .season td.bcell:focus-visible { background: rgba(0, 0, 0, .35); border-style: solid; border-color: var(--warn); }
 .season td.bcell.today { cursor: default; opacity: .6; }
 .season td.bcell .add { color: var(--strip-text); opacity: .5; font-weight: 800; }
