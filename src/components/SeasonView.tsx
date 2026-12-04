@@ -15,11 +15,6 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
   const { t } = useI18n();
   const today = plan.town.day;
   const days = seasonDays(plan);
-  const from = days[0], to = days[days.length - 1];
-  const setRange = (f: number, tt: number) => {
-    const nf = Math.max(today, Math.floor(f) || today);
-    dispatch({ type: 'seasonRange', from: nf, to: Math.min(nf + SEASON_MAX_DAYS - 1, Math.max(nf, Math.floor(tt) || nf)) });
-  };
   // paint mode: press on a cell, then drag across the row to set or clear several days
   const paint = useRef<{ on: boolean } | null>(null);
   const [, force] = useState(0);
@@ -45,18 +40,6 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
         <SurvivalBlock plan={plan} hint="survivalHint" />
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 10 }}>
-          <label className="field">{t('seasonFrom')}
-            <input type="number" min={today} value={from} style={{ width: 90 }} onChange={(e) => setRange(Number(e.target.value), to)} />
-          </label>
-          <label className="field">{t('seasonTo')}
-            <input type="number" min={from} max={from + SEASON_MAX_DAYS - 1} value={to} style={{ width: 90 }} onChange={(e) => setRange(from, Number(e.target.value))} />
-          </label>
-          {[7, 14, 30].map((n) => (
-            <button key={n} type="button" className="gw-btn small" onClick={() => setRange(from, from + n - 1)}>{t('seasonNDays', { n })}</button>
-          ))}
-          <span className="muted">{t('seasonRangeHint', { max: SEASON_MAX_DAYS })}</span>
-        </div>
         <div className="season-wrap">
           <table className="season">
             <thead>
@@ -455,5 +438,33 @@ function BuildPicker({ plan, day, x, y, dispatch, onClose }: {
         })}
       </div>
     </td>
+  );
+}
+
+/** Which days the watch plan shows (Town tab). */
+export function SeasonRange({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  const today = plan.town.day;
+  const days = seasonDays(plan);
+  const from = days[0], to = days[days.length - 1];
+  const setRange = (f: number, tt: number) => {
+    const nf = Math.max(today, Math.floor(f) || today);
+    dispatch({ type: 'seasonRange', from: nf, to: Math.min(nf + SEASON_MAX_DAYS - 1, Math.max(nf, Math.floor(tt) || nf)) });
+  };
+  return (
+    <>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+        <label className="field">{t('seasonFrom')}
+          <input type="number" min={today} value={from} style={{ width: 90 }} onChange={(e) => setRange(Number(e.target.value), to)} />
+        </label>
+        <label className="field">{t('seasonTo')}
+          <input type="number" min={from} max={from + SEASON_MAX_DAYS - 1} value={to} style={{ width: 90 }} onChange={(e) => setRange(from, Number(e.target.value))} />
+        </label>
+        {[7, 14, 30].map((n) => (
+          <button key={n} type="button" className="gw-btn small" onClick={() => setRange(from, from + n - 1)}>{t('seasonNDays', { n })}</button>
+        ))}
+      </div>
+      <p className="muted" style={{ marginBottom: 0 }}>{t('seasonRangeHint', { max: SEASON_MAX_DAYS })}</p>
+    </>
   );
 }

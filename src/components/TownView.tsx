@@ -4,6 +4,7 @@ import { BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } fro
 import type { Plan, Town, TownType } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, riskColor } from './common';
+import { SeasonRange } from './SeasonView';
 
 const TOGGLES: { key: keyof Town; building: string; help: Key }[] = [
   { key: 'armory', building: 'small_armor_#00', help: 'b_armor' },
@@ -62,6 +63,11 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
             <label className="field" title={t('dumpHint')}>{t('dumpTonight')}<input type="number" min={0} value={town.dump ?? 0} onChange={(e) => set({ dump: num(e.target.value) })} /></label>
           </div>
           <p className="muted" style={{ marginBottom: 0 }}>{t('attackHint')}</p>
+        </section>
+
+        <section className="gw-cell" aria-labelledby="range-h">
+          <h2 id="range-h" className="gw-h">{t('seasonRangeTitle')}</h2>
+          <SeasonRange plan={plan} dispatch={dispatch} />
         </section>
 
         <section className="gw-cell" aria-labelledby="bld-h">

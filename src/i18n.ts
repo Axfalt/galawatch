@@ -239,6 +239,7 @@ const fr = {
   cancel: 'Annuler',
   // season
   seasonTitle: 'Plan de veille',
+  seasonRangeTitle: 'Période du plan de veille',
   seasonFrom: 'Du jour',
   seasonTo: 'Au jour',
   seasonNDays: '{n} jours',
@@ -480,6 +481,7 @@ const en: Record<Key, string> = {
   delete: 'Delete',
   cancel: 'Cancel',
   seasonTitle: 'Watch plan',
+  seasonRangeTitle: 'Watch plan period',
   seasonFrom: 'From day',
   seasonTo: 'To day',
   seasonNDays: '{n} days',
