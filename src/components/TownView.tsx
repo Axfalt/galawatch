@@ -47,11 +47,11 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
           <SeasonRange plan={plan} dispatch={dispatch} />
         </section>
 
-        <HeroSkills plan={plan} dispatch={dispatch} />
+        <CityStock plan={plan} dispatch={dispatch} />
       </div>
 
       <aside className="side">
-        <CityStock plan={plan} dispatch={dispatch} />
+        <HeroSkills plan={plan} dispatch={dispatch} />
       </aside>
     </div>
   );
