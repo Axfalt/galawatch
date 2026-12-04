@@ -14,7 +14,7 @@ import { TownView } from './components/TownView';
 import { SeasonView } from './components/SeasonView';
 import { Modal } from './components/common';
 import {
-  avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
+  MYHORDES_LOGIN, avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
 } from './account';
 import { connectSettings, disconnectSettings, readLang, writeLang } from './settings';
 
@@ -62,7 +62,7 @@ export function App() {
   else {
     body = (
       <Planner init={() => loadLocal() ?? fileOf(demoPlan())} save={saveLocal} lang={lang} setLang={setLang}
-        bar={<button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button>} />
+        bar={<LoginLinks onPaste={() => setLoginBox('')} />} />
     );
   }
   return (
@@ -127,8 +127,20 @@ function AccountBar({ account, townKey, setTownKey, status, onLogin, onLogout }:
       </select>
       <span className={`save ${status}`}>{t(`save_${status}` as Key)}</span>
       {/* the MyHordes key is never kept: refreshing the game data means logging in again */}
-      <button type="button" className="gw-btn small" title={liveNote} onClick={onLogin}>{t('refresh')}</button>
+      <a className="gw-btn small" href={MYHORDES_LOGIN} title={liveNote}>{t('refresh')}</a>
+      <button type="button" className="gw-link" onClick={onLogin}>{t('loginByKey')}</button>
       <button type="button" className="gw-link" onClick={onLogout}>{t('logout')}</button>
+    </span>
+  );
+}
+
+/** Logged out: the MyHordes login, and pasting the External ID as a fallback. */
+function LoginLinks({ onPaste }: { onPaste: () => void }) {
+  const { t } = useI18n();
+  return (
+    <span className="login-links">
+      <a className="gw-btn" href={MYHORDES_LOGIN}>{t('login')}</a>
+      <button type="button" className="gw-link" onClick={onPaste}>{t('loginByKey')}</button>
     </span>
   );
 }
@@ -142,6 +154,7 @@ function LoginBox({ error, onClose }: { error: string; onClose: () => void }) {
       {/* a plain form POST: the ID goes to the server once and is kept neither there nor in this page */}
       <form method="post" action="/api/login" className="form">
         {msg && <p className="login-err" role="alert">{msg}</p>}
+        <p><a className="gw-btn" href={MYHORDES_LOGIN}>{t('login')}</a></p>
         <p>{t('loginHelp')}</p>
         <label className="field">{t('loginKey')}
           <input name="key" type="password" autoComplete="off" required pattern="[A-Za-z0-9]{16,64}" spellCheck={false} autoFocus />

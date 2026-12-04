@@ -7,6 +7,11 @@ import { emptyPlan, fileOf, loadLocal, normalizeFile } from './state';
 import type { Settings } from './settings';
 
 export const MYHORDES = 'https://myhordes.eu';
+/**
+ * GalaWatch's page on MyHordes: its "Ok" button posts the player's key to /api/login, and the player comes back
+ * logged in (in a new tab). While the app is in test mode on MyHordes, this page only opens for its owner.
+ */
+export const MYHORDES_LOGIN = `${MYHORDES}/jx/disclaimer/45`;
 
 export interface Account {
   user: { id: number; name: string; avatar: string | null };

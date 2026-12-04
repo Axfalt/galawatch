@@ -20,8 +20,8 @@ French by default, English available.
 - **Scénarios**: each day's watch can have several versions (copy or empty), compared side by side; the active one feeds the watch plan.
 - **Ville**: town type, how unknown attacks are counted (maximum, mean or median ± %) and the period the watch plan shows. Buildings (tonight and planned) are in the watch plan's *Constructions* row.
 - **Partager** copies a link containing the whole town and all its plans.
-- **Connexion MyHordes**: open GalaWatch from MyHordes' external apps menu (or paste your external ID in the login
-  box). Your town is read from the game once: name, day, town type, estimated attack, town defense (without the watch)
+- **Connexion MyHordes** (top right): goes to GalaWatch's page on MyHordes (app 45); its Ok button brings you back
+  logged in. You can also open GalaWatch from MyHordes' external apps menu, or paste your external ID (*par ID externe*). Your town is read from the game once: name, day, town type, estimated attack, town defense (without the watch)
   and dump, watch buildings and their levels, living citizens (profession, outside town) and the intact watch items of
   the bank. Statuses, past watches, bag slots and hero skills are not given by the MyHordes API: they stay typed by
   hand. Your towns and plans, the language and the folded blocks are then kept on your account, one saved town per
