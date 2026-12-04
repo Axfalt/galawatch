@@ -14,7 +14,7 @@ import { TownView } from './components/TownView';
 import { SeasonView } from './components/SeasonView';
 import { Modal } from './components/common';
 import {
-  MYHORDES, avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
+  avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
 } from './account';
 import { connectSettings, disconnectSettings, readLang, writeLang } from './settings';
 
@@ -58,11 +58,11 @@ export function App() {
 
   let body: ReactNode;
   if (account === undefined) body = <Frame>{null}</Frame>;
-  else if (account) body = <AccountPlanner account={account} onLogout={doLogout} lang={lang} setLang={setLang} />;
+  else if (account) body = <AccountPlanner account={account} onLogin={() => setLoginBox('')} onLogout={doLogout} lang={lang} setLang={setLang} />;
   else {
     body = (
       <Planner init={() => loadLocal() ?? fileOf(demoPlan())} save={saveLocal} lang={lang} setLang={setLang}
-        bar={<button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button>} />
+        bar={<span className="acct"><button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button></span>} />
     );
   }
   return (
@@ -74,12 +74,14 @@ export function App() {
 }
 
 /** Logged in: the chosen town of the account, loaded from and saved to the server. */
-function AccountPlanner({ account, onLogout, lang, setLang }: { account: Account; onLogout: () => void; lang: Lang; setLang: (l: Lang) => void }) {
+function AccountPlanner({ account, onLogin, onLogout, lang, setLang }: {
+  account: Account; onLogin: () => void; onLogout: () => void; lang: Lang; setLang: (l: Lang) => void;
+}) {
   const { t } = useI18n();
   const [townKey, setTownKey] = useState(() => defaultTownKey(account));
   const [generation, setGeneration] = useState(0);
   const town = useServerTown(account, townKey, generation);
-  const bar = <AccountBar account={account} townKey={townKey} setTownKey={setTownKey} status={town.status} onLogout={onLogout} />;
+  const bar = <AccountBar account={account} townKey={townKey} setTownKey={setTownKey} status={town.status} onLogin={onLogin} onLogout={onLogout} />;
   if (town.loaded === null) return <Frame bar={bar}><p>{t('loading')}</p></Frame>;
   if (town.loaded === 'error') {
     return (
@@ -101,8 +103,8 @@ function AccountPlanner({ account, onLogout, lang, setLang }: { account: Account
   );
 }
 
-function AccountBar({ account, townKey, setTownKey, status, onLogout }: {
-  account: Account; townKey: string; setTownKey: (k: string) => void; status: SaveStatus; onLogout: () => void;
+function AccountBar({ account, townKey, setTownKey, status, onLogin, onLogout }: {
+  account: Account; townKey: string; setTownKey: (k: string) => void; status: SaveStatus; onLogin: () => void; onLogout: () => void;
 }) {
   const { t, lang } = useI18n();
   const live = account.live;
@@ -124,7 +126,8 @@ function AccountBar({ account, townKey, setTownKey, status, onLogout }: {
         {[...towns].map(([k, label]) => <option key={k} value={k}>{label}</option>)}
       </select>
       <span className={`save ${status}`}>{t(`save_${status}` as Key)}</span>
-      <a className="gw-btn small" href={MYHORDES} title={liveNote}>{t('refresh')}</a>
+      {/* the MyHordes key is never kept: refreshing the game data means logging in again */}
+      <button type="button" className="gw-btn small" title={liveNote} onClick={onLogin}>{t('refresh')}</button>
       <button type="button" className="gw-link" onClick={onLogout}>{t('logout')}</button>
     </span>
   );
@@ -136,20 +139,16 @@ function LoginBox({ error, onClose }: { error: string; onClose: () => void }) {
   const msg = error && (t(known) !== known ? t(known) : t('loginErr', { code: error }));
   return (
     <Modal title={t('loginTitle')} onClose={onClose}>
-      <div className="form">
+      {/* a plain form POST: the ID goes to the server once and is kept neither there nor in this page */}
+      <form method="post" action="/api/login" className="form">
         {msg && <p className="login-err" role="alert">{msg}</p>}
-        <p>{t('loginHow')}</p>
-        <p><a className="gw-btn" href={MYHORDES}>{t('loginGo')}</a></p>
-        <p>{t('loginOr')}</p>
-        {/* a plain form POST: the ID goes to the server once and is not kept in this page either */}
-        <form method="post" action="/api/login" className="form">
-          <label className="field">{t('loginKey')}
-            <input name="key" type="password" autoComplete="off" required pattern="[A-Za-z0-9]{16,64}" spellCheck={false} />
-          </label>
-          <div><button type="submit" className="gw-btn">{t('loginSubmit')}</button></div>
-        </form>
+        <p>{t('loginHelp')}</p>
+        <label className="field">{t('loginKey')}
+          <input name="key" type="password" autoComplete="off" required pattern="[A-Za-z0-9]{16,64}" spellCheck={false} autoFocus />
+        </label>
+        <div><button type="submit" className="gw-btn">{t('loginSubmit')}</button></div>
         <p className="note">{t('loginPrivacy')}</p>
-      </div>
+      </form>
     </Modal>
   );
 }
@@ -161,9 +160,12 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
     <div className="gw-page">
       <div className="gw-wrap">
         <header className="gw-header">
-          <div className="gw-title"><div className="big">{t('appTitle')}</div><div className="sub">{t('appSub')}</div></div>
+          <div className="gw-head-right">
+            {bar}
+            <div className="gw-title"><div className="big">{t('appTitle')}</div><div className="sub">{t('appSub')}</div></div>
+          </div>
         </header>
-        <nav className="gw-bar" aria-label="Sections"><span className="spacer" />{bar}</nav>
+        <nav className="gw-bar" aria-label="Sections" />
         <main className="gw-content">{children}</main>
         <div className="gw-foot" />
       </div>
@@ -196,7 +198,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   /** the plan as seen on the day shown on the watch tab, and the dispatch that writes to that day */
   view: ReturnType<typeof usePlan>[0]; viewDispatch: (a: Action) => void;
   day: number; setDay: (d: number | null) => void; lang: Lang; setLang: (l: Lang) => void;
-  /** account controls (login button, or who is logged in and their towns) */
+  /** account controls at the top right (login button, or who is logged in and their towns) */
   bar?: ReactNode;
   notice?: ReactNode;
 }) {
@@ -235,10 +237,13 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     <div className="gw-page" onClick={() => picked && end()}>
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
         <header className="gw-header">
-          <div className="gw-title">
-            <div className="big">{t('appTitle')}</div>
-            <div className="sub">{t('appSub')}</div>
-            {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {plan.town.day}</div>}
+          <div className="gw-head-right">
+            {bar}
+            <div className="gw-title">
+              <div className="big">{t('appTitle')}</div>
+              <div className="sub">{t('appSub')}</div>
+              {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {plan.town.day}</div>}
+            </div>
           </div>
         </header>
         <nav className="gw-bar" aria-label="Sections">
@@ -250,7 +255,6 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => viewDispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
           )}
           <button type="button" className="gw-btn" onClick={share}>{t('share')}</button>
-          {bar}
           <span className="lang" role="group" aria-label={t('langSwitch')}>
             <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
