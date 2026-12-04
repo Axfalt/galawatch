@@ -26,7 +26,12 @@ export function StatusChip({ id, payload, onRemove }: { id: string; payload?: Pa
   const tone = st.death < 0 || (st.def > 0 && st.death <= 0) ? 'good' : st.death > 0 || st.def < 0 ? 'bad' : '';
   const fx = [st.def ? `${st.def > 0 ? '+' : ''}${st.def} ${lang === 'fr' ? 'déf' : 'def'}` : '', st.death ? `${st.death > 0 ? '+' : ''}${st.death} %` : ''].filter(Boolean).join(' · ');
   return (
-    <span className={`chip ${tone} ${drag.active ? 'is-dragged' : ''}`} title={`${L(st.label)}${fx ? ` (${fx})` : ''}`} {...drag.props}>
+    <span
+      className={`chip ${tone} ${drag.active ? 'is-dragged' : ''}`}
+      title={`${L(st.label)}${fx ? ` (${fx})` : ''}${onRemove ? ` · ${t('rightClickRemove')}` : ''}`}
+      {...drag.props}
+      onContextMenu={onRemove ? (e) => { e.preventDefault(); e.stopPropagation(); onRemove(); } : undefined}
+    >
       <img className="icon" src={img.status(id)} alt="" />
       {L(st.label)}
       {onRemove && (

@@ -218,7 +218,10 @@ function RosterToken({ plan, c, onEdit }: { plan: Plan; c: Citizen; onEdit: () =
       <span className={`token ${c.away ? 'away' : ''} ${drag.active ? 'is-dragged' : ''}`} {...drag.props} title={watchesLabel(t, c.pastWatches)}>
         <img className="icon" src={img.profession(c.profession)} alt="" />
         {c.name}
-        {c.statuses.map((s) => <img key={s} className="icon" src={img.status(s)} alt={s} title={STATUSES.get(s)?.label[lang]} />)}
+        {c.statuses.map((s) => (
+          <img key={s} className="icon st" draggable={false} src={img.status(s)} alt={s} title={`${STATUSES.get(s)?.label[lang]} · ${t('rightClickRemove')}`}
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'removeStatus', citizenId: c.id, status: s }); }} />
+        ))}
         {c.away && <span className="muted">{t('away')}</span>}
         <span className="risk" style={{ color: riskColor(calc.death) }}>{fmtPct(lang, calc.death)}</span>
         {!full && (
@@ -326,11 +329,17 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
 function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: string; itemId: string; count: number }) {
   const { t, L } = useI18n();
   const it = ITEMS.get(itemId)!;
+  const { dispatch } = useDnd();
   const drag = useDrag({ kind: 'item', itemId, from: { kind: 'watcher', citizenId } });
   const d = itemDefense(it, plan.town);
   const fate = itemOutcome(it, plan.town);
   return (
-    <span className={`it ${drag.active ? 'is-dragged' : ''}`} {...drag.props} title={`${L(it.label)} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)}`}>
+    <span
+      className={`it ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      title={`${L(it.label)} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
+      // right click: one back to the bank
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } }); }}
+    >
       <img className="icon" src={img.item(it)} alt="" />
       {count > 1 && <span>×{count}</span>}
       {d !== 0 && <span>{fmtSigned(d * count)}</span>}

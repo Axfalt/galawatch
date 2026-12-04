@@ -225,7 +225,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       aria-label={`${c.name}, ${t('day')} ${d}: ${fmtPct(lang, cell.death)}`}
       title={watchesLabel(t, cell.pastWatches)}
       {...drop.props}
-      onPointerDown={(e) => { if (picked) return; e.preventDefault(); paint.current = { on: !cell.watching }; toggle(c.id, d, !cell.watching); }}
+      onPointerDown={(e) => { if (picked || e.button !== 0) return; e.preventDefault(); paint.current = { on: !cell.watching }; toggle(c.id, d, !cell.watching); }}
       onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, d, paint.current.on); }}
       onKeyDown={(e) => { if (!picked && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(c.id, d, !cell.watching); } }}
     >
@@ -243,7 +243,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
  * dragged to another watcher that day, or back to the survival block to take it away.
  */
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
-  const { L } = useI18n();
+  const { t, L } = useI18n();
   const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
   const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id))
     .map(([id, n]) => ({ it: ITEMS.get(id)!, n }))
@@ -253,7 +253,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
   const tip = [
     ...good.map((s) => `${L(s.label)} (${pct(s.death)})`),
     ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''}${it.survival > 0 ? ` (${pct(-it.survival * (it.stack ? n : 1))})` : ''}`),
-  ].join(', ');
+  ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (
     <span className="cell-items" title={tip}>
       {good.map((s) => (
@@ -317,10 +317,21 @@ function StockRows({ plan, days }: { plan: Plan; days: number[] }) {
 }
 
 function CellIcon({ className, payload, children }: { className: string; payload: Payload; children: ReactNode }) {
+  const { dispatch } = useDnd();
   const drag = useDrag(payload);
+  // right click: take it away (a status, or one item back to the bank) on that day
+  const remove = (): Action | null => {
+    if (payload.kind === 'citizen' || payload.day === undefined) return null;
+    if (payload.kind === 'status') return payload.from === 'palette' ? null : onDay(payload.day, { type: 'removeStatus', citizenId: payload.from.citizenId, status: payload.status });
+    return payload.from.kind === 'watcher' ? onDay(payload.day, { type: 'moveItem', itemId: payload.itemId, from: payload.from, to: { kind: 'bank' } }) : null;
+  };
   // don't let the cell take the press as a watch toggle
   return (
-    <span className={`${className} ${drag.active ? 'is-dragged' : ''}`} {...drag.props} onPointerDown={(e) => e.stopPropagation()}>
+    <span
+      className={`${className} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); const a = remove(); if (a) dispatch(a); }}
+    >
       {children}
     </span>
   );

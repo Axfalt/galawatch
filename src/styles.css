@@ -23,6 +23,8 @@ button, input, select { font: inherit; }
 img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 /* grabbing an element by one of its icons must drag the element, not the image */
 [draggable='true'] img { pointer-events: none; }
+/* status icons of a roster token: right click removes them (dragging still moves the token) */
+.token img.st { pointer-events: auto; cursor: context-menu; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .gw-page { min-height: 100vh; }
