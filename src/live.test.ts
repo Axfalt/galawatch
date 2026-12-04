@@ -77,3 +77,23 @@ describe('applyLive', () => {
     expect(applyLive(file, { ...live(), error: 'ApiDisabled' })).toBe(file);
   });
 });
+
+describe('town stock set by hand', () => {
+  it('keeps the counts changed by hand at the next sync; the others follow the game', () => {
+    let f = applyLive(fileOf(start()), live());
+    expect(composePlan(f).game?.stock['pile_#00']).toBe(3);
+    // by hand: 5 batteries; water left as the game said
+    f = { ...f, base: { ...f.base, stock: { ...f.base.stock, 'pile_#00': 5 } } };
+    f = applyLive(f, live({ bank: [{ id: 'water_#00', count: 8, broken: false }, { id: 'pile_#00', count: 1, broken: false }] }));
+    const p = composePlan(f);
+    expect(p.stock).toMatchObject({ 'pile_#00': 5, 'water_#00': 8, alcohol: 0 });
+    expect(p.game?.stock).toMatchObject({ 'pile_#00': 1, 'water_#00': 8 });
+  });
+  it('watch items too, and an item gone from the game goes from the bank unless set by hand', () => {
+    const items = (bank: LiveTown['bank']) => live({ bank });
+    let f = applyLive(fileOf(start()), items([{ id: 'coffee_#00', count: 2, broken: false }, { id: 'cutcut_#00', count: 1, broken: false }]));
+    f = { ...f, base: { ...f.base, bank: { ...f.base.bank, 'cutcut_#00': 3 } } };
+    f = applyLive(f, items([]));
+    expect(composePlan(f).bank).toEqual({ 'cutcut_#00': 3 });
+  });
+});

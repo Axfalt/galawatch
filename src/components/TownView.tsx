@@ -1,19 +1,17 @@
 import { img } from '../data/game';
-import { fmtPct, useI18n, type Key } from '../i18n';
-import { ATTACK_MEAN, ATTACK_MEDIAN, DEFAULT_UNKNOWN_ATTACK, attackRange, unknownAttack, BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
+import { useI18n, type Key } from '../i18n';
+import { ATTACK_MEAN, ATTACK_MEDIAN, DEFAULT_UNKNOWN_ATTACK, attackRange, unknownAttack } from '../engine/rules';
 import type { Citizen, Plan, Town, TownType, UnknownAttack } from '../engine/types';
 import type { Action } from '../state';
-import { Icon, riskColor } from './common';
 import { SeasonRange } from './SeasonView';
+import { CityStock } from './Bank';
 
 
 export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; dispatch: (a: Action) => void; onReset: () => void; onDemo: () => void }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { town } = plan;
   const set = (patch: Partial<Town>) => dispatch({ type: 'town', patch });
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
-  const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, away: false, slots: 4 }, {}, town).death;
-  const scale = defenseScale(town);
 
   return (
     <div className="layout">
@@ -52,17 +50,8 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
         <HeroSkills plan={plan} dispatch={dispatch} />
       </div>
 
-      <aside className="side gw-cell" aria-labelledby="fx-h">
-        <h2 id="fx-h" className="gw-h">{t('effects')}</h2>
-        <div className="tiles" style={{ gridTemplateColumns: '1fr 1fr' }}>
-          <div className="tile"><div className="lbl">{t('capLabel')}</div><div className="val"><Icon name="small_human" />{watcherCap(town)}</div></div>
-          <div className="tile"><div className="lbl">{t('scaleLabel')}</div><div className="val"><Icon name="small_def" />×{String(scale).replace('.', lang === 'fr' ? ',' : '.')}</div></div>
-          <div className="tile"><div className="lbl">{t('sumNeed')}</div><div className="val" style={{ color: 'var(--warn)' }}><Icon name="small_zombie" />{Math.max(0, town.attackMax - fullTownDef(town))}</div></div>
-          <div className="tile"><div className="lbl">{t('freshDeath')}</div><div className="val" style={{ color: riskColor(fresh) }}><Icon name="death" />{fmtPct(lang, fresh)}</div></div>
-        </div>
-        {town.roundPath < 0 && <div className="warn"><Icon name="small_warning" />{t('watchClosed')}</div>}
-        {!town.armory && <div className="warn"><Icon name="small_warning" />{t('warn_noArmory')}</div>}
-        <p className="muted">{t('line_base')} : {fmtPct(lang, BASE_DEATH)}</p>
+      <aside className="side">
+        <CityStock plan={plan} dispatch={dispatch} />
       </aside>
     </div>
   );

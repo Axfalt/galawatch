@@ -65,16 +65,28 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
   // bank: intact copies of the items that matter for the watch; stock: what reloads / boosts
   const counts: Record<string, number> = {};
   for (const b of live.bank) if (!b.broken) counts[b.id] = (counts[b.id] ?? 0) + b.count;
-  const bank = Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && n > 0));
-  const stock = { ...(base.stock ?? {}) };
-  for (const r of RESOURCES.values()) stock[r.id] = (r.members ?? [{ id: r.id }]).reduce((n, m) => n + (counts[m.id] ?? 0), 0);
+  const game = {
+    bank: Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && n > 0)),
+    stock: Object.fromEntries([...RESOURCES.values()].map((r) => [r.id, (r.members ?? [{ id: r.id }]).reduce((n, m) => n + (counts[m.id] ?? 0), 0)])),
+  };
+  // counts set by hand (not what the game said last time) are kept; the others follow the game
+  const follow = (cur: Record<string, number>, old: Record<string, number> | undefined, next: Record<string, number>) => {
+    if (!old) return { ...cur, ...next, ...Object.fromEntries(Object.keys(cur).filter((id) => !(id in next)).map((id) => [id, 0])) };
+    const out = { ...cur };
+    for (const id of new Set([...Object.keys(cur), ...Object.keys(old), ...Object.keys(next)])) {
+      if ((cur[id] ?? 0) === (old[id] ?? 0)) out[id] = next[id] ?? 0;
+    }
+    return out;
+  };
+  const bank = Object.fromEntries(Object.entries(follow(base.bank, base.game?.bank, game.bank)).filter(([, n]) => n > 0));
+  const stock = follow(base.stock ?? {}, base.game?.stock, game.stock);
 
   // figures typed for days that are now tonight or past are replaced by the game's; later days stay
   const dayTown = Object.fromEntries(Object.entries(base.dayTown ?? {}).filter(([d]) => Number(d) > live.day));
 
   return normalizeFile({
     ...file,
-    base: { ...base, town, citizens, bank, stock, dayTown },
+    base: { ...base, town, citizens, bank, stock, dayTown, game },
     plans: file.plans.map((p) => ({
       ...p,
       own: { ...p.own, builds: Object.fromEntries(Object.entries(p.own.builds).filter(([k]) => !isBuilt(k))) },

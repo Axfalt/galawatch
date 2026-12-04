@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
@@ -135,33 +135,89 @@ function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: nu
   );
 }
 
-/** Modal to set how many of each watch item the bank holds. */
+/** Modal to set how many of each watch item the bank holds (same list as the Ville tab's block). */
 export function BankEditor({ plan, dispatch, onClose }: { plan: Plan; dispatch: (a: Action) => void; onClose: () => void }) {
-  const { t, L } = useI18n();
-  const [q, setQ] = useState('');
-  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const list = GAME.items
-    .filter((it) => !q || norm(L(it.label)).includes(norm(q)))
-    .sort((a, b) => (plan.bank[b.id] ?? 0 ? 1 : 0) - (plan.bank[a.id] ?? 0 ? 1 : 0) || L(a.label).localeCompare(L(b.label)));
+  const { t } = useI18n();
   return (
     <Modal title={t('bankEdit')} onClose={onClose}>
-      <input className="input" style={{ width: '100%', marginBottom: 8 }} placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label={t('search')} />
-      <div style={{ maxHeight: '60vh', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {list.map((it) => {
-          const n = plan.bank[it.id] ?? 0;
-          return (
-            <div key={it.id} className="bank-row" style={{ cursor: 'default' }}>
-              <span className="slotimg"><img className="icon" src={img.item(it)} alt="" /></span>
-              <span className="nm">{L(it.label)}</span>
-              <span className="num" style={{ color: 'var(--warn)' }}>{fmtSigned(it.def)}<Icon name="small_def" /></span>
-              <button type="button" className="gw-btn small" onClick={() => dispatch({ type: 'setBank', itemId: it.id, count: n - 1 })} disabled={n === 0} aria-label={`− ${L(it.label)}`}>−</button>
-              <input className="input" type="number" min={0} value={n} style={{ width: 56, minHeight: 26 }} aria-label={`${t('inBank')} : ${L(it.label)}`}
-                onChange={(e) => dispatch({ type: 'setBank', itemId: it.id, count: Number(e.target.value) || 0 })} />
-              <button type="button" className="gw-btn small" onClick={() => dispatch({ type: 'setBank', itemId: it.id, count: n + 1 })} aria-label={`+ ${L(it.label)}`}>+</button>
-            </div>
-          );
-        })}
-      </div>
+      <ItemStock plan={plan} dispatch={dispatch} all />
     </Modal>
+  );
+}
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * The town's stock, set by hand (Ville tab): watch items, then consumables. With MyHordes connected the counts come
+ * from the game's bank; a count changed by hand shows the game's under it, with a button to go back to it.
+ */
+export function CityStock({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
+  const { t, L } = useI18n();
+  return (
+    <section className="gw-cell" aria-labelledby="city-h">
+      <h2 id="city-h" className="gw-h"><img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('cityStockTitle')}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>{plan.game ? t('cityStockLive') : t('cityStockHand')}</p>
+      <div className="sub-h city-sub"><Icon name="small_def" />{t('cityStockItems')}</div>
+      <ItemStock plan={plan} dispatch={dispatch} />
+      <div className="sub-h city-sub"><img className="icon" src={img.item(RESOURCES.get('pile_#00') ?? RELOADS[0])} alt="" />{t('consumablesTitle')}</div>
+      <div className="city-list">
+        {[...RESOURCES.values()].map((r) => (
+          <StockLine key={r.id} icon={img.item(r)} name={L(r.label)} n={plan.stock?.[r.id] ?? 0} game={plan.game?.stock[r.id]}
+            title={r.members ? r.members.map((m) => L(m.label)).join(', ') : undefined}
+            onSet={(count) => dispatch({ type: 'setStock', resource: r.id, count })} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Watch items of the bank, each with its count. `all`: every item (search to narrow); otherwise the ones the bank or
+ * the game has, and searching shows every item that matches, to add one.
+ */
+function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) => void; all?: boolean }) {
+  const { t, L } = useI18n();
+  const [q, setQ] = useState('');
+  const has = (id: string) => (plan.bank[id] ?? 0) > 0 || (plan.game?.bank[id] ?? 0) > 0;
+  const list = GAME.items
+    .filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || has(it.id)))
+    .sort((a, b) => Number(has(b.id)) - Number(has(a.id)) || L(a.label).localeCompare(L(b.label)));
+  return (
+    <>
+      <input className="input" style={{ width: '100%', margin: '4px 0 6px', boxSizing: 'border-box' }} placeholder={t('search')} value={q}
+        onChange={(e) => setQ(e.target.value)} autoFocus={all} aria-label={t('search')} />
+      <div className="city-list" style={all ? { maxHeight: '60vh', overflow: 'auto' } : undefined}>
+        {list.length === 0 && <div className="muted">{q ? t('cityStockNoMatch') : t('bankEmpty')}</div>}
+        {list.map((it) => (
+          <StockLine key={it.id} icon={img.item(it)} name={L(it.label)} n={plan.bank[it.id] ?? 0} game={plan.game ? plan.game.bank[it.id] ?? 0 : undefined}
+            extra={<span className="num" style={{ color: 'var(--warn)' }}>{fmtSigned(it.def)}<Icon name="small_def" /></span>}
+            onSet={(count) => dispatch({ type: 'setBank', itemId: it.id, count })} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** One count of the town's stock: −, the count, +; when it differs from the game's, the game's count under it. */
+function StockLine({ icon, name, n, game, extra, title, onSet }: {
+  icon: string; name: string; n: number; game?: number; extra?: ReactNode; title?: string; onSet: (n: number) => void;
+}) {
+  const { t } = useI18n();
+  const changed = game !== undefined && game !== n;
+  return (
+    <div className={`bank-row city-row ${changed ? 'changed' : ''}`} style={{ cursor: 'default' }} title={title ?? name}>
+      <span className="slotimg"><img className="icon" src={icon} alt="" /></span>
+      <span className="nm">{name}</span>
+      {extra}
+      <span className="ctl">
+        <button type="button" className="gw-btn small" onClick={() => onSet(n - 1)} disabled={n === 0} aria-label={`− ${name}`}>−</button>
+        <span className="cnt">
+          <input className="input" type="number" min={0} value={n} aria-label={`${t('inBank')} : ${name}`} onChange={(e) => onSet(Number(e.target.value) || 0)} />
+          {changed && <small className="game" title={t('cityStockGame', { n: game })}>{t('cityStockGameShort', { n: game })}</small>}
+        </span>
+        <button type="button" className="gw-btn small" onClick={() => onSet(n + 1)} aria-label={`+ ${name}`}>+</button>
+        {changed && <button type="button" className="gw-x" title={t('cityStockReset', { n: game })} aria-label={`${t('cityStockReset', { n: game })} : ${name}`} onClick={() => onSet(game)}>↺</button>}
+      </span>
+    </div>
   );
 }

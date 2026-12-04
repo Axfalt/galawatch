@@ -76,6 +76,11 @@ export interface Plan {
   seasonRange?: { from: number; to: number };
   /** reload resources in the bank (battery, water…): resource id -> count */
   stock?: Record<string, number>;
+  /**
+   * The bank as MyHordes gave it at the last sync (watch items, and resources as in `stock`). A count of `bank` /
+   * `stock` that differs from it was set by hand: the next sync keeps it; the others follow the game.
+   */
+  game?: { bank: Record<string, number>; stock: Record<string, number> };
   /** future days (key = day number): watcher order and the items they carry; who watches is plan.season */
   dayWatch?: Record<string, Watcher[]>;
   /**
