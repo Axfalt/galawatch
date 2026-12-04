@@ -369,6 +369,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .survival { border: 1px solid #000; background: rgba(0, 0, 0, .2); border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; }
 .survival.drop-ok { outline: 2px dashed var(--warn); }
 .survival.drop-over { outline: 2px solid #fff; background: rgba(0, 0, 0, .35); }
+/* survival + statuses on the watch tab: stay visible under the menu bar while the watcher cards scroll */
+.watch-pin {
+  position: sticky; top: 46px; z-index: 10; display: flex; flex-direction: column; gap: 6px;
+  margin: 0 -6px; padding: 6px; background: var(--panel); box-shadow: 0 3px 5px rgba(0, 0, 0, .6);
+}
+.watch-pin .survival { margin-bottom: 0; }
 .survival-h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); margin-bottom: 4px; }
 .survival-h .note { font-weight: 400; font-variant: normal; font-size: 12px; color: var(--muted, #c9b48a); }
 .survival-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -387,6 +393,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   .gw-page { padding: 0 0 40px; }
   .gw-content { padding: 12px 8px; }
   .layout .side, .layout .cons { position: static; max-height: none; }
+  .watch-pin { position: static; box-shadow: none; }
   .cards { grid-template-columns: 1fr; }
 }
 

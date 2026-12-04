@@ -46,8 +46,11 @@ export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, o
       <div className="layout three">
         <div className="main">
           <Roster plan={plan} onEditCitizen={onEditCitizen} />
-          <SurvivalBlock plan={plan} day={plan.town.day} left />
-          {!future && <Palette />}
+          {/* pinned under the menu bar: with many watchers, the cards at the bottom can still receive statuses and items */}
+          <div className="watch-pin">
+            <SurvivalBlock plan={plan} day={plan.town.day} left />
+            {!future && <Palette />}
+          </div>
           <section className="gw-cell" aria-labelledby="watch-h">
             <h2 id="watch-h" className="gw-h">
               <Icon name="small_human" />{t('watchers')} <span style={{ fontVariant: 'normal' }}>{totals.count}/{totals.cap}</span>
