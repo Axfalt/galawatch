@@ -69,7 +69,7 @@ data "aws_cloudfront_response_headers_policy" "security" {
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   comment             = "GalaWatch"
-  aliases             = [var.domain_name]
+  aliases             = local.site_hosts
   default_root_object = "index.html"
   http_version        = "http2and3"
   is_ipv6_enabled     = true
@@ -117,6 +117,12 @@ resource "aws_cloudfront_distribution" "site" {
     compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+
+    # redirects the other host names to domain_name (dns.tf)
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.canonical_host.arn
+    }
   }
 
   restrictions {

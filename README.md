@@ -61,9 +61,13 @@ The API (`api/`, plain Node ESM, no build step) is a Lambda Function URL handler
 ## Deploy
 
 The site is hosted on AWS: a private S3 bucket in Paris (`eu-west-3`) behind CloudFront, at
-https://galawatch.chaton.ninja, and `/api/*` goes to a Lambda (Node, arm64) that stores towns in DynamoDB.
+https://gala.watch, and `/api/*` goes to a Lambda (Node, arm64) that stores towns in DynamoDB.
 The infrastructure is in `infra/` (Terraform); the HTTPS certificate is in
 `us-east-1` because CloudFront requires it there. A $1/month AWS budget emails an alert if costs ever appear.
+
+The domain is registered at OVH but its DNS is on Route 53 (`infra/dns.tf`, about $0.50/month): the apex
+`gala.watch` cannot be a CNAME, and a Route 53 alias record can point it at CloudFront. `www.gala.watch` and the
+old `galawatch.chaton.ninja` are served too and redirect to `https://gala.watch` (variable `redirect_domain_names`).
 
 Once, to create the infrastructure (needs Terraform and the AWS CLI):
 
@@ -72,11 +76,15 @@ aws login                                          # sign in to the AWS account
 cd infra
 cp terraform.tfvars.example terraform.tfvars       # fill in budget_email
 terraform init
-terraform apply '-target=aws_acm_certificate.site' # quoted for PowerShell; prints cert_validation_records
-# add that CNAME at the domain's DNS provider, then:
-terraform apply                                    # waits for the certificate, creates bucket + CloudFront + budget
-# add a CNAME galawatch -> distribution_domain_name (shown in the outputs)
+terraform apply '-target=aws_route53_zone.site'    # quoted for PowerShell; prints name_servers
+# at OVH: gala.watch > DNS servers > Modify DNS servers, replace them with the 4 name_servers
+# (turn DNSSEC off first if it is on); wait until `dig NS gala.watch +short` shows them, then:
+terraform apply                                    # DNS records, certificate, bucket, CloudFront, budget
 ```
+
+`terraform apply` waits until the certificate is issued. Names outside the Route 53 zone (here
+`galawatch.chaton.ninja`) are listed in the `cert_validation_records` output: their validation CNAME, and a CNAME
+to `distribution_domain_name`, are added by hand at their own DNS provider.
 
 The API (Lambda + DynamoDB, `infra/api.tf`) reads the MyHordes app key from the SSM SecureString `MH_APP_KEY`
 (Paris), created by hand (variable `appkey_parameter_arn` to use another one):
@@ -86,7 +94,7 @@ aws ssm put-parameter --region eu-west-3 --name MH_APP_KEY --type SecureString -
 ```
 
 On MyHordes, the app must not be link-only (so MyHordes posts the player's key), with URL
-`https://galawatch.chaton.ninja/api/login`.
+`https://gala.watch/api/login`.
 
 Then, for every release:
 

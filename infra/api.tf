@@ -90,7 +90,7 @@ resource "aws_lambda_function" "api" {
       TABLE_NAME    = aws_dynamodb_table.api.name
       APPKEY_PARAM  = var.appkey_parameter_arn
       ORIGIN_SECRET = random_password.origin_secret.result
-      SITE_ORIGINS  = "https://${var.domain_name}"
+      SITE_ORIGINS  = join(",", [for d in local.site_hosts : "https://${d}"])
     }
   }
 
