@@ -304,10 +304,11 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
 }
 
 /**
- * Gestion des armes, under the grid: what each day takes from the town's stock (worst case: zombies get past the
- * walls every night). Batteries, water, alcohol, drugs and steaks go down by what the watch consumes. Watch items are
- * drawn per day (click: one more, right click: one less); items that behave the same on the watch share a row,
- * which unfolds into one row per item. Drawn single-use items are spent that night; the others come back.
+ * Under the grid, what each day takes from the town's stock (worst case: zombies get past the walls every night), in
+ * two sections. Gestion des armes: watch items drawn per day (click: one more, right click: one less); items that
+ * behave the same on the watch share a row, which unfolds into one row per item; drawn single-use items are spent
+ * that night, the others come back. Consommables: batteries, water, alcohol, drugs and steaks, which go down by what
+ * the watch consumes.
  */
 function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
   const { t, L } = useI18n();
@@ -328,10 +329,25 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
   }, [plan, days, today]);
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   return (
+    <>
     <tbody className="stock">
       <tr className="stock-h">
         <th scope="row" className="who">{t('armsTitle')}</th>
         <td colSpan={days.length + 1} className="muted">{plan.town.armory ? t('armsHint') : t('consNoArmory')}</td>
+      </tr>
+      {data.groups.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
+      {data.groups.map(([k, items]) => {
+        const unfold = items.length > 1 && open.has(k);
+        return [
+          <ArmsRow key={k} items={items} cols={data.cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
+          ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={data.cols} dispatch={dispatch} member />) : []),
+        ];
+      })}
+    </tbody>
+    <tbody className="stock">
+      <tr className="stock-h">
+        <th scope="row" className="who">{t('consumablesTitle')}</th>
+        <td colSpan={days.length + 1} className="muted">{t('consumablesHint')}</td>
       </tr>
       {[...RESOURCES.values()].map((r) => (
         <tr key={r.id}>
@@ -353,15 +369,8 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
           <td />
         </tr>
       ))}
-      {data.groups.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
-      {data.groups.map(([k, items]) => {
-        const unfold = items.length > 1 && open.has(k);
-        return [
-          <ArmsRow key={k} items={items} cols={data.cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
-          ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={data.cols} dispatch={dispatch} member />) : []),
-        ];
-      })}
     </tbody>
+    </>
   );
 }
 
