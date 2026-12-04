@@ -136,7 +136,6 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
     deathLines.push({ k: 'itemSurvival', ref: id, count: it.stack ? n : 1, value: -impact });
     death -= impact;
   }
-  if (c.ghoul) { deathLines.push({ k: 'ghoul', value: -5 }); death -= 5; }
   for (const s of c.statuses) {
     const st = STATUSES.get(s);
     if (st?.death) { deathLines.push({ k: 'status', ref: s, value: st.death }); death += st.death; }
@@ -295,7 +294,8 @@ const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['
 
 /** Adds a status, removing the ones it cannot coexist with. Returns null if the citizen already has it. */
 /** Statuses that lower the death chance on the watch: they can be planned on later days. */
-export const SURVIVAL_STATUSES = [...STATUSES.values()].filter((s) => s.death < 0).map((s) => s.id);
+// (a ghoul is born, not given: Goule stays with the other statuses)
+export const SURVIVAL_STATUSES = [...STATUSES.values()].filter((s) => s.death < 0 && s.id !== 'ghoul').map((s) => s.id);
 
 /** Why this status cannot be given (null = fine). The game refuses alcohol while drunk or hungover. */
 export function statusRefusal(list: string[], s: string): 'refuse_has' | 'refuse_hungover' | null {
@@ -309,12 +309,12 @@ export function addStatus(list: string[], s: string): string[] | null {
   return [...list.filter((x) => !group || !group.includes(x)), s];
 }
 
-/** Why a watcher cannot take one more of this item (null = fine). */
 /** Rucksack slots given by each Eifer level (E1..E4). */
 export const ENDURING_SLOTS = [1, 2, 2, 3];
 /** What a citizen can carry: their bag (slots) plus their Eifer skill. */
 export const carrySlots = (c: Citizen) => c.slots + (ENDURING_SLOTS[c.enduring] ?? 0);
 
+/** Why a watcher cannot take one more of this item (null = fine). */
 export function canCarry(items: Record<string, number>, it: ItemProto, slots: number): 'refuse_heavy' | 'refuse_slots' | null {
   if (it.heavy && Object.entries(items).some(([id, n]) => n > 0 && ITEMS.get(id)?.heavy)) return 'refuse_heavy';
   if (Object.values(items).reduce((a, n) => a + n, 0) >= slots) return 'refuse_slots';

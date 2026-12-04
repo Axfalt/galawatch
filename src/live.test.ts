@@ -28,8 +28,8 @@ const live = (over: Partial<LiveTown> = {}): LiveTown => ({
 const start = (): Plan => ({
   ...emptyPlan(),
   citizens: [
-    { id: 'u42', name: 'old name', profession: 'basic', pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, enduring: -1, proLegacy: false, ghoul: false, away: false, slots: 6 },
-    { id: 'u99', name: 'dead one', profession: 'basic', pastWatches: 1, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, ghoul: false, away: false, slots: 4 },
+    { id: 'u42', name: 'old name', profession: 'basic', pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, enduring: -1, proLegacy: false, away: false, slots: 6 },
+    { id: 'u99', name: 'dead one', profession: 'basic', pastWatches: 1, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, away: false, slots: 4 },
   ],
   watch: [{ citizenId: 'u99', items: {} }, { citizenId: 'u42', items: {} }],
   dayTown: { 6: { attackMax: 300 }, 7: { attackMax: 999 }, 9: { attackMax: 800 } },

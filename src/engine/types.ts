@@ -49,7 +49,6 @@ export interface Citizen {
   enduring: number;
   /** legacy "Profiwächter" skill */
   proLegacy: boolean;
-  ghoul: boolean;
   /** citizen is outside town tonight (cannot watch) */
   away: boolean;
   /** free rucksack slots: 4, +1 bag, +2 big bag or cart, +1 pocket belt (the bag itself takes a slot) */

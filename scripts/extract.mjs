@@ -192,6 +192,8 @@ for (const m of stSrc.matchAll(/'([a-z_0-9]+)'\s*=>\s*\[([^\]]*?'label'\s*=>\s*'
   statuses.push({ id: m[1], label: t(m[3].replace(/\\'/g, "'"), 'game'), def: def ? Number(def[1]) : 0, death: death ? Math.round(Number(death[1]) * 100) : 0 });
 }
 if (!statuses.find((s) => s.id === 'drunk')) fail('statuses not parsed');
+// ghoul is a role, not a status, but plays like one on the watch: −5 % death (CitizenChanceQueryListener)
+statuses.push({ id: 'ghoul', label: t('Ghul', 'game'), def: 0, death: -5 });
 
 // ---------- buildings ----------
 const bSrc = read(path.join(SVC, 'BuildingDataService.php'));

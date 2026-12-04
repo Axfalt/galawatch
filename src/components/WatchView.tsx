@@ -11,7 +11,7 @@ import { Consumables } from './Consumables';
 import { SurvivalBlock } from './Survival';
 
 /** Statuses offered in the palette, in a useful order (wounds are all the same: wound1 stands for them). */
-const PALETTE = ['drunk', 'drugged', 'tamer_guard_1', 'tamer_guard_2', 'immune', 'good_smell', 'hungover', 'addict', 'terror', 'wound1', 'healed', 'infection', 'thirst1', 'thirst2'];
+const PALETTE = ['drunk', 'drugged', 'tamer_guard_1', 'tamer_guard_2', 'immune', 'good_smell', 'hungover', 'addict', 'terror', 'wound1', 'healed', 'infection', 'thirst1', 'thirst2', 'ghoul'];
 
 interface Props {
   plan: Plan;

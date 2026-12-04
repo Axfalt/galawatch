@@ -370,6 +370,10 @@ const cleanWatch = (l: Watcher[] | undefined, ids: Set<string>): Watcher[] =>
     items: Object.fromEntries(Object.entries(w.items ?? {}).filter(([k, v]) => ITEMS.has(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])),
   }));
 
+/** Older files kept ghouls in a flag: it is now the Goule status. */
+const withGhoul = (c: unknown, statuses: string[]) =>
+  (c as { ghoul?: unknown }).ghoul === true && !statuses.includes('ghoul') ? [...statuses, 'ghoul'] : statuses;
+
 export function normalize(p: unknown): Plan | null {
   if (!p || typeof p !== 'object') return null;
   const o = p as Partial<Plan>;
@@ -377,9 +381,9 @@ export function normalize(p: unknown): Plan | null {
   const citizens: Citizen[] = o.citizens.map((c, i) => ({
     id: String(c.id ?? `c${i}`), name: String(c.name ?? '?'), profession: c.profession ?? 'basic',
     pastWatches: Number(c.pastWatches) || 0, baths: Number(c.baths) || 0,
-    statuses: Array.isArray(c.statuses) ? c.statuses.map(String) : [], strategy: Number.isFinite(c.strategy) ? Number(c.strategy) : -1,
+    statuses: withGhoul(c, Array.isArray(c.statuses) ? c.statuses.map(String) : []), strategy: Number.isFinite(c.strategy) ? Number(c.strategy) : -1,
     enduring: Number.isFinite(c.enduring) ? Number(c.enduring) : -1,
-    proLegacy: !!c.proLegacy, ghoul: !!c.ghoul, away: !!c.away, slots: Number.isFinite(c.slots) ? Number(c.slots) : 4,
+    proLegacy: !!c.proLegacy, away: !!c.away, slots: Number.isFinite(c.slots) ? Number(c.slots) : 4,
   }));
   const ids = new Set(citizens.map((c) => c.id));
   const bank: Record<string, number> = {};
@@ -432,7 +436,8 @@ export function normalizeFile(o: unknown): TownFile | null {
   const plans = (Array.isArray(f.plans) ? f.plans : []).flatMap((pv, i) => {
     const own = (pv?.own ?? {}) as Partial<OwnPart>;
     const statuses = own.statuses ?? {};
-    const p = normalize({ ...base, ...own, citizens: base.citizens.map((c) => ({ ...c, statuses: Array.isArray(statuses[c.id]) ? statuses[c.id] : c.statuses })) });
+    const raws = new Map((Array.isArray(f.base?.citizens) ? f.base.citizens : []).map((c) => [c?.id, c]));
+    const p = normalize({ ...base, ...own, citizens: base.citizens.map((c) => ({ ...c, statuses: Array.isArray(statuses[c.id]) ? withGhoul(raws.get(c.id) ?? {}, statuses[c.id]) : c.statuses })) });
     return p ? [{ name: String(pv?.name ?? `Plan ${i + 1}`), own: ownOf(p) }] : [];
   });
   if (!plans.length) return fileOf(base);

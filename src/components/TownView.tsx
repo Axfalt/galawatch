@@ -12,7 +12,7 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
   const { town } = plan;
   const set = (patch: Partial<Town>) => dispatch({ type: 'town', patch });
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
-  const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, ghoul: false, away: false, slots: 4 }, {}, town).death;
+  const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, away: false, slots: 4 }, {}, town).death;
   const scale = defenseScale(town);
 
   return (

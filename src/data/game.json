@@ -2706,6 +2706,16 @@
    },
    "def": 15,
    "death": -3
+  },
+  {
+   "id": "ghoul",
+   "label": {
+    "de": "Ghul",
+    "fr": "Goule",
+    "en": "Ghoul"
+   },
+   "def": 0,
+   "death": -5
   }
  ],
  "professions": [

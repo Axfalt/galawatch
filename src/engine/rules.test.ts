@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { composePlan, fileOf, fileReducer, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -11,7 +11,7 @@ const town = (o: Partial<Town> = {}): Town => ({
 });
 const cit = (o: Partial<Citizen> = {}): Citizen => ({
   id: 'a', name: 'A', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false,
-  ghoul: false, away: false, slots: 4, ...o,
+  away: false, slots: 4, ...o,
 });
 const item = (id: string) => ITEMS.get(id)!;
 
@@ -90,6 +90,20 @@ describe('Eifer skill', () => {
     const five = { 'angryc_#00': 5 };
     expect(computeWatcher(cit({}), five, town()).warnings).toContain('slots');
     expect(computeWatcher(cit({ enduring: 0 }), five, town()).warnings).not.toContain('slots');
+  });
+});
+
+describe('Goule', () => {
+  it('is a status worth −5 % death, not given from the survival block', () => {
+    expect(computeWatcher(cit({ statuses: ['ghoul'] }), {}, town()).death).toBe(computeWatcher(cit({}), {}, town()).death - 5);
+    expect(SURVIVAL_STATUSES).not.toContain('ghoul');
+    expect(nextDayStatuses(cit({ statuses: ['ghoul'] }))).toContain('ghoul');
+  });
+  it('replaces the ghoul flag of older files, in the base and in each plan', () => {
+    const old = { ...cit({ id: 'g', statuses: ['drunk'] }), ghoul: true };
+    expect(normalizeFile({ version: 1, citizens: [old], bank: {}, watch: [], season: {}, town: town() })!.base.citizens[0].statuses).toEqual(['drunk', 'ghoul']);
+    const f = normalizeFile({ version: 2, base: { version: 1, citizens: [old], bank: {}, watch: [], season: {}, town: town() }, plans: [{ name: 'P', own: { statuses: { g: ['terror'] } } }], active: 0 })!;
+    expect(f.plans[0].own.statuses.g).toEqual(['terror', 'ghoul']);
   });
 });
 
