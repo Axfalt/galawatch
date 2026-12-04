@@ -62,7 +62,7 @@ export function App() {
   else {
     body = (
       <Planner init={() => loadLocal() ?? fileOf(demoPlan())} save={saveLocal} lang={lang} setLang={setLang}
-        bar={<span className="acct"><button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button></span>} />
+        bar={<button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button>} />
     );
   }
   return (
