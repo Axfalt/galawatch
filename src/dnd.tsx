@@ -6,8 +6,8 @@ import type { Key } from './i18n';
 
 export type Payload =
   | { kind: 'citizen'; citizenId: string; from: 'roster' | 'watch' }
-  | { kind: 'item'; itemId: string; from: Where }
-  | { kind: 'status'; status: string; from: 'palette' | { citizenId: string } };
+  | { kind: 'item'; itemId: string; from: Where; day?: number }
+  | { kind: 'status'; status: string; from: 'palette' | { citizenId: string }; day?: number };
 
 export type Resolution = Action | { refuse: Key } | null;
 type Resolver = (p: Payload) => Resolution;

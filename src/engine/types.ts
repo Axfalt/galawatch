@@ -73,6 +73,8 @@ export interface Plan {
   scenarios?: Record<string, ScenarioSet>;
   /** later days (key = day number): attack estimate and town defense typed in the watch plan */
   dayTown?: Record<string, DayTown>;
+  /** later days (key = day number): survival statuses planned per citizen (drunk, guard dog…) */
+  dayStatus?: Record<string, Record<string, string[]>>;
 }
 
 export interface Scenario {

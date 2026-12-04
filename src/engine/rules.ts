@@ -294,6 +294,15 @@ export function consumption(plan: Plan): ConsumptionRow[] {
 const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['tamer_guard_1', 'tamer_guard_2'], ['healed', 'wound1', 'wound2', 'wound3', 'wound4', 'wound5', 'wound6']];
 
 /** Adds a status, removing the ones it cannot coexist with. Returns null if the citizen already has it. */
+/** Statuses that lower the death chance on the watch: they can be planned on later days. */
+export const SURVIVAL_STATUSES = [...STATUSES.values()].filter((s) => s.death < 0).map((s) => s.id);
+
+/** Why this status cannot be given (null = fine). The game refuses alcohol while drunk or hungover. */
+export function statusRefusal(list: string[], s: string): 'refuse_has' | 'refuse_hungover' | null {
+  if (s === 'drunk' && list.includes('hungover')) return 'refuse_hungover';
+  return addStatus(list, s) ? null : 'refuse_has';
+}
+
 export function addStatus(list: string[], s: string): string[] | null {
   if (list.includes(s) || (isWound(s) && list.some(isWound))) return null;
   const group = EXCLUSIVE.find((g) => g.includes(s));
@@ -395,6 +404,8 @@ function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, 
   let statuses = c.statuses;
   for (let d = today; d <= last; d++) {
     // baths and being outside are only known for tonight
+    // later days: projected statuses plus the survival statuses planned that day
+    if (d > today) for (const s of plan.dayStatus?.[d]?.[c.id] ?? []) if (!statusRefusal(statuses, s)) statuses = addStatus(statuses, s)!;
     const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
     const watching = planned.has(d);
     visit(d, cc, watching);
@@ -475,10 +486,16 @@ export function dayStates(plan: Plan, last: number): DayState[] {
     for (const w of watch) for (const [id, n] of Object.entries(w.items)) got[id] = (got[id] ?? 0) + n;
     for (const [id, n] of Object.entries(want)) if (n > (got[id] ?? 0)) short[id] = n - (got[id] ?? 0);
     const used: Record<string, number> = {};
-    // alcohol / drugs: one per watcher who is drunk / drugged tonight (later days' statuses are projected:
-    // these wear off, so nothing is planned there)
-    if (d === today) for (const b of BOOSTS) {
-      const n = watch.filter((w) => plan.citizens.find((c) => c.id === w.citizenId)?.statuses.includes(b.status!)).length;
+    // alcohol / drugs: one per watcher who is drunk / drugged that night (tonight's statuses, or the ones
+    // planned on a later day: these wear off, so they are always planned)
+    for (const b of BOOSTS) {
+      const has = (id: string) => {
+        const c = plan.citizens.find((x) => x.id === id);
+        if (!c) return false;
+        if (d === today) return c.statuses.includes(b.status!);
+        return !!plan.dayStatus?.[d]?.[id]?.includes(b.status!) && projectCitizen(plan, c, d).statuses.includes(b.status!);
+      };
+      const n = watch.filter((w) => has(w.citizenId)).length;
       if (n) used[b.id] = n;
     }
     if (plan.town.armory) for (const [id, n] of Object.entries(got)) {

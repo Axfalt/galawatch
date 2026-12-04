@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { addStatus, autoFill, bankLeft, fitWatch, planForDay, watcherCap } from './engine/rules';
+import { SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, Plan, ScenarioSet, Town, Watcher } from './engine/types';
 
 export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
@@ -36,10 +36,30 @@ const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'mov
 
 function onDay(plan: Plan, day: number, a: Action): Plan {
   if (day <= plan.town.day) return reducer(plan, a);
-  // statuses of a later day are projected from tonight's: they are changed on tonight's watch
-  if (a.type === 'addStatus' || a.type === 'removeStatus' || a.type === 'onDay') return plan;
+  // statuses of a later day are projected from tonight's; only survival statuses (drunk, guard dog…) are planned
+  if (a.type === 'addStatus' || a.type === 'removeStatus') return planStatus(plan, day, a);
+  if (a.type === 'onDay') return plan;
   if (!DAY_ACTIONS.has(a.type)) return reducer(plan, a); // bank, stock, citizens: shared by every day
   return writeDay(plan, day, reducer(planForDay(plan, day), a).watch);
+}
+
+/** Plans (or unplans) a survival status for a citizen on a later day. */
+function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStatus' | 'removeStatus' }>): Plan {
+  const cur = plan.dayStatus?.[day]?.[a.citizenId] ?? [];
+  let next: string[];
+  if (a.type === 'removeStatus') {
+    if (!cur.includes(a.status)) return plan;
+    next = cur.filter((s) => s !== a.status);
+  } else {
+    const c = plan.citizens.find((x) => x.id === a.citizenId);
+    if (!c || !SURVIVAL_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status)) return plan;
+    next = addStatus(cur, a.status) ?? cur;
+  }
+  const forDay = { ...plan.dayStatus?.[day], [a.citizenId]: next };
+  if (!next.length) delete forDay[a.citizenId];
+  const dayStatus: Record<string, Record<string, string[]>> = { ...plan.dayStatus, [day]: forDay };
+  if (!Object.keys(forDay).length) delete dayStatus[day];
+  return { ...plan, dayStatus };
 }
 
 /** The watch of a day: tonight's, or a later one from the season plan. */
@@ -120,7 +140,8 @@ export function reducer(plan: Plan, a: Action): Plan {
       const season = { ...plan.season };
       delete season[a.id];
       const dayWatch = Object.fromEntries(Object.entries(plan.dayWatch ?? {}).map(([d, l]) => [d, l.filter((w) => w.citizenId !== a.id)]));
-      return { ...plan, citizens: plan.citizens.filter((c) => c.id !== a.id), watch: plan.watch.filter((w) => w.citizenId !== a.id), season, dayWatch };
+      const dayStatus = Object.fromEntries(Object.entries(plan.dayStatus ?? {}).map(([d, m]) => [d, Object.fromEntries(Object.entries(m).filter(([id]) => id !== a.id))]));
+      return { ...plan, citizens: plan.citizens.filter((c) => c.id !== a.id), watch: plan.watch.filter((w) => w.citizenId !== a.id), season, dayWatch, dayStatus };
     }
     case 'addWatcher': {
       if (plan.watch.some((w) => w.citizenId === a.citizenId)) {
@@ -267,6 +288,9 @@ export function normalize(p: unknown): Plan | null {
         const list = s.list.map((x, i) => ({ name: String(x?.name ?? `#${i + 1}`), watch: cleanWatch(x?.watch, ids) }));
         return [d, { active: Math.min(Math.max(0, Number(s.active) || 0), list.length - 1), list }];
       })),
+    dayStatus: Object.fromEntries(Object.entries(o.dayStatus ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, m]) => [d,
+      Object.fromEntries(Object.entries(m ?? {}).filter(([id, l]) => ids.has(id) && Array.isArray(l))
+        .map(([id, l]) => [id, (l as unknown[]).filter((s): s is string => typeof s === 'string' && SURVIVAL_STATUSES.includes(s))]))])),
     season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
     stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)

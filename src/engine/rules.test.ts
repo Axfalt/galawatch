@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
+import { reducer } from '../state';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -266,5 +267,28 @@ describe('alcohol and drugs', () => {
     const [d5, d6] = dayStates(plan, 6);
     expect(d5.used).toMatchObject({ alcohol: 1, drugs: 1 }); // c is drunk but not on the watch
     expect(d6.stock).toMatchObject({ alcohol: 1, drugs: 0 });
+  });
+});
+
+describe('survival statuses planned on later days', () => {
+  it('drunk on a later day lowers the death chance, uses alcohol, and is refused the hungover day after', () => {
+    let plan = {
+      version: 1, town: town({ day: 5 }), bank: {}, season: { a: [6, 7, 8] }, stock: { alcohol: 3 },
+      citizens: [cit({ id: 'a' })], watch: [],
+    } as unknown as Plan;
+    const before = projectSeason(plan, plan.citizens[0], [6])[0].death;
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 'a', status: 'drunk' } });
+    expect(plan.dayStatus).toEqual({ 6: { a: ['drunk'] } });
+    const [d6, d7] = projectSeason(plan, plan.citizens[0], [6, 7]);
+    expect(d6.death).toBe(before - 2);
+    expect(d7.statuses).toContain('hungover');
+    // the game refuses alcohol while hungover
+    expect(reducer(plan, { type: 'onDay', day: 7, action: { type: 'addStatus', citizenId: 'a', status: 'drunk' } })).toBe(plan);
+    // only survival statuses can be planned
+    expect(reducer(plan, { type: 'onDay', day: 8, action: { type: 'addStatus', citizenId: 'a', status: 'terror' } })).toBe(plan);
+    expect(dayStates(plan, 7)[1].used).toMatchObject({ alcohol: 1 });
+    expect(dayStates(plan, 7)[2].stock).toMatchObject({ alcohol: 2 });
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'removeStatus', citizenId: 'a', status: 'drunk' } });
+    expect(plan.dayStatus).toEqual({});
   });
 });

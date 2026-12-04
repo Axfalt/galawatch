@@ -34,7 +34,7 @@ export function App() {
   const today = plan.town.day;
   const day = watchDay !== null && watchDay > today ? Math.min(watchDay, today + SEASON_MAX_DAYS - 1) : today;
   const view = useMemo(() => planForDay(plan, day), [plan, day]);
-  const viewDispatch = useCallback((a: Action) => dispatch(day > today ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
+  const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
     <LangContext.Provider value={i18n}>
       <DndProvider dispatch={viewDispatch}>

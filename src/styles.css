@@ -315,6 +315,25 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season td.cell .cell-items .other img { width: 14px; height: 14px; }
 .season td.cell .cell-items small { font-size: 10px; font-weight: 800; }
 .season td.cell.on { outline: 2px solid var(--warn); outline-offset: -3px; }
+.season td.cell { position: relative; }
+.season td.cell.drop-ok.on { outline-color: #6fbf6a; }
+.season td.cell.drop-over { outline: 3px solid #fff; outline-offset: -3px; }
+.season td.cell .preview-badge { top: -18px; left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; z-index: 3; }
+.season td.cell .cell-items > span { cursor: grab; }
+
+/* survival block, at the top of the watch plan */
+.survival { border: 1px solid #000; background: rgba(0, 0, 0, .2); border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; }
+.survival.drop-ok { outline: 2px dashed var(--warn); }
+.survival.drop-over { outline: 2px solid #fff; background: rgba(0, 0, 0, .35); }
+.survival-h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); margin-bottom: 4px; }
+.survival-h .note { font-weight: 400; font-variant: normal; font-size: 12px; color: var(--muted, #c9b48a); }
+.survival-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.survival .surv-st { display: inline-flex; align-items: center; gap: 3px; }
+.survival .surv-st small { font-size: 11px; opacity: .8; }
+.survival .surv-it { display: inline-flex; align-items: flex-end; gap: 1px; padding: 2px 3px; border: 1px solid #6fbf6a; border-radius: 3px; background: rgba(0, 0, 0, .3); cursor: grab; }
+.survival .surv-it img { width: 20px; height: 20px; image-rendering: pixelated; }
+.survival .surv-it small { font-size: 11px; font-weight: 800; }
+.survival .surv-it.none { opacity: .35; border-color: #555; cursor: default; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--strip); border: 1px solid var(--strip-text); padding: 8px 14px; z-index: 60; font-weight: 800; }
 .pickbar { position: fixed; bottom: 0; left: 0; right: 0; background: #a5381b; text-align: center; padding: 6px; font-weight: 800; z-index: 40; }
