@@ -340,7 +340,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
     <tbody className="stock">
       <tr className="stock-h">
         <th scope="row" className="who">{t('armsTitle')}</th>
-        <td colSpan={days.length + 1} className="muted">{plan.town.armory ? t('armsHint') : t('consNoArmory')}</td>
+        <td colSpan={days.length + 1} className="muted">{!plan.town.armory && t('consNoArmory')}</td>
       </tr>
       {data.groups.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
       {data.groups.map(([k, items]) => {
@@ -354,7 +354,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
     <tbody className="stock">
       <tr className="stock-h">
         <th scope="row" className="who">{t('consumablesTitle')}</th>
-        <td colSpan={days.length + 1} className="muted">{t('consumablesHint')}</td>
+        <td colSpan={days.length + 1} />
       </tr>
       {[...RESOURCES.values()].map((r) => (
         <tr key={r.id}>
