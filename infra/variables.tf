@@ -21,8 +21,8 @@ variable "budget_limit_usd" {
   default     = "1"
 }
 
-variable "appkey_parameter" {
+variable "appkey_parameter_arn" {
   description = "SSM SecureString holding the MyHordes app key (created by hand, see README)."
   type        = string
-  default     = "/galawatch/myhordes-appkey"
+  default     = "arn:aws:ssm:eu-west-3:619296196814:parameter/MH_APP_KEY"
 }

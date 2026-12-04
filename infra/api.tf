@@ -2,8 +2,6 @@
 # The MyHordes app key is a SecureString in SSM, created by hand (see README). The players' own MyHordes keys are
 # never stored: MyHordes forbids it.
 
-data "aws_caller_identity" "me" {}
-
 resource "aws_dynamodb_table" "api" {
   name           = "galawatch"
   billing_mode   = "PROVISIONED" # 5/5 stays inside the always-free 25/25
@@ -54,7 +52,7 @@ resource "aws_iam_role_policy" "api" {
       {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.me.account_id}:parameter${var.appkey_parameter}"
+        Resource = var.appkey_parameter_arn
       },
       {
         Effect   = "Allow"
@@ -90,7 +88,7 @@ resource "aws_lambda_function" "api" {
   environment {
     variables = {
       TABLE_NAME    = aws_dynamodb_table.api.name
-      APPKEY_PARAM  = var.appkey_parameter
+      APPKEY_PARAM  = var.appkey_parameter_arn
       ORIGIN_SECRET = random_password.origin_secret.result
       SITE_ORIGINS  = "https://${var.domain_name}"
     }

@@ -78,10 +78,11 @@ terraform apply                                    # waits for the certificate, 
 # add a CNAME galawatch -> distribution_domain_name (shown in the outputs)
 ```
 
-The API (Lambda + DynamoDB, `infra/api.tf`) needs the MyHordes app key in SSM, once, before its first login:
+The API (Lambda + DynamoDB, `infra/api.tf`) reads the MyHordes app key from the SSM SecureString `MH_APP_KEY`
+(Paris), created by hand (variable `appkey_parameter_arn` to use another one):
 
 ```sh
-aws ssm put-parameter --region eu-west-3 --name /galawatch/myhordes-appkey --type SecureString --value '<app key>'
+aws ssm put-parameter --region eu-west-3 --name MH_APP_KEY --type SecureString --value '<app key>'
 ```
 
 On MyHordes, the app must not be link-only (so MyHordes posts the player's key), with URL
