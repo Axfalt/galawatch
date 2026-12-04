@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHandler } from './handler.mjs';
 import { createMemoryStore } from './store.mjs';
+import { parseLoose } from './myhordes.mjs';
 
 const KEY = 'a'.repeat(32);
 const SITE = 'https://galawatch.chaton.ninja';
@@ -141,5 +142,31 @@ describe('building catalog', () => {
     await store.putCatalog('buildings', { 3: 'small_armor_#00' }, Math.floor(Date.now() / 1000) + 3600);
     await login();
     expect(mh.calls.map((c) => c.type)).toEqual(['me', 'buildings']);
+  });
+});
+
+describe('MyHordes answers that are not plain JSON', () => {
+  it('reads JSON printed after a notice', () => {
+    expect(parseLoose('<br /><b>Deprecated</b>: x in y.php<br />{"id":42,"map":{"id":1}}')).toEqual({ id: 42, map: { id: 1 } });
+    expect(parseLoose('<html>nope</html>')).toBeUndefined();
+  });
+
+  it('names the call that failed and logs what came back, without the keys', async () => {
+    const store = createMemoryStore();
+    const logs = [];
+    const warn = console.warn;
+    console.warn = (m) => logs.push(m);
+    try {
+      const handler = createHandler({
+        store, appkey: async () => 'APPKEY', origins: [SITE],
+        fetch: async () => new Response(`<html>oops ${KEY}</html>`, { status: 200, headers: { 'content-type': 'text/html' } }),
+      });
+      const r = await handler({ rawPath: '/api/login', headers: {}, requestContext: { http: { method: 'POST' } }, body: `key=${KEY}` });
+      expect(r.headers.location).toBe('/?login=bad_json_me');
+      expect(logs.join(' | ')).toContain('MyHordes me: HTTP 200, text/html');
+      expect(logs.join(' | ')).not.toContain(KEY);
+    } finally {
+      console.warn = warn;
+    }
   });
 });

@@ -88,7 +88,10 @@ export function createHandler(cfg) {
       await cfg.store.putSession(token, userId, Math.floor(now() / 1000) + days);
       return redirect('/', [cookie(token, days)]);
     } catch (e) {
-      if (e instanceof MyHordesError) return redirect(`/?login=${encodeURIComponent(e.code)}`);
+      if (e instanceof MyHordesError) {
+        console.warn(`login refused: ${e.code}`);
+        return redirect(`/?login=${encodeURIComponent(e.code)}`);
+      }
       throw e;
     }
   }

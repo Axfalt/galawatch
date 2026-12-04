@@ -23,15 +23,35 @@ export async function callApi(cfg, type, userkey, params = {}) {
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body,
   });
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    throw new MyHordesError(`http_${res.status}`);
+  const text = await res.text();
+  const data = parseLoose(text);
+  if (data === undefined) {
+    // what came back instead of JSON, for the logs only (keys masked, in case the page echoes them)
+    const sample = text.slice(0, 600).split(userkey).join('<userkey>').split(cfg.appkey).join('<appkey>');
+    console.warn(`MyHordes ${type}: HTTP ${res.status}, ${res.headers.get('content-type')}, not JSON: ${JSON.stringify(sample)}`);
+    throw new MyHordesError(`bad_json_${type}`);
   }
   if (data && typeof data === 'object' && typeof data.error === 'string') throw new MyHordesError(data.error);
   if (!res.ok) throw new MyHordesError(`http_${res.status}`);
   return data;
+}
+
+/**
+ * JSON, or JSON after some text (a PHP notice printed before the answer, for example). undefined if none.
+ * @param {string} text
+ */
+export function parseLoose(text) {
+  try {
+    return JSON.parse(text);
+  } catch { /* try past a prefix */ }
+  for (const start of ['{"', '[']) {
+    const i = text.indexOf(start);
+    if (i <= 0) continue;
+    try {
+      return JSON.parse(text.slice(i));
+    } catch { /* next */ }
+  }
+  return undefined;
 }
 
 /** What GalaWatch reads about the player and their town, in one `me` call. */
