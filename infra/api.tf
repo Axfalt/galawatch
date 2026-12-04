@@ -107,22 +107,8 @@ resource "aws_lambda_function_url" "api" {
   authorization_type = "NONE"
 }
 
-# A public function URL needs both permissions.
-resource "aws_lambda_permission" "url" {
-  statement_id           = "FunctionUrlPublic"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.api.function_name
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-resource "aws_lambda_permission" "url_invoke" {
-  statement_id             = "FunctionUrlInvoke"
-  action                   = "lambda:InvokeFunction"
-  function_name            = aws_lambda_function.api.function_name
-  principal                = "*"
-  invoked_via_function_url = true
-}
+# With authorization_type NONE the provider adds the two public permissions itself (lambda:InvokeFunctionUrl and
+# lambda:InvokeFunction via the URL): no aws_lambda_permission here, they would collide with it.
 
 locals {
   api_domain = replace(trimsuffix(aws_lambda_function_url.api.function_url, "/"), "https://", "")
