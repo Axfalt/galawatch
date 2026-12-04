@@ -44,7 +44,7 @@ aws login                                          # sign in to the AWS account
 cd infra
 cp terraform.tfvars.example terraform.tfvars       # fill in budget_email
 terraform init
-terraform apply -target=aws_acm_certificate.site   # prints cert_validation_records
+terraform apply '-target=aws_acm_certificate.site' # quoted for PowerShell; prints cert_validation_records
 # add that CNAME at the domain's DNS provider, then:
 terraform apply                                    # waits for the certificate, creates bucket + CloudFront + budget
 # add a CNAME galawatch -> distribution_domain_name (shown in the outputs)
