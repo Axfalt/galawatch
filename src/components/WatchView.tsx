@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, addStatus, fullTownDef, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
 import { Bank } from './Bank';
 import { Consumables } from './Consumables';
+import { SurvivalBlock } from './Survival';
 
 /** Statuses offered in the palette, in a useful order (wounds are all the same: wound1 stands for them). */
 const PALETTE = ['drunk', 'drugged', 'tamer_guard_1', 'tamer_guard_2', 'immune', 'good_smell', 'hungover', 'addict', 'terror', 'wound1', 'healed', 'infection', 'thirst1', 'thirst2'];
@@ -43,6 +44,7 @@ export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitiz
       <div className="layout three">
         <div className="main">
           <Roster plan={plan} onEditCitizen={onEditCitizen} />
+          <SurvivalBlock plan={plan} day={plan.town.day} left hint="survivalHintWatch" />
           {!future && <Palette />}
           <section className="gw-cell" aria-labelledby="watch-h">
             <h2 id="watch-h" className="gw-h">
@@ -231,7 +233,8 @@ function RosterToken({ plan, c, onEdit }: { plan: Plan; c: Citizen; onEdit: () =
 
 function statusDrop(p: Payload, c: Citizen): Resolution {
   if (p.kind !== 'status' || p.from !== 'palette') return null;
-  return addStatus(c.statuses, p.status) ? { type: 'addStatus', citizenId: c.id, status: p.status } : { refuse: 'refuse_has' };
+  const why = statusRefusal(c.statuses, p.status);
+  return why ? { refuse: why } : { type: 'addStatus', citizenId: c.id, status: p.status };
 }
 
 // ---------- status palette ----------
@@ -241,7 +244,7 @@ function Palette() {
   return (
     <div className={`palette ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props} title={t('statusHint')}>
       <span className="muted" style={{ fontWeight: 800, fontVariant: 'small-caps' }}>{t('statusPalette')}</span>
-      {PALETTE.map((s) => <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />)}
+      {PALETTE.filter((s) => !SURVIVAL_STATUSES.includes(s)).map((s) => <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />)}
     </div>
   );
 }
@@ -298,7 +301,8 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       {c.statuses.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
           {c.statuses.map((s) => (
-            future
+            // later days: only the survival statuses planned that day can be changed (the rest is projected)
+            future && !plan.dayStatus?.[plan.town.day]?.[c.id]?.includes(s)
               ? <StatusChip key={s} id={s} />
               : <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
           ))}

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { GAME, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
+import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import {
-  SEASON_MAX_DAYS, SURVIVAL_STATUSES, attackRange, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
+  SEASON_MAX_DAYS, attackRange, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
 import { reducer, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { Icon, StatusChip, riskBg } from './common';
+import { Icon, riskBg } from './common';
+import { SurvivalBlock, onDay } from './Survival';
 
 export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
   const { t } = useI18n();
@@ -43,7 +44,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
       <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
-        <SurvivalBlock plan={plan} />
+        <SurvivalBlock plan={plan} hint="survivalHint" />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 10 }}>
           <label className="field">{t('seasonFrom')}
             <input type="number" min={today} value={from} style={{ width: 90 }} onChange={(e) => setRange(Number(e.target.value), to)} />
@@ -177,56 +178,6 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
   );
 }
 
-/** Wraps a change on a given day (tonight's actions are played directly by the reducer). */
-const onDay = (day: number, action: Action): Action => ({ type: 'onDay', day, action });
-
-/**
- * Everything that lowers the death chance on the watch: survival statuses, and the bank's items that do. Drag one
- * onto a watch cell to give it to that watcher that day; drag it from a cell back here to take it away.
- */
-function SurvivalBlock({ plan }: { plan: Plan }) {
-  const { t, L, lang } = useI18n();
-  const drop = useDrop('survival', (p): Resolution => {
-    if (p.kind === 'citizen' || p.day === undefined) return null;
-    if (p.kind === 'status' && p.from !== 'palette') return onDay(p.day, { type: 'removeStatus', citizenId: p.from.citizenId, status: p.status });
-    if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(p.day, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } });
-    return null;
-  });
-  const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
-  // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
-  const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
-  return (
-    <div className={`survival ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props}>
-      <div className="survival-h">
-        <Icon name="small_human" />{t('survivalTitle')}
-        <span className="note">{t('survivalHint')}</span>
-      </div>
-      <div className="survival-list">
-        {SURVIVAL_STATUSES.map((s) => (
-          <span key={s} className="surv-st">
-            <StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />
-            {stockOf(s) && (
-              <small className="surv-stock" title={L(stockOf(s)!.label)}>
-                <img src={img.item(stockOf(s)!)} alt={L(stockOf(s)!.label)} />×{plan.stock?.[stockOf(s)!.id] ?? 0}
-              </small>
-            )}
-          </span>
-        ))}
-        {items.map((it) => <SurvivalItem key={it.id} id={it.id} n={plan.bank[it.id] ?? 0} label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})`} />)}
-      </div>
-    </div>
-  );
-}
-
-function SurvivalItem({ id, n, label }: { id: string; n: number; label: string }) {
-  const it = ITEMS.get(id)!;
-  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, n > 0);
-  return (
-    <span className={`surv-it ${n > 0 ? '' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
-      <img src={img.item(it)} alt={label} /><small>×{n}</small>
-    </span>
-  );
-}
 
 /** One citizen × day cell: click / drag across to plan watches; drop survival statuses and items on watch cells. */
 function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
