@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ITEMS, RESOURCES, img } from '../data/game';
+import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, useI18n, watchesLabel } from '../i18n';
 import { SEASON_MAX_DAYS, attackRange, computeWatch, dayStates, planForDay, projectSeason, seasonDays } from '../engine/rules';
 import type { Plan } from '../engine/types';
@@ -87,7 +87,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
                           onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, cell.day, paint.current.on); }}
                           onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(c.id, cell.day, !cell.watching); } }}
                         >
-                          {cell.watching ? <>{fmtPct(lang, cell.death)}<CellItems items={cell.items} /></> : <>{t('rest')}<br />{fmtPct(lang, cell.death)}</>}
+                          {cell.watching ? <>{fmtPct(lang, cell.death)}<CellItems items={cell.items} statuses={cell.statuses} /></> : <>{t('rest')}<br />{fmtPct(lang, cell.death)}</>}
                         </td>
                       );
                     })}
@@ -183,18 +183,30 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
   );
 }
 
-/** The items a watcher carries that day, as small icons (like the letter codes of a spreadsheet plan). */
-function CellItems({ items }: { items: Record<string, number> }) {
+/**
+ * What a watcher has that day, as icons (like the letter codes of a spreadsheet plan): first every status and
+ * item that lowers the death chance (all of them, highlighted), then the other items carried, dimmed.
+ */
+function CellItems({ items, statuses }: { items: Record<string, number>; statuses: string[] }) {
   const { L } = useI18n();
-  const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id));
-  if (!list.length) return null;
-  const shown = list.slice(0, 3);
+  const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
+  const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id))
+    .map(([id, n]) => ({ it: ITEMS.get(id)!, n }))
+    .sort((a, b) => b.it.survival * b.n - a.it.survival * a.n);
+  if (!good.length && !list.length) return null;
+  const pct = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`;
+  const tip = [
+    ...good.map((s) => `${L(s.label)} (${pct(s.death)})`),
+    ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''}${it.survival > 0 ? ` (${pct(-it.survival * (it.stack ? n : 1))})` : ''}`),
+  ].join(', ');
   return (
-    <span className="cell-items" title={list.map(([id, n]) => `${L(ITEMS.get(id)!.label)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}>
-      {shown.map(([id, n]) => (
-        <span key={id}><img src={img.item(ITEMS.get(id)!)} alt="" />{n > 1 && <small>{n}</small>}</span>
+    <span className="cell-items" title={tip}>
+      {good.map((s) => <span key={s.id} className="surv"><img src={img.status(s.id)} alt={L(s.label)} /></span>)}
+      {list.map(({ it, n }) => (
+        <span key={it.id} className={it.survival > 0 ? 'surv' : 'other'}>
+          <img src={img.item(it)} alt={L(it.label)} />{n > 1 && <small>{n}</small>}
+        </span>
       ))}
-      {list.length > shown.length && <small>+{list.length - shown.length}</small>}
     </span>
   );
 }

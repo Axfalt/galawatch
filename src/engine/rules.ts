@@ -381,6 +381,8 @@ export interface SeasonCell {
   pastWatches: number;
   /** items carried that day (watchers only) */
   items: Record<string, number>;
+  /** the citizen's statuses that day (projected on later days) */
+  statuses: string[];
 }
 
 /** Projects each future day: past watches grow with each planned watch; volatile statuses fade. */
@@ -409,7 +411,7 @@ export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCel
     // a watcher's cell counts the items given on that day's watch
     const items = !watching ? {} : (d === today ? plan.watch : plan.dayWatch?.[d] ?? []).find((w) => w.citizenId === c.id)?.items ?? {};
     const town = d === today ? plan.town : townForDay(plan, d);
-    cells.push({ day: d, watching, death: computeWatcher(cc, items, town).death, pastWatches: cc.pastWatches, items });
+    cells.push({ day: d, watching, death: computeWatcher(cc, items, town).death, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
   });
   return cells;
 }
