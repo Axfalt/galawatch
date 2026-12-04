@@ -31,6 +31,34 @@ npm test           # rules engine tests
 npm run build      # static site in dist/
 ```
 
+## Deploy
+
+The site is hosted on AWS: a private S3 bucket in Paris (`eu-west-3`) behind CloudFront, at
+https://galawatch.chaton.ninja. The infrastructure is in `infra/` (Terraform); the HTTPS certificate is in
+`us-east-1` because CloudFront requires it there. A $1/month AWS budget emails an alert if costs ever appear.
+
+Once, to create the infrastructure (needs Terraform and the AWS CLI):
+
+```sh
+aws login                                          # sign in to the AWS account
+cd infra
+cp terraform.tfvars.example terraform.tfvars       # fill in budget_email
+terraform init
+terraform apply -target=aws_acm_certificate.site   # prints cert_validation_records
+# add that CNAME at the domain's DNS provider, then:
+terraform apply                                    # waits for the certificate, creates bucket + CloudFront + budget
+# add a CNAME galawatch -> distribution_domain_name (shown in the outputs)
+```
+
+Then, for every release:
+
+```sh
+npm run deploy     # build, upload dist/ to S3, refresh index.html in CloudFront
+```
+
+Hashed files in `assets/` are cached for a year, game images for a day, and `index.html` is always revalidated.
+Terraform state is local (`infra/terraform.tfstate`, not committed): keep it, it is how Terraform knows what it created.
+
 ## Game data
 
 `src/data/game.json` and the images in `public/game/` are extracted from a MyHordes checkout:
