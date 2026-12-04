@@ -46,7 +46,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 78%, transparent 100%), linear-gradient(to bottom, #000 70%, transparent 100%);
   mask-composite: intersect;
 }
-.gw-wrap.en::before { background-image: url(/game/ui/bg_content_header_en.jpg); }
+.gw-wrap.en::before { background-image: url(/game/ui/bg_content_header_galawatch_en.png); }
 /* the pipe under the tabs runs on to the right edge: a straight piece of it (bg_pipe.png, cut from the
    header at x 560-750, y 195-210) repeated from where it starts, closed by the game's own end cap */
 @media (min-width: 950px) {

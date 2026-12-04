@@ -118,6 +118,8 @@ Likewise `bg_pipe.png` / `bg_pipe_end.png` are a straight piece of the pipe unde
 cap, cut from `bg_content_header_fr.jpg` so the pipe can run to the right edge of a wide screen.
 `bg_content_header_galawatch.png` is `bg_content_header_fr.jpg` with the sign repainted in Aseprite
 ("Prudence ! / La veille qui fait peur / GalaWatch !"); it is the French header and is not regenerated either.
+`bg_content_header_galawatch_en.png` is the English one, from `bg_content_header_en.jpg`
+("Beware ! / The watch that scares / GalaWatch !").
 
 Two oddities of the game code are reproduced on purpose: fatigue falls back to 0 once the number of
 past watches reaches the end of the table, and the "Pleasant aroma" status cancels wound and terror.
