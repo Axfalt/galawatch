@@ -213,7 +213,7 @@ export function computeWatch(plan: Plan): WatchTotals {
 /** Items of the stock not handed out yet (on a day's view: the day's stock). */
 export function bankLeft(plan: Plan): Record<string, number> {
   const left: Record<string, number> = { ...plan.bank };
-  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) left[id] = (left[id] ?? 0) - n;
+  for (const [id, n] of Object.entries(carriedOf(plan.watch, plan.citizens))) left[id] = (left[id] ?? 0) - n;
   return left;
 }
 
@@ -306,8 +306,15 @@ const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['
 // (a ghoul is born, not given: Goule stays with the other statuses)
 export const SURVIVAL_STATUSES = [...STATUSES.values()].filter((s) => s.death < 0 && s.id !== 'ghoul').map((s) => s.id);
 
-/** Why this status cannot be given (null = fine). The game refuses alcohol while drunk or hungover. */
-export function statusRefusal(list: string[], s: string): 'refuse_has' | 'refuse_hungover' | null {
+/** The guard dog (and its doped version): only a tamer has one. */
+export const tamerOnly = (s: string) => s === 'tamer_guard_1' || s === 'tamer_guard_2';
+
+/**
+ * Why this status cannot be given to a citizen of that profession (null = fine). The game refuses alcohol while
+ * drunk or hungover; only a tamer can watch with a guard dog (one at a time: the doped one replaces the other).
+ */
+export function statusRefusal(list: string[], s: string, profession: string): 'refuse_has' | 'refuse_hungover' | 'refuse_tamer' | null {
+  if (tamerOnly(s) && profession !== 'tamer') return 'refuse_tamer';
   if (s === 'drunk' && list.includes('hungover')) return 'refuse_hungover';
   return addStatus(list, s) ? null : 'refuse_has';
 }
@@ -364,7 +371,7 @@ export function autoFill(plan: Plan): Watcher[] {
   for (const { c } of candidates) {
     if (need > 0 && total() >= need) break;
     if (watch.length >= cap) break;
-    const w: Watcher = { citizenId: c.id, items: {} };
+    const w: Watcher = { citizenId: c.id, items: ownItems(c) };
     watch.push(w);
     // best defense items this watcher can carry
     for (const { it } of defItems) {
@@ -419,7 +426,7 @@ function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, 
   for (let d = today; d <= last; d++) {
     // baths and being outside are only known for tonight
     // later days: projected statuses plus the survival statuses planned that day
-    if (d > today) for (const s of plan.dayStatus?.[d]?.[c.id] ?? []) if (!statusRefusal(statuses, s)) statuses = addStatus(statuses, s)!;
+    if (d > today) for (const s of plan.dayStatus?.[d]?.[c.id] ?? []) if (!statusRefusal(statuses, s, c.profession)) statuses = addStatus(statuses, s)!;
     const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
     const watching = planned.has(d);
     visit(d, cc, watching);
@@ -434,7 +441,7 @@ export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCel
   walkCitizen(plan, c, Math.max(...days), (d, cc, watching) => {
     if (!days.includes(d)) return;
     // a watcher's cell counts the items given on that day's watch
-    const items = !watching ? {} : (d === today ? plan.watch : plan.dayWatch?.[d] ?? []).find((w) => w.citizenId === c.id)?.items ?? {};
+    const items = !watching ? {} : rawWatch(plan, d).find((w) => w.citizenId === c.id)?.items ?? {};
     const town = d === today ? plan.town : townForDay(plan, d);
     cells.push({ day: d, watching, death: computeWatcher(cc, items, town).death, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
   });
@@ -448,10 +455,24 @@ export function projectCitizen(plan: Plan, c: Citizen, day: number): Citizen {
   return out;
 }
 
-/** Items carried by a watch, summed per item. */
-export function carriedOf(watch: Watcher[]): Record<string, number> {
+/** Items a citizen brings from home for the watch, not from the bank: a guardian's riot shield. */
+const OWN_ITEMS: Record<string, Record<string, number>> = { guardian: { 'shield_#00': 1 } };
+export const ownItems = (c: Citizen | undefined): Record<string, number> => ({ ...(c ? OWN_ITEMS[c.profession] : undefined) });
+
+/**
+ * Items carried by a watch, summed per item. With `citizens`: only what they take from the bank (a guardian's own
+ * shield is left out).
+ */
+export function carriedOf(watch: Watcher[], citizens?: Citizen[]): Record<string, number> {
+  const byId = citizens && new Map(citizens.map((c) => [c.id, c]));
   const out: Record<string, number> = {};
-  for (const w of watch) for (const [id, n] of Object.entries(w.items)) if (n > 0) out[id] = (out[id] ?? 0) + n;
+  for (const w of watch) {
+    const own = byId ? ownItems(byId.get(w.citizenId)) : {};
+    for (const [id, n] of Object.entries(w.items)) {
+      const k = n - (own[id] ?? 0);
+      if (k > 0) out[id] = (out[id] ?? 0) + k;
+    }
+  }
   return out;
 }
 
@@ -466,14 +487,14 @@ export function implicitDraws(plan: Plan): Record<string, Record<string, number>
   const today = plan.town.day;
   const out: Record<string, Record<string, number>> = {};
   for (const d of [today, ...Object.keys(plan.dayWatch ?? {}).map(Number).filter((d) => d > today)]) {
-    const c = carriedOf(rawWatch(plan, d));
+    const c = carriedOf(rawWatch(plan, d), plan.citizens);
     if (Object.keys(c).length) out[d] = c;
   }
   return out;
 }
 
 /** What a day draws from the town's stock: the plan's draws, or (a plan without any) what its watchers carry. */
-const drawFor = (plan: Plan, day: number, wanted: Watcher[]) => (plan.draw ? { ...plan.draw[day] } : carriedOf(wanted));
+const drawFor = (plan: Plan, day: number, wanted: Watcher[]) => (plan.draw ? { ...plan.draw[day] } : carriedOf(wanted, plan.citizens));
 
 /**
  * The plan as seen on a day (tonight or later), to share out that day's stock: projected citizens (later days), the
@@ -498,7 +519,8 @@ export function wantedWatch(plan: Plan, day: number): Watcher[] {
   const members = plan.citizens.filter((c) => plan.season[c.id]?.includes(day)).map((c) => c.id);
   const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
   members.sort((a, b) => order(a) - order(b));
-  return members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: {} });
+  // a watcher not equipped yet that day starts with what they bring from home (a guardian's shield)
+  return members.map((id) => saved.find((w) => w.citizenId === id) ?? { citizenId: id, items: ownItems(plan.citizens.find((c) => c.id === id)) });
 }
 
 export interface DayState {
@@ -565,7 +587,7 @@ function computeStates(plan: Plan, last: number): DayState[] {
     }
     const watch = fitWatch(wanted, { ...plan, bank: drawn });
     const short: Record<string, number> = {};
-    const want = carriedOf(wanted), got = carriedOf(watch);
+    const want = carriedOf(wanted, plan.citizens), got = carriedOf(watch, plan.citizens), all = carriedOf(watch);
     for (const [id, k] of Object.entries(want)) if (k > (got[id] ?? 0)) short[id] = k - (got[id] ?? 0);
     const used: Record<string, number> = {}, worn: Record<string, number> = {};
     // alcohol / drugs: one per watcher who is drunk / drugged that night (tonight's statuses, or the ones
@@ -588,7 +610,7 @@ function computeStates(plan: Plan, last: number): DayState[] {
         const back = it.fate === 'worn' ? it.reload?.empty : undefined;
         if (back && ITEMS.has(back)) worn[back] = (worn[back] ?? 0) + k;
       }
-      for (const [id, k] of Object.entries(got)) {
+      for (const [id, k] of Object.entries(all)) {
         const uses = ITEMS.get(id)?.reload?.uses;
         if (uses && !(uses === WATER && town.valve)) used[uses] = (used[uses] ?? 0) + k;
       }
@@ -722,13 +744,16 @@ export const fullTownDef = (town: Town) => town.townDef + (town.dump ?? 0);
 
 /** Keeps a watch within what exists: known citizens, never more items than the bank holds. */
 export function fitWatch(watch: Watcher[], plan: Plan): Watcher[] {
-  const ids = new Set(plan.citizens.map((c) => c.id));
+  const byId = new Map(plan.citizens.map((c) => [c.id, c]));
   const left = { ...plan.bank };
-  return watch.filter((w) => ids.has(w.citizenId)).map((w) => {
+  return watch.filter((w) => byId.has(w.citizenId)).map((w) => {
+    const own = ownItems(byId.get(w.citizenId));
     const items: Record<string, number> = {};
     for (const [it, n] of Object.entries(w.items)) {
-      const k = Math.min(n, left[it] ?? 0);
-      if (k > 0) { items[it] = k; left[it] -= k; }
+      const o = Math.min(n, own[it] ?? 0); // brought from home
+      const k = Math.min(n - o, left[it] ?? 0);
+      if (o + k > 0) items[it] = o + k;
+      if (k > 0) left[it] -= k;
     }
     return { citizenId: w.citizenId, items };
   });

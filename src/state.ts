@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, carriedOf, fitWatch, implicitDraws, planForDay, projectCitizen, rawWatch, statusRefusal, watcherCap } from './engine/rules';
+import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, carriedOf, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -80,7 +80,7 @@ function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStat
     next = cur.filter((s) => s !== a.status);
   } else {
     const c = plan.citizens.find((x) => x.id === a.citizenId);
-    if (!c || !SURVIVAL_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status)) return plan;
+    if (!c || !SURVIVAL_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status, c.profession)) return plan;
     next = addStatus(cur, a.status) ?? cur;
   }
   const forDay = { ...plan.dayStatus?.[day], [a.citizenId]: next };
@@ -130,7 +130,7 @@ function cover(plan: Plan, day: number): Plan {
   const v = planForDay(plan, day);
   const draw = { ...v.view!.draw };
   let more = false;
-  for (const [id, n] of Object.entries(carriedOf(rawWatch(plan, v.view!.day)))) {
+  for (const [id, n] of Object.entries(carriedOf(rawWatch(plan, v.view!.day), plan.citizens))) {
     const add = Math.min(n - (v.bank[id] ?? 0), v.view!.reserve[id] ?? 0);
     if (add > 0) { draw[id] = (draw[id] ?? 0) + add; more = true; }
   }
@@ -181,12 +181,13 @@ const addItems = (items: Record<string, number>, id: string, n: number) => {
   return out;
 };
 
-/** The watchers give back copies of an item beyond `keep`, the last ones first. */
-function takeBack(watch: Watcher[], id: string, keep: number): Watcher[] {
-  let over = watch.reduce((s, w) => s + (w.items[id] ?? 0), 0) - keep;
+/** The watchers give back the copies of an item they took from the bank beyond `keep`, the last ones first. */
+function takeBack(watch: Watcher[], id: string, keep: number, citizens: Citizen[]): Watcher[] {
+  let over = (carriedOf(watch, citizens)[id] ?? 0) - keep;
   if (over <= 0) return watch;
   return [...watch].reverse().map((w) => {
-    const take = Math.min(w.items[id] ?? 0, over);
+    const own = ownItems(citizens.find((c) => c.id === w.citizenId))[id] ?? 0; // what they brought stays
+    const take = Math.min(Math.max(0, (w.items[id] ?? 0) - own), over);
     over -= take;
     return take ? { ...w, items: addItems(w.items, id, -take) } : w;
   }).reverse();
@@ -204,7 +205,7 @@ function drawMore(v: Plan, id: string, n: number): Plan {
   const bank = { ...v.bank, [id]: k };
   if (!k) delete bank[id];
   const reserve = addItems(info.reserve, id, -((k) - (v.bank[id] ?? 0)));
-  return { ...v, bank, watch: takeBack(v.watch, id, k), view: { ...info, draw, reserve } };
+  return { ...v, bank, watch: takeBack(v.watch, id, k, v.citizens), view: { ...info, draw, reserve } };
 }
 
 export function reducer(plan: Plan, a: Action): Plan {
@@ -237,7 +238,8 @@ export function reducer(plan: Plan, a: Action): Plan {
         return { ...plan, watch: rest };
       }
       if (plan.watch.length >= watcherCap(plan.town)) return plan;
-      const w: Watcher = { citizenId: a.citizenId, items: {} };
+      // a guardian comes with their own shield
+      const w: Watcher = { citizenId: a.citizenId, items: ownItems(plan.citizens.find((c) => c.id === a.citizenId)) };
       const watch = [...plan.watch];
       const i = a.before ? watch.findIndex((x) => x.citizenId === a.before) : -1;
       watch.splice(i < 0 ? watch.length : i, 0, w);
@@ -288,7 +290,7 @@ export function reducer(plan: Plan, a: Action): Plan {
     }
     case 'addStatus': {
       const citizens = plan.citizens.map((c) => {
-        if (c.id !== a.citizenId) return c;
+        if (c.id !== a.citizenId || (tamerOnly(a.status) && c.profession !== 'tamer')) return c;
         const next = addStatus(c.statuses, a.status);
         return next ? { ...c, statuses: next } : c;
       });
@@ -308,7 +310,7 @@ export function reducer(plan: Plan, a: Action): Plan {
       for (const [id, r] of Object.entries(plan.view?.reserve ?? {})) pool[id] = (pool[id] ?? 0) + r;
       const watch = autoFill({ ...plan, bank: pool });
       let p: Plan = { ...plan, watch: [] };
-      for (const [id, n] of Object.entries(carriedOf(watch))) if (n > (p.bank[id] ?? 0)) p = drawMore(p, id, n - (p.bank[id] ?? 0));
+      for (const [id, n] of Object.entries(carriedOf(watch, plan.citizens))) if (n > (p.bank[id] ?? 0)) p = drawMore(p, id, n - (p.bank[id] ?? 0));
       return { ...p, watch };
     }
     case 'clearWatch':

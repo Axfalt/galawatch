@@ -247,7 +247,7 @@ function RosterToken({ plan, c, onEdit }: { plan: Plan; c: Citizen; onEdit: () =
 function statusDrop(p: Payload, c: Citizen): Resolution {
   if (p.kind !== 'status') return null;
   if (p.from !== 'palette' && p.from.citizenId === c.id) return null;
-  const why = statusRefusal(c.statuses, p.status);
+  const why = statusRefusal(c.statuses, p.status, c.profession);
   if (why) return { refuse: why };
   return p.from === 'palette' ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(p.from.citizenId, c.id, p.status);
 }

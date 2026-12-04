@@ -224,7 +224,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     if (!cell.watching) return { refuse: 'refuse_rest' };
     if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
-      const why = statusRefusal(cell.statuses, p.status);
+      const why = statusRefusal(cell.statuses, p.status, c.profession);
       if (why) return { refuse: why };
       return onDay(d, fromWho === null ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(fromWho, c.id, p.status));
     }
@@ -317,7 +317,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
   const data = useMemo(() => {
     const states = dayStates(plan, days[days.length - 1], true);
     const shown = days.map((d) => states[d - today]);
-    const cols = shown.map((s) => ({ s, reserve: reserveAt(states, s.day - today), carried: carriedOf(s.watch) }));
+    const cols = shown.map((s) => ({ s, reserve: reserveAt(states, s.day - today), carried: carriedOf(s.watch, plan.citizens) }));
     // item groups: what the town holds or a shown day draws, ordered like the bank
     const ids = [...new Set(shown.flatMap((s) => [...Object.keys(s.bank), ...Object.keys(s.draw)]))].filter((id) => ITEMS.has(id));
     const groups = new Map<string, ItemProto[]>();

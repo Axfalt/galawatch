@@ -167,6 +167,7 @@ const fr = {
   // drop refusals
   refuse_heavy: 'Déjà un objet encombrant',
   refuse_none: 'Plus en banque',
+  refuse_tamer: 'Seul un apprivoiseur a un chien de garde',
   refuse_noSpare: 'Plus aucun de libre : la banque garde les autres pour d’autres jours',
   refuse_full: 'Veille complète',
   refuse_has: 'Déjà présent',
@@ -499,6 +500,7 @@ const en: Record<Key, string> = {
   close: 'Close',
   refuse_heavy: 'Already carries a bulky item',
   refuse_none: 'None left in the bank',
+  refuse_tamer: 'Only a tamer has a guard dog',
   refuse_noSpare: 'None free: the bank keeps the others for other days',
   refuse_full: 'Watch full',
   refuse_has: 'Already there',

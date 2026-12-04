@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GAME, STATUSES, img } from '../data/game';
 import { useI18n } from '../i18n';
-import { addStatus } from '../engine/rules';
+import { addStatus, tamerOnly } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Modal, StatusChip } from './common';
@@ -21,7 +21,8 @@ export function CitizenEditor({ plan, citizenId, dispatch, onClose }: { plan: Pl
     dispatch({ type: 'upsertCitizen', citizen: { ...c, name: c.name.trim() || '?' } });
     onClose();
   };
-  const statusOptions = GAME.statuses.filter((s) => !c.statuses.includes(s.id) && addStatus(c.statuses, s.id));
+  // the guard dog statuses: tamers only
+  const statusOptions = GAME.statuses.filter((s) => !c.statuses.includes(s.id) && addStatus(c.statuses, s.id) && (!tamerOnly(s.id) || c.profession === 'tamer'));
   return (
     <Modal title={<><img className="icon" src={img.profession(c.profession)} alt="" />{t('citizenTitle')}{c.name ? ` · ${c.name}` : ''}</>} onClose={onClose}>
       <form className="form" onSubmit={(e) => { e.preventDefault(); save(); }}>

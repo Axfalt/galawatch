@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { composePlan, fileOf, fileReducer, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -346,7 +346,7 @@ describe('passing a status to another citizen', () => {
   it('moves it tonight and on a planned later day', () => {
     let plan = {
       version: 1, town: town({ day: 5 }), bank: {}, season: { a: [6], b: [6] }, stock: {},
-      citizens: [cit({ id: 'a', statuses: ['drunk'] }), cit({ id: 'b' })], watch: [],
+      citizens: [cit({ id: 'a', profession: 'tamer', statuses: ['drunk'] }), cit({ id: 'b', profession: 'tamer' })], watch: [],
     } as unknown as Plan;
     plan = reducer(plan, transferStatus('a', 'b', 'drunk'));
     expect(plan.citizens.map((c) => c.statuses)).toEqual([[], ['drunk']]);
@@ -549,5 +549,48 @@ describe('two-step watch: each day draws from the town, then shares it out', () 
     // planned for a later day
     const later = reducer(plan, { type: 'build', key: 'valve', day: 6 });
     expect(townForDay(later, 6).valve).toBe(true);
+  });
+});
+
+describe('profession items and statuses', () => {
+  it('a guardian joins the watch with their own shield, which the bank does not give', () => {
+    let plan = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'g', profession: 'guardian' }), cit({ id: 'a' })],
+      bank: { 'shield_#00': 1 }, stock: {}, watch: [], season: { g: [6] }, draw: {},
+    } as unknown as Plan;
+    plan = reducer(plan, { type: 'addWatcher', citizenId: 'g' });
+    plan = reducer(plan, { type: 'addWatcher', citizenId: 'a' });
+    expect(plan.watch).toEqual([{ citizenId: 'g', items: { 'shield_#00': 1 } }, { citizenId: 'a', items: {} }]);
+    expect(plan.draw).toEqual({}); // nothing drawn for it
+    const v = planForDay(plan, 5);
+    expect(v.watch[0].items).toEqual({ 'shield_#00': 1 });
+    expect(bankLeft(v)['shield_#00'] ?? 0).toBe(0); // the bank's shield is still there, not drawn
+    expect(v.view?.reserve['shield_#00']).toBe(1);
+    // the bank's shield can still go to someone else
+    plan = reducer(plan, { type: 'moveItem', itemId: 'shield_#00', from: { kind: 'city' }, to: { kind: 'watcher', citizenId: 'a' } });
+    expect(plan.watch[1].items).toEqual({ 'shield_#00': 1 });
+    expect(plan.draw?.[5]).toEqual({ 'shield_#00': 1 });
+    // a later day: a planned guardian starts with their shield too
+    expect(planForDay(plan, 6).watch).toEqual([{ citizenId: 'g', items: { 'shield_#00': 1 } }]);
+  });
+
+  it('only a tamer gets the guard dog, never both dogs at once', () => {
+    let plan = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 't', profession: 'tamer' }), cit({ id: 'a' })],
+      bank: {}, stock: {}, watch: [], season: { t: [6], a: [6] },
+    } as unknown as Plan;
+    expect(statusRefusal([], 'tamer_guard_1', 'basic')).toBe('refuse_tamer');
+    expect(statusRefusal([], 'tamer_guard_2', 'tamer')).toBeNull();
+    plan = reducer(plan, { type: 'addStatus', citizenId: 'a', status: 'tamer_guard_1' });
+    expect(plan.citizens[1].statuses).toEqual([]);
+    plan = reducer(plan, { type: 'addStatus', citizenId: 't', status: 'tamer_guard_1' });
+    plan = reducer(plan, { type: 'addStatus', citizenId: 't', status: 'tamer_guard_2' });
+    expect(plan.citizens[0].statuses).toEqual(['tamer_guard_2']);
+    // planned on a later day
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 'a', status: 'tamer_guard_2' } });
+    expect(plan.dayStatus?.[6]?.a).toBeUndefined();
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 't', status: 'tamer_guard_1' } });
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 't', status: 'tamer_guard_2' } });
+    expect(plan.dayStatus?.[6]?.t).toEqual(['tamer_guard_2']);
   });
 });
