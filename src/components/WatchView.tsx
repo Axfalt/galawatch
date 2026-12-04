@@ -269,6 +269,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       if (p.from === 'roster' && plan.watch.length >= totals.cap) return { refuse: 'refuse_full' };
       return { type: 'addWatcher', citizenId: p.citizenId, before: c.id };
     }
+    if (p.kind === 'build') return null;
     if (p.from.kind === 'watcher' && p.from.citizenId === c.id) return null;
     const it = ITEMS.get(p.itemId);
     if (!it) return null;

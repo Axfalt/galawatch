@@ -310,3 +310,24 @@ describe('passing a status to another citizen', () => {
     expect(plan.dayStatus).toEqual({ 6: { b: ['tamer_guard_1'] } });
   });
 });
+
+describe('buildings planned on later days', () => {
+  it('count from their day on: more watchers, lower death chance, armory consumption', () => {
+    let plan = {
+      version: 1, town: town({ day: 5, roundPath: 0, guardroom: false, armory: false }), bank: { 'coffee_#00': 2 }, season: { a: [6, 7] }, stock: {},
+      citizens: [cit({ id: 'a' })], watch: [],
+    } as unknown as Plan;
+    plan = reducer(plan, { type: 'build', key: 'guardroom', day: 7 });
+    plan = reducer(plan, { type: 'build', key: 'roundPath:2', day: 7 });
+    plan = reducer(plan, { type: 'build', key: 'armory', day: 6 });
+    plan = reducer(plan, { type: 'build', key: 'ikea', day: 5 }); // tonight: Town tab, ignored
+    expect(plan.builds).toEqual({ guardroom: 7, 'roundPath:2': 7, armory: 6 });
+    expect(watcherCap(townForDay(plan, 6))).toBe(10);
+    expect(watcherCap(townForDay(plan, 7))).toBe(40);
+    const [d6, d7] = projectSeason(plan, plan.citizens[0], [6, 7]);
+    expect(d6.death - d7.death).toBeGreaterThanOrEqual(5 - 1); // guardroom −5 % (one more watch of fatigue on day 7)
+    expect(townForDay(plan, 6).armory).toBe(true);
+    plan = reducer(plan, { type: 'build', key: 'guardroom', day: null });
+    expect(plan.builds).toEqual({ 'roundPath:2': 7, armory: 6 });
+  });
+});

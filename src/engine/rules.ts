@@ -498,7 +498,7 @@ export function dayStates(plan: Plan, last: number): DayState[] {
       const n = watch.filter((w) => has(w.citizenId)).length;
       if (n) used[b.id] = n;
     }
-    if (plan.town.armory) for (const [id, n] of Object.entries(got)) {
+    if ((d === today ? plan.town : townForDay(plan, d)).armory) for (const [id, n] of Object.entries(got)) {
       const it = ITEMS.get(id);
       if (it?.fate === 'used') used[id] = (used[id] ?? 0) + n;
       if (it?.reload?.uses) used[it.reload.uses] = (used[it.reload.uses] ?? 0) + n;
@@ -531,6 +531,40 @@ export function attackRange(day: number): { min: number; max: number } {
  * Town figures of a day. Tonight: the town settings. Later: the attack typed for that day (else the game's
  * range for that day) and the last town defense typed on or before it (else tonight's).
  */
+/** A building, or a level of one, that changes the watch; can be planned on a later day. */
+export interface BuildStep {
+  key: string;
+  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet';
+  building: string;
+  level?: number;
+}
+const LEVELS = [0, 1, 2, 3];
+export const BUILD_STEPS: BuildStep[] = [
+  ...LEVELS.map((level): BuildStep => ({ key: `roundPath:${level}`, field: 'roundPath', building: 'small_round_path_#00', level })),
+  ...LEVELS.map((level): BuildStep => ({ key: `adjust:${level}`, field: 'adjust', building: 'item_shield_#00', level })),
+  ...([
+    ['armory', 'small_armor_#00'], ['ikea', 'small_ikea_#00'], ['petShop', 'small_animfence_#00'], ['gutters', 'small_sewers_#00'],
+    ['grinder', 'small_grinder2_#00'], ['guardroom', 'small_watchmen_#02'], ['sprinkler', 'small_sprinkler_#00'],
+    ['gasGun', 'small_gazspray_#00'], ['trebuchet', 'small_catapult3_#00'],
+  ] as const).map(([field, building]): BuildStep => ({ key: field, field, building })),
+];
+export const BUILD_STEP = new Map(BUILD_STEPS.map((s) => [s.key, s]));
+
+/** Is this building / level there in that town? */
+export const isBuilt = (town: Town, s: BuildStep) => (s.level === undefined ? !!town[s.field] : (town[s.field] as number) >= s.level);
+
+/** The town with the buildings planned up to that day (buildings are never lost: levels only go up). */
+export function applyBuilds(town: Town, builds: Plan['builds'], day: number): Town {
+  const out = { ...town };
+  for (const [key, d] of Object.entries(builds ?? {})) {
+    const s = BUILD_STEP.get(key);
+    if (!s || d > day) continue;
+    if (s.level === undefined) (out[s.field] as boolean) = true;
+    else (out[s.field] as number) = Math.max(out[s.field] as number, s.level);
+  }
+  return out;
+}
+
 export function townForDay(plan: Plan, day: number): Town {
   const today = plan.town.day;
   if (day <= today) return plan.town;
@@ -543,7 +577,7 @@ export function townForDay(plan: Plan, day: number): Town {
     const v = plan.dayTown?.[d]?.townDef;
     if (v !== undefined) { townDef = v; break; }
   }
-  return { ...plan.town, day, attackMin, attackMax, townDef, dump: o.dump ?? 0 };
+  return applyBuilds({ ...plan.town, day, attackMin, attackMax, townDef, dump: o.dump ?? 0 }, plan.builds, day);
 }
 
 /** Town defense the watch adds to: buildings etc. plus that night's dump. */

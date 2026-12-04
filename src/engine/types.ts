@@ -75,6 +75,8 @@ export interface Plan {
   dayTown?: Record<string, DayTown>;
   /** later days (key = day number): survival statuses planned per citizen (drunk, guard dog…) */
   dayStatus?: Record<string, Record<string, string[]>>;
+  /** buildings / levels planned (see BUILD_STEPS key) → the day from which they count (that night's watch) */
+  builds?: Record<string, number>;
 }
 
 export interface Scenario {

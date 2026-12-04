@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
+import { BUILDINGS, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import {
-  SEASON_MAX_DAYS, attackRange, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
+  BUILD_STEPS, SEASON_MAX_DAYS, attackRange, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
@@ -75,6 +75,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
                 ))}
                 <th scope="col">{t('plannedWatches')}</th>
               </tr>
+              <BuildRow plan={plan} days={days} dispatch={dispatch} />
             </thead>
             <tbody>
               {citizens.map((c) => {
@@ -188,7 +189,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
   const { picked } = useDnd();
   const d = cell.day;
   const drop = useDrop(`cell:${c.id}:${d}`, (p): Resolution => {
-    if (p.kind === 'citizen') return null;
+    if (p.kind === 'citizen' || p.kind === 'build') return null;
     // from another watcher (a cell icon): to someone else, the same day
     const fromWho = p.kind === 'status' ? (p.from === 'palette' ? null : p.from.citizenId) : p.from.kind === 'watcher' ? p.from.citizenId : null;
     if (fromWho !== null && p.day === d && fromWho === c.id) return null;
@@ -322,7 +323,7 @@ function CellIcon({ className, payload, children }: { className: string; payload
   const drag = useDrag(payload);
   // right click: take it away (a status, or one item back to the bank) on that day
   const remove = (): Action | null => {
-    if (payload.kind === 'citizen' || payload.day === undefined) return null;
+    if (payload.kind === 'citizen' || payload.kind === 'build' || payload.day === undefined) return null;
     if (payload.kind === 'status') return payload.from === 'palette' ? null : onDay(payload.day, { type: 'removeStatus', citizenId: payload.from.citizenId, status: payload.status });
     return payload.from.kind === 'watcher' ? onDay(payload.day, { type: 'moveItem', itemId: payload.itemId, from: payload.from, to: { kind: 'bank' } }) : null;
   };
@@ -335,5 +336,124 @@ function CellIcon({ className, payload, children }: { className: string; payload
     >
       {children}
     </span>
+  );
+}
+
+/** Name of a building step: "Chemin de ronde niv. 2". */
+function useStepName() {
+  const { t, L } = useI18n();
+  return (s: BuildStep) => `${L(BUILDINGS.get(s.building)!.label)}${s.level === undefined ? '' : ` · ${t('levelShort')} ${s.level}`}`;
+}
+
+/**
+ * Top row of the plan: the buildings (and levels) that will be there from that day on. Click a cell to choose them;
+ * drag an icon to another day to move it, right click to remove it. Tonight's buildings are set in the Town tab.
+ */
+function BuildRow({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState<{ day: number; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(null);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('resize', close); window.removeEventListener('scroll', close, true); };
+  }, [open]);
+  return (
+    <tr className="builds">
+      <th scope="row" className="who" title={t('buildsHint')}>
+        <img className="icon" src={img.building('small_round_path_#00')} alt="" /> <span className="nm">{t('buildsTitle')}</span>
+      </th>
+      {days.map((d) => (
+        <BuildCell key={d} plan={plan} day={d} dispatch={dispatch}
+          onOpen={(x, y) => setOpen(open?.day === d ? null : { day: d, x, y })} isOpen={open?.day === d} />
+      ))}
+      <th />
+      {open && <BuildPicker plan={plan} day={open.day} x={open.x} y={open.y} dispatch={dispatch} onClose={() => setOpen(null)} />}
+    </tr>
+  );
+}
+
+function BuildCell({ plan, day, dispatch, onOpen, isOpen }: {
+  plan: Plan; day: number; dispatch: (a: Action) => void; onOpen: (x: number, y: number) => void; isOpen: boolean;
+}) {
+  const { t } = useI18n();
+  const name = useStepName();
+  const today = day <= plan.town.day;
+  const drop = useDrop(`build:${day}`, (p): Resolution => {
+    if (p.kind !== 'build' || p.day === day) return null;
+    return today ? { refuse: 'refuse_buildToday' } : { type: 'build', key: p.key, day };
+  });
+  const here = BUILD_STEPS.filter((s) => plan.builds?.[s.key] === day);
+  if (today) {
+    return <td className={`bcell today ${drop.isOver ? 'drop-over' : ''}`} {...drop.props} title={t('buildsToday')}><span className="muted">—</span></td>;
+  }
+  return (
+    <td
+      className={`bcell ${isOpen ? 'open' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
+      {...drop.props}
+      title={here.length ? here.map(name).join(', ') : t('buildsAdd')}
+      onClick={(e) => { if (drop.props.onClick) return drop.props.onClick(e); const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom); } }}
+      tabIndex={0}
+      role="button"
+      aria-haspopup="dialog"
+      aria-label={`${t('buildsTitle')} · ${t('day')} ${day}${here.length ? ` : ${here.map(name).join(', ')}` : ''}`}
+    >
+      {here.length === 0 ? <span className="add" aria-hidden>＋</span> : here.map((s) => <BuildIcon key={s.key} step={s} day={day} dispatch={dispatch} />)}
+    </td>
+  );
+}
+
+function BuildIcon({ step, day, dispatch }: { step: BuildStep; day: number; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  const name = useStepName();
+  const drag = useDrag({ kind: 'build', key: step.key, day });
+  return (
+    <span className={`bicon ${drag.active ? 'is-dragged' : ''}`} title={`${name(step)} · ${t('rightClickRemove')}`} {...drag.props}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'build', key: step.key, day: null }); }}>
+      <img src={img.building(step.building)} alt={name(step)} />
+      {step.level !== undefined && <small>{step.level}</small>}
+    </span>
+  );
+}
+
+/** The buildings not there tonight: tick the ones finished for that day's watch. */
+function BuildPicker({ plan, day, x, y, dispatch, onClose }: {
+  plan: Plan; day: number; x: number; y: number; dispatch: (a: Action) => void; onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const name = useStepName();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('td.bcell')) onClose();
+    };
+    window.addEventListener('pointerdown', down);
+    return () => window.removeEventListener('pointerdown', down);
+  }, [onClose]);
+  const steps = BUILD_STEPS.filter((s) => !isBuilt(plan.town, s));
+  const left = Math.max(4, Math.min(x, window.innerWidth - 300));
+  return (
+    <td className="bpick-host">
+      <div ref={ref} className="bpick" role="dialog" aria-label={`${t('buildsTitle')} · ${t('day')} ${day}`} style={{ left, top: y + 2 }}>
+        <div className="h">{t('buildsPick', { n: day })}</div>
+        {steps.length === 0 && <div className="muted">{t('buildsAll')}</div>}
+        {steps.map((s) => {
+          const at = plan.builds?.[s.key];
+          // a lower level planned later than this one would be implied by it
+          return (
+            <label key={s.key} className={at === day ? 'on' : ''}>
+              <input type="checkbox" checked={at === day} onChange={(e) => dispatch({ type: 'build', key: s.key, day: e.target.checked ? day : null })} />
+              <img className="icon" src={img.building(s.building)} alt="" />
+              <span className="nm">{name(s)}</span>
+              {at !== undefined && at !== day && <span className="at">{t('day')} {at}</span>}
+            </label>
+          );
+        })}
+      </div>
+    </td>
   );
 }

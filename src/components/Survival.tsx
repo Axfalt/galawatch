@@ -20,7 +20,7 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
 export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: number; left?: boolean; hint: Key }) {
   const { t, L, lang } = useI18n();
   const drop = useDrop('survival', (p): Resolution => {
-    if (p.kind === 'citizen') return null;
+    if (p.kind === 'citizen' || p.kind === 'build') return null;
     const d = p.day ?? day;
     if (d === undefined) return null;
     if (p.kind === 'status' && p.from !== 'palette') return onDay(d, { type: 'removeStatus', citizenId: p.from.citizenId, status: p.status });

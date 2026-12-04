@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
+import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, Plan, ScenarioSet, Town, Watcher } from './engine/types';
 
 export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
@@ -25,6 +25,8 @@ export type Action =
   | { type: 'onDay'; day: number; action: Action }
   /** several changes as one (e.g. a status passed from one citizen to another) */
   | { type: 'batch'; actions: Action[] }
+  /** plans a building / level from a later day on (null: not planned) */
+  | { type: 'build'; key: string; day: number | null }
   // scenarios: other versions of a day's watch. `firstName` names the current watch if the day had none yet.
   | { type: 'scenarioNew'; day: number; copy: boolean; name: string; firstName: string }
   | { type: 'scenarioSwitch'; day: number; index: number }
@@ -223,6 +225,12 @@ export function reducer(plan: Plan, a: Action): Plan {
     }
     case 'setStock':
       return { ...plan, stock: { ...plan.stock, [a.resource]: Math.max(0, Math.floor(a.count) || 0) } };
+    case 'build': {
+      const builds = { ...plan.builds };
+      if (a.day === null || a.day <= plan.town.day || !BUILD_STEP.has(a.key)) delete builds[a.key];
+      else builds[a.key] = a.day;
+      return { ...plan, builds };
+    }
     case 'batch':
       return a.actions.reduce(reducer, plan);
     case 'onDay':
@@ -301,6 +309,7 @@ export function normalize(p: unknown): Plan | null {
     dayStatus: Object.fromEntries(Object.entries(o.dayStatus ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, m]) => [d,
       Object.fromEntries(Object.entries(m ?? {}).filter(([id, l]) => ids.has(id) && Array.isArray(l))
         .map(([id, l]) => [id, (l as unknown[]).filter((s): s is string => typeof s === 'string' && SURVIVAL_STATUSES.includes(s))]))])),
+    builds: Object.fromEntries(Object.entries(o.builds ?? {}).filter(([k, d]) => BUILD_STEP.has(k) && Number.isFinite(Number(d))).map(([k, d]) => [k, Number(d)])),
     season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
     stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)
