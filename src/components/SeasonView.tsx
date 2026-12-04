@@ -40,7 +40,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
         <PlanBar file={file} days={days} dispatch={dispatch} />
-        <SurvivalBlock plan={plan} hint="survivalHint" />
+        <SurvivalBlock plan={plan} />
         <div className="season-wrap">
           <table className="season">
             <thead>
