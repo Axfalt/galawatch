@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { BUILDINGS, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
@@ -126,9 +126,10 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
       {row(t('sumAttack'), 'small_zombie', (p) => {
         const s = attackRange(p.d);
         const typed = p.d <= today || p.own?.attackMax !== undefined;
+        const u = unknownAttack(plan.town, p.d);
         return (
           <input className={`input ${typed ? '' : 'sugg'}`} type="number" min={0} value={p.town.attackMax}
-            title={`${t('attackSugg')} : ${s.min}–${s.max}${typed ? '' : ` · ${t('attackSuggNote')}`}`}
+            title={`${t('attackSugg')} : ${s.min}–${s.max}${typed ? '' : ` · ${t('attackUsed')} : ${u.min}–${u.max} · ${t('attackSuggNote')}`}`}
             aria-label={`${t('sumAttack')} · ${t('day')} ${p.d}`}
             onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { attackMax: num(e.target.value) } })} />
         );

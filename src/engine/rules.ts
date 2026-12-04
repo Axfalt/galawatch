@@ -5,7 +5,7 @@
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
 import { BOOSTS, COUNSEL_ID, GAME, ITEMS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
-import type { Citizen, Plan, Town, Watcher } from './types';
+import type { Citizen, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
 export const BASE_DEF = 10;
@@ -528,9 +528,25 @@ export function attackRange(day: number): { min: number; max: number } {
 }
 
 /**
- * Town figures of a day. Tonight: the town settings. Later: the attack typed for that day (else the game's
- * range for that day) and the last town defense typed on or before it (else tonight's).
+ * Where the attack falls in the game's range [min, max]: it is drawn at random, and drawn again once if the first
+ * draw is above the middle (PrepareZombieAttackEstimationAction). Density 1.5 below the middle, 0.5 above, so the
+ * mean is at 3/8 of the range and the median at 1/3.
  */
+export const ATTACK_MEAN = 0.375;
+export const ATTACK_MEDIAN = 1 / 3;
+
+export const DEFAULT_UNKNOWN_ATTACK: UnknownAttack = { mode: 'max', meanMargin: 20, medianMargin: 20 };
+
+/** The attack used for a later day nobody typed: the game's maximum, or its mean / median ± the town's margin. */
+export function unknownAttack(town: Town, day: number): { min: number; max: number } {
+  const r = attackRange(day);
+  const u = { ...DEFAULT_UNKNOWN_ATTACK, ...town.unknownAttack };
+  if (u.mode !== 'mean' && u.mode !== 'median') return r;
+  const v = r.min + (u.mode === 'mean' ? ATTACK_MEAN : ATTACK_MEDIAN) * (r.max - r.min);
+  const m = Math.max(0, Number(u.mode === 'mean' ? u.meanMargin : u.medianMargin) || 0) / 100;
+  return { min: Math.round(v * (1 - m)), max: Math.round(v * (1 + m)) };
+}
+
 /** A building, or a level of one, that changes the watch; can be planned on a later day. */
 export interface BuildStep {
   key: string;
@@ -565,11 +581,15 @@ export function applyBuilds(town: Town, builds: Plan['builds'], day: number): To
   return out;
 }
 
+/**
+ * Town figures of a day. Tonight: the town settings. Later: the attack typed for that day (else the unknown-attack
+ * rule of the town) and the last town defense typed on or before it (else tonight's).
+ */
 export function townForDay(plan: Plan, day: number): Town {
   const today = plan.town.day;
   if (day <= today) return plan.town;
   const o = plan.dayTown?.[day] ?? {};
-  const sugg = attackRange(day);
+  const sugg = unknownAttack(plan.town, day);
   const attackMax = o.attackMax ?? Math.max(sugg.max, o.attackMin ?? 0);
   const attackMin = Math.min(o.attackMin ?? sugg.min, attackMax);
   let townDef = plan.town.townDef;

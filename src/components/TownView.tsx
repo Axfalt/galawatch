@@ -1,7 +1,7 @@
 import { img } from '../data/game';
 import { fmtPct, useI18n, type Key } from '../i18n';
-import { BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
-import type { Plan, Town, TownType } from '../engine/types';
+import { ATTACK_MEAN, ATTACK_MEDIAN, DEFAULT_UNKNOWN_ATTACK, attackRange, unknownAttack, BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
+import type { Plan, Town, TownType, UnknownAttack } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, riskColor } from './common';
 import { SeasonRange } from './SeasonView';
@@ -53,6 +53,8 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
           <p className="muted" style={{ marginBottom: 0 }}>{t('attackHint')}</p>
         </section>
 
+        <UnknownAttackBlock town={town} set={set} />
+
         <section className="gw-cell" aria-labelledby="range-h">
           <h2 id="range-h" className="gw-h">{t('seasonRangeTitle')}</h2>
           <SeasonRange plan={plan} dispatch={dispatch} />
@@ -72,5 +74,45 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
         <p className="muted">{t('line_base')} : {fmtPct(lang, BASE_DEATH)}</p>
       </aside>
     </div>
+  );
+}
+
+/**
+ * How the plan takes the attack of a later day nobody typed: the game's maximum (safest), or its mean / median with a
+ * margin of ± X % each. Example shown on tomorrow.
+ */
+function UnknownAttackBlock({ town, set }: { town: Town; set: (patch: Partial<Town>) => void }) {
+  const { t, lang } = useI18n();
+  const u = { ...DEFAULT_UNKNOWN_ATTACK, ...town.unknownAttack };
+  const put = (patch: Partial<UnknownAttack>) => set({ unknownAttack: { ...u, ...patch } });
+  const day = town.day + 1;
+  const r = attackRange(day);
+  const used = unknownAttack(town, day);
+  const pct = (x: number) => `${Math.round(x * 1000) / 10}`.replace('.', lang === 'fr' ? ',' : '.');
+  const opts: { mode: UnknownAttack['mode']; label: string; note: string; margin?: 'meanMargin' | 'medianMargin' }[] = [
+    { mode: 'max', label: t('ua_max'), note: t('ua_max_note') },
+    { mode: 'mean', label: t('ua_mean'), note: t('ua_mean_note', { p: pct(ATTACK_MEAN) }), margin: 'meanMargin' },
+    { mode: 'median', label: t('ua_median'), note: t('ua_median_note', { p: pct(ATTACK_MEDIAN) }), margin: 'medianMargin' },
+  ];
+  return (
+    <section className="gw-cell" aria-labelledby="ua-h">
+      <h2 id="ua-h" className="gw-h"><img className="icon" src={img.icon('small_zombie')} alt="" />{t('uaTitle')}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>{t('uaHint')}</p>
+      <div className="ua-list" role="radiogroup" aria-labelledby="ua-h">
+        {opts.map((o) => (
+          <label key={o.mode} className={`ua ${u.mode === o.mode ? 'on' : ''}`}>
+            <input type="radio" name="unknownAttack" checked={u.mode === o.mode} onChange={() => put({ mode: o.mode })} />
+            <span className="txt"><b>{o.label}</b><span className="muted">{o.note}</span></span>
+            {o.margin && (
+              <span className="margin">±
+                <input type="number" min={0} max={100} step={1} value={u[o.margin]} aria-label={`${o.label} : ±%`}
+                  onChange={(e) => put({ [o.margin!]: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })} />%
+              </span>
+            )}
+          </label>
+        ))}
+      </div>
+      <p className="ua-example">{t('uaExample', { d: day, min: r.min, max: r.max, umin: used.min, umax: used.max })}</p>
+    </section>
   );
 }

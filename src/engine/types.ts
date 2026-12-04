@@ -10,6 +10,8 @@ export interface Town {
   townDef: number;
   /** defense from the items thrown in the dump tonight (temporary: that night only) */
   dump?: number;
+  /** how later days' attack is taken when it is not typed (default: the game's maximum) */
+  unknownAttack?: UnknownAttack;
   /** Battlements level, -1 = not built (no watch at all) */
   roundPath: number;
   /** Defensive Adjustment level, -1 = not built */
@@ -23,6 +25,13 @@ export interface Town {
   sprinkler: boolean;
   gasGun: boolean;
   trebuchet: boolean;
+}
+
+export interface UnknownAttack {
+  mode: 'max' | 'mean' | 'median';
+  /** ± % around the mean / the median (each its own) */
+  meanMargin: number;
+  medianMargin: number;
 }
 
 export interface Citizen {

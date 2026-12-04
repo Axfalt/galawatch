@@ -137,6 +137,15 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   .layout.three { grid-template-columns: minmax(0, 1fr) clamp(340px, 21vw, 420px) clamp(300px, 17vw, 380px); grid-template-areas: 'main side cons'; }
   .layout .cons { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
 }
+/* unknown attacks (Town tab) */
+.ua-list { display: flex; flex-direction: column; gap: 4px; }
+.ua { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--strip); border: 1px solid var(--line); cursor: pointer; }
+.ua.on { background: #a5381b; border-color: var(--strip-text); }
+.ua input[type=radio] { accent-color: #a5381b; }
+.ua .txt { display: flex; flex-direction: column; flex: 1; }
+.ua .margin { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; }
+.ua .margin input { width: 64px; }
+.ua-example { margin: 8px 0 0; font-weight: 700; color: var(--warn); }
 .cons-total { font-weight: 800; color: var(--warn); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 /* foldable consumables block and sub-sections */
 .fold-h { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -329,5 +329,32 @@ describe('buildings planned on later days', () => {
     expect(townForDay(plan, 6).armory).toBe(true);
     plan = reducer(plan, { type: 'build', key: 'guardroom', day: null });
     expect(plan.builds).toEqual({ 'roundPath:2': 7, armory: 6 });
+  });
+});
+
+describe('unknown attacks', () => {
+  it('the game draw has its mean at 3/8 and its median at 1/3 of the range', () => {
+    // PrepareZombieAttackEstimationAction: value = rand(min, max), drawn again once if above the middle
+    const draws: number[] = [];
+    for (let i = 0; i < 200000; i++) {
+      let v = Math.random();
+      if (v > 0.5) v = Math.random();
+      draws.push(v);
+    }
+    draws.sort((a, b) => a - b);
+    expect(draws.reduce((a, b) => a + b, 0) / draws.length).toBeCloseTo(ATTACK_MEAN, 2);
+    expect(draws[draws.length / 2]).toBeCloseTo(ATTACK_MEDIAN, 2);
+  });
+  it('later days without a typed attack follow the town rule', () => {
+    const base = { version: 1, bank: {}, season: {}, citizens: [], watch: [] } as unknown as Plan;
+    const r = attackRange(24);
+    expect(townForDay({ ...base, town: town({ day: 20 }) }, 24).attackMax).toBe(r.max); // default: maximum
+    const mean = r.min + 0.375 * (r.max - r.min);
+    const p = { ...base, town: town({ day: 20, unknownAttack: { mode: 'mean', meanMargin: 10, medianMargin: 0 } }) };
+    expect(townForDay(p, 24)).toMatchObject({ attackMin: Math.round(mean * 0.9), attackMax: Math.round(mean * 1.1) });
+    const q = { ...base, town: town({ day: 20, unknownAttack: { mode: 'median', meanMargin: 10, medianMargin: 0 } }) };
+    expect(townForDay(q, 24).attackMax).toBe(Math.round(r.min + (r.max - r.min) / 3));
+    // a typed attack wins
+    expect(townForDay({ ...p, dayTown: { 24: { attackMax: 9000 } } }, 24).attackMax).toBe(9000);
   });
 });
