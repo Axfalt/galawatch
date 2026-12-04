@@ -2943,6 +2943,15 @@
     "fr": "Ajustement défensif",
     "en": "Defensive Adjustment"
    }
+  },
+  {
+   "id": "small_valve_#00",
+   "icon": "small_valve",
+   "label": {
+    "de": "Wasserhahn",
+    "fr": "Robinetterie",
+    "en": "Faucet"
+   }
   }
  ]
 }

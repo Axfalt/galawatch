@@ -25,6 +25,8 @@ export interface Town {
   sprinkler: boolean;
   gasGun: boolean;
   trebuchet: boolean;
+  /** Robinetterie: water weapons are refilled for free (no water ration) */
+  valve?: boolean;
 }
 
 export interface UnknownAttack {
@@ -87,6 +89,28 @@ export interface Plan {
   dayStatus?: Record<string, Record<string, string[]>>;
   /** buildings / levels planned (see BUILD_STEPS key) → the day from which they count (that night's watch) */
   builds?: Record<string, number>;
+  /**
+   * Items each day (key = day number, tonight included) draws from the town's stock for its watch: item id -> count.
+   * The day's watchers share them. Missing on older plans: each day then draws what its watchers carry.
+   */
+  draw?: Record<string, Record<string, number>>;
+  /** Set only on a day's view (planForDay), never saved: `bank` is then the day's stock. */
+  view?: DayView;
+}
+
+/** What a day's view knows besides its stock (`bank`) and watch. */
+export interface DayView {
+  day: number;
+  /** the plan the view was made from */
+  base: Plan;
+  /** the town's stock at the start of the day */
+  city: Record<string, number>;
+  /** what the day draws (may be more than the town holds: see over) */
+  draw: Record<string, number>;
+  /** copies the town can still give that day without leaving any day short */
+  reserve: Record<string, number>;
+  /** drawn beyond what the town holds */
+  over: Record<string, number>;
 }
 
 export interface Scenario {
@@ -114,6 +138,8 @@ export interface OwnPart {
   scenarios: Record<string, ScenarioSet>;
   dayStatus: Record<string, Record<string, string[]>>;
   builds: Record<string, number>;
+  /** items drawn per day (missing: older plan, each day draws what its watchers carry) */
+  draw?: Record<string, Record<string, number>>;
   /** tonight's statuses, per citizen */
   statuses: Record<string, string[]>;
 }

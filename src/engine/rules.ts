@@ -5,7 +5,7 @@
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
 import { BOOSTS, COUNSEL_ID, GAME, ITEMS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
-import type { Citizen, Plan, Town, UnknownAttack, Watcher } from './types';
+import type { Citizen, DayView, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
 export const BASE_DEF = 10;
@@ -210,7 +210,7 @@ export function computeWatch(plan: Plan): WatchTotals {
   };
 }
 
-/** Items still in the bank once the watch plan is applied. */
+/** Items of the stock not handed out yet (on a day's view: the day's stock). */
 export function bankLeft(plan: Plan): Record<string, number> {
   const left: Record<string, number> = { ...plan.bank };
   for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) left[id] = (left[id] ?? 0) - n;
@@ -240,18 +240,27 @@ export interface ReloadNeed {
   need: number;
   stock: number;
   items: { id: string; count: number }[];
+  /** reloaded for free (water weapons once the Robinetterie is built) */
+  free?: boolean;
 }
 
-/** Batteries, water… the watch will use up tonight if zombies get in, against what the bank holds. */
-export function reloadNeeds(plan: Plan): ReloadNeed[] {
+/** The day's stock state: a day view is read from its own plan and day, a plan from tonight (or `day`). */
+function stateOf(plan: Plan, day?: number): DayState {
+  const base = plan.view?.base ?? plan;
+  return dayStates(base, day ?? plan.view?.day ?? base.town.day).at(-1)!;
+}
+
+/** Batteries, water… the day's watch will use up if zombies get in, against what the town holds. */
+export function reloadNeeds(plan: Plan, day?: number): ReloadNeed[] {
+  const s = stateOf(plan, day);
   const out = new Map<string, ReloadNeed>();
-  for (const r of RELOADS) out.set(r.id, { resource: r.id, need: 0, stock: plan.stock?.[r.id] ?? 0, items: [] });
-  if (!plan.town.armory) return [...out.values()]; // no night action runs without the Armory
-  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) {
+  for (const r of RELOADS) out.set(r.id, { resource: r.id, need: 0, stock: s.stock[r.id] ?? 0, items: [], ...(r.id === WATER && s.town.valve ? { free: true } : {}) });
+  if (!s.town.armory) return [...out.values()]; // no night action runs without the Armory
+  for (const w of s.watch) for (const [id, n] of Object.entries(w.items)) {
     const uses = ITEMS.get(id)?.reload?.uses;
     if (!uses || n <= 0) continue;
     const r = out.get(uses)!;
-    r.need += n;
+    if (!r.free) r.need += n;
     const row = r.items.find((x) => x.id === id);
     if (row) row.count += n; else r.items.push({ id, count: n });
   }
@@ -262,9 +271,9 @@ export interface ConsumptionRow {
   id: string;
   /** used = destroyed after the watch, broken = must be repaired */
   fate: 'used' | 'broken';
-  /** copies in the bank (assigned or not) */
+  /** copies the town holds that day (drawn or not) */
   stock: number;
-  /** copies the watch carries tonight, lost or broken if zombies get past the walls */
+  /** copies lost (single-use: every copy drawn that day) or broken (carried) if zombies get past the walls */
   tonight: number;
   /** usable copies left tomorrow in that case */
   after: number;
@@ -272,18 +281,18 @@ export interface ConsumptionRow {
   nights: number | null;
 }
 
-/** Single-use and breakable items: what tonight's watch would cost, worst case. */
-export function consumption(plan: Plan): ConsumptionRow[] {
-  const carried: Record<string, number> = {};
-  for (const w of plan.watch) for (const [id, n] of Object.entries(w.items)) carried[id] = (carried[id] ?? 0) + n;
-  const ids = new Set([...Object.keys(plan.bank), ...Object.keys(carried)]);
+/** Single-use and breakable items: what the day's watch would cost, worst case. */
+export function consumption(plan: Plan, day?: number): ConsumptionRow[] {
+  const s = stateOf(plan, day);
+  const carried = carriedOf(s.watch);
+  const ids = new Set([...Object.keys(s.bank), ...Object.keys(s.drawn)]);
   const rows: ConsumptionRow[] = [];
   for (const id of ids) {
     const it = ITEMS.get(id);
     if (!it || (it.fate !== 'used' && it.fate !== 'broken')) continue;
-    const stock = plan.bank[id] ?? 0;
+    const stock = s.bank[id] ?? 0;
     // without the Armory no night action runs, so nothing is used up
-    const tonight = plan.town.armory ? carried[id] ?? 0 : 0;
+    const tonight = !s.town.armory ? 0 : it.fate === 'used' ? s.drawn[id] ?? 0 : carried[id] ?? 0;
     rows.push({ id, fate: it.fate, stock, tonight, after: stock - tonight, nights: tonight > 0 ? Math.floor(stock / tonight) : null });
   }
   return rows.sort((a, b) => b.tonight - a.tonight || a.id.localeCompare(b.id));
@@ -439,19 +448,52 @@ export function projectCitizen(plan: Plan, c: Citizen, day: number): Citizen {
   return out;
 }
 
+/** Items carried by a watch, summed per item. */
+export function carriedOf(watch: Watcher[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const w of watch) for (const [id, n] of Object.entries(w.items)) if (n > 0) out[id] = (out[id] ?? 0) + n;
+  return out;
+}
+
+/** The watch a day asks for (not yet fitted in its stock): tonight's, or who the season plan puts on a later day. */
+export const rawWatch = (plan: Plan, day: number): Watcher[] => (day <= plan.town.day ? plan.watch : wantedWatch(plan, day));
+
 /**
- * The plan as seen on a later day: projected citizens, the watchers planned that day in the season plan
- * (in their saved order, with their saved items, never more than the bank holds). Tonight: the plan itself.
+ * Draws of a plan that has none yet (older files): each day draws what its watchers carry, so nothing changes.
+ * Tonight and every later day with a saved watch.
+ */
+export function implicitDraws(plan: Plan): Record<string, Record<string, number>> {
+  const today = plan.town.day;
+  const out: Record<string, Record<string, number>> = {};
+  for (const d of [today, ...Object.keys(plan.dayWatch ?? {}).map(Number).filter((d) => d > today)]) {
+    const c = carriedOf(rawWatch(plan, d));
+    if (Object.keys(c).length) out[d] = c;
+  }
+  return out;
+}
+
+/** What a day draws from the town's stock: the plan's draws, or (a plan without any) what its watchers carry. */
+const drawFor = (plan: Plan, day: number, wanted: Watcher[]) => (plan.draw ? { ...plan.draw[day] } : carriedOf(wanted));
+
+/**
+ * The plan as seen on a day (tonight or later), to share out that day's stock: projected citizens (later days), the
+ * watchers planned that day in their saved order, `bank` = the day's stock (what it draws, within what the town
+ * holds), the watch fitted in it, and in `view` the town's stock and the copies it can still spare.
  */
 export function planForDay(plan: Plan, day: number): Plan {
-  if (day <= plan.town.day) return plan;
-  const citizens = plan.citizens.map((c) => projectCitizen(plan, c, day));
-  const s = dayStates(plan, day).at(-1)!;
-  return { ...plan, town: townForDay(plan, day), citizens, watch: s.watch, bank: s.bank, stock: s.stock };
+  if (plan.view) plan = plan.view.base;
+  const today = plan.town.day;
+  const d = Math.max(day, today);
+  const states = dayStates(plan, d, true);
+  const i = d - today;
+  const s = states[i];
+  const view: DayView = { day: d, base: plan, city: s.bank, draw: s.draw, reserve: reserveAt(states, i), over: s.over };
+  const citizens = d === today ? plan.citizens : plan.citizens.map((c) => projectCitizen(plan, c, d));
+  return { ...plan, town: s.town, citizens, watch: s.watch, bank: s.drawn, stock: s.stock, view };
 }
 
 /** Who watches a later day (season plan), in their saved order, with the items saved for that day. */
-function wantedWatch(plan: Plan, day: number): Watcher[] {
+export function wantedWatch(plan: Plan, day: number): Watcher[] {
   const saved = plan.dayWatch?.[day] ?? [];
   const members = plan.citizens.filter((c) => plan.season[c.id]?.includes(day)).map((c) => c.id);
   const order = (id: string) => { const i = saved.findIndex((w) => w.citizenId === id); return i < 0 ? 1e9 : i; };
@@ -461,35 +503,68 @@ function wantedWatch(plan: Plan, day: number): Watcher[] {
 
 export interface DayState {
   day: number;
-  /** bank and reload stock at the start of the day */
+  /** the town that day (buildings planned, attack) */
+  town: Town;
+  /** the town's stock of watch items at the start of the day (the city bank) */
   bank: Record<string, number>;
+  /** reload resources, alcohol, drugs, steaks at the start of the day */
   stock: Record<string, number>;
-  /** the day's watch, within that bank */
+  /** what the plan draws that day from the town's stock */
+  draw: Record<string, number>;
+  /** the day's stock: what it draws, within what the town holds */
+  drawn: Record<string, number>;
+  /** what it draws beyond what the town holds (an error to fix) */
+  over: Record<string, number>;
+  /** the day's watch, within the day's stock */
   watch: Watcher[];
   /** single-use items destroyed and reload resources spent that night (worst case) */
   used: Record<string, number>;
-  /** items wanted on that day's watch that the bank no longer has */
+  /** items wanted on that day's watch that the day's stock does not have */
   short: Record<string, number>;
 }
 
+const WATER = 'water_#00';
+const STATES = new WeakMap<Plan, DayState[]>();
+
 /**
- * Tonight to `last`, worst case (zombies get past the walls every night, Armory built): single-use items
- * carried are destroyed and each emptied weapon carried takes one battery / water ration to reload.
- * Repairable items are not taken out: they are repaired.
+ * Tonight to `last`, worst case (zombies get past the walls every night, Armory built). Each day draws items from
+ * the town's stock; its watchers share them. That night the single-use items drawn are destroyed (the draw is the
+ * day's planned use); repairable and reloadable ones go back (repaired, or reloaded: one battery / water ration
+ * per emptied weapon carried, none for water weapons once the Robinetterie is built). Alcohol, drugs and steaks:
+ * one per drunk / drugged watcher, per doped dog.
+ * Computed once per plan (at least the 60 days after tonight); `all` returns every day computed.
  */
-export function dayStates(plan: Plan, last: number): DayState[] {
+export function dayStates(plan: Plan, last: number, all = false): DayState[] {
+  if (plan.view) plan = plan.view.base;
+  const today = plan.town.day;
+  const n = Math.max(today, last) - today + 1;
+  let states = STATES.get(plan);
+  if (!states || states.length < n) {
+    states = computeStates(plan, Math.max(last, today + SEASON_MAX_DAYS - 1, ...seasonDays(plan)));
+    STATES.set(plan, states);
+  }
+  return all ? states : states.slice(0, n);
+}
+
+function computeStates(plan: Plan, last: number): DayState[] {
   const today = plan.town.day;
   let bank = { ...plan.bank };
   let stock = { ...plan.stock };
   const out: DayState[] = [];
-  for (let d = today; d <= Math.max(today, last); d++) {
-    const wanted = d === today ? plan.watch : wantedWatch(plan, d);
-    const watch = d === today ? plan.watch : fitWatch(wanted, { ...plan, bank });
+  for (let d = today; d <= last; d++) {
+    const town = d === today ? plan.town : townForDay(plan, d);
+    const wanted = rawWatch(plan, d);
+    const draw = drawFor(plan, d, wanted);
+    const drawn: Record<string, number> = {}, over: Record<string, number> = {};
+    for (const [id, k] of Object.entries(draw)) {
+      const got = Math.min(k, bank[id] ?? 0);
+      if (got > 0) drawn[id] = got;
+      if (k > got) over[id] = k - got;
+    }
+    const watch = fitWatch(wanted, { ...plan, bank: drawn });
     const short: Record<string, number> = {};
-    const want: Record<string, number> = {}, got: Record<string, number> = {};
-    for (const w of wanted) for (const [id, n] of Object.entries(w.items)) want[id] = (want[id] ?? 0) + n;
-    for (const w of watch) for (const [id, n] of Object.entries(w.items)) got[id] = (got[id] ?? 0) + n;
-    for (const [id, n] of Object.entries(want)) if (n > (got[id] ?? 0)) short[id] = n - (got[id] ?? 0);
+    const want = carriedOf(wanted), got = carriedOf(watch);
+    for (const [id, k] of Object.entries(want)) if (k > (got[id] ?? 0)) short[id] = k - (got[id] ?? 0);
     const used: Record<string, number> = {};
     // alcohol / drugs: one per watcher who is drunk / drugged that night (tonight's statuses, or the ones
     // planned on a later day: these wear off, so they are always planned)
@@ -500,23 +575,47 @@ export function dayStates(plan: Plan, last: number): DayState[] {
         if (d === today) return c.statuses.includes(b.status!);
         return !!plan.dayStatus?.[d]?.[id]?.includes(b.status!) && projectCitizen(plan, c, d).statuses.includes(b.status!);
       };
-      const n = watch.filter((w) => has(w.citizenId)).length;
-      if (n) used[b.id] = n;
+      const k = watch.filter((w) => has(w.citizenId)).length;
+      if (k) used[b.id] = k;
     }
-    if ((d === today ? plan.town : townForDay(plan, d)).armory) for (const [id, n] of Object.entries(got)) {
-      const it = ITEMS.get(id);
-      if (it?.fate === 'used') used[id] = (used[id] ?? 0) + n;
-      if (it?.reload?.uses) used[it.reload.uses] = (used[it.reload.uses] ?? 0) + n;
+    if (town.armory) {
+      for (const [id, k] of Object.entries(drawn)) if (ITEMS.get(id)?.fate === 'used') used[id] = (used[id] ?? 0) + k;
+      for (const [id, k] of Object.entries(got)) {
+        const uses = ITEMS.get(id)?.reload?.uses;
+        if (uses && !(uses === WATER && town.valve)) used[uses] = (used[uses] ?? 0) + k;
+      }
     }
-    out.push({ day: d, bank, stock, watch, used, short });
+    out.push({ day: d, town, bank, stock, draw, drawn, over, watch, used, short });
     bank = { ...bank };
     stock = { ...stock };
-    for (const [id, n] of Object.entries(used)) {
-      if (id in bank) { bank[id] -= n; if (bank[id] <= 0) delete bank[id]; }
-      if (RESOURCES.has(id)) stock[id] = Math.max(0, (stock[id] ?? 0) - n);
+    for (const [id, k] of Object.entries(used)) {
+      if (id in bank) { bank[id] -= k; if (bank[id] <= 0) delete bank[id]; }
+      if (RESOURCES.has(id)) stock[id] = Math.max(0, (stock[id] ?? 0) - k);
     }
   }
   return out;
+}
+
+/**
+ * Copies of each item the town can still give on the day `states[i]` without leaving any day short: what it holds
+ * beyond that day's draw; for a single-use item (destroyed that night) also beyond every later day's draw.
+ */
+export function reserveAt(states: DayState[], i: number): Record<string, number> {
+  const s = states[i];
+  const out: Record<string, number> = {};
+  for (const [id, have] of Object.entries(s.bank)) {
+    let r = have - (s.draw[id] ?? 0);
+    if (s.town.armory && ITEMS.get(id)?.fate === 'used') {
+      for (let k = i + 1; k < states.length && r > 0; k++) r = Math.min(r, (states[k].bank[id] ?? 0) - (states[k].draw[id] ?? 0));
+    }
+    if (r > 0) out[id] = r;
+  }
+  return out;
+}
+
+/** Key of how an item behaves on the watch: items with the same key (cat, rat…) are interchangeable. */
+export function watchKey(it: ItemProto): string {
+  return JSON.stringify([it.def, it.survival, it.heavy, it.stack, it.essential, it.fate, it.reload?.uses ?? '', [...it.cats].sort()]);
 }
 
 /**
@@ -555,7 +654,7 @@ export function unknownAttack(town: Town, day: number): { min: number; max: numb
 /** A building, or a level of one, that changes the watch; can be planned on a later day. */
 export interface BuildStep {
   key: string;
-  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet';
+  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet' | 'valve';
   building: string;
   level?: number;
 }
@@ -566,7 +665,7 @@ export const BUILD_STEPS: BuildStep[] = [
   ...([
     ['armory', 'small_armor_#00'], ['ikea', 'small_ikea_#00'], ['petShop', 'small_animfence_#00'], ['gutters', 'small_sewers_#00'],
     ['grinder', 'small_grinder2_#00'], ['guardroom', 'small_watchmen_#02'], ['sprinkler', 'small_sprinkler_#00'],
-    ['gasGun', 'small_gazspray_#00'], ['trebuchet', 'small_catapult3_#00'],
+    ['gasGun', 'small_gazspray_#00'], ['trebuchet', 'small_catapult3_#00'], ['valve', 'small_valve_#00'],
   ] as const).map(([field, building]): BuildStep => ({ key: field, field, building })),
 ];
 export const BUILD_STEP = new Map(BUILD_STEPS.map((s) => [s.key, s]));

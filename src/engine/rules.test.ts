@@ -131,7 +131,8 @@ describe('plan helpers', () => {
   });
   it('reload needs: batteries and water counted separately', () => {
     const plan = {
-      version: 1, town: town(), citizens: [], season: {}, bank: {}, stock: { 'pile_#00': 1 },
+      version: 1, town: town(), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], season: {}, stock: { 'pile_#00': 1 },
+      bank: { 'taser_#00': 2, 'chainsaw_#00': 1, 'watergun_3_#00': 1 },
       watch: [{ citizenId: 'a', items: { 'taser_#00': 2, 'chainsaw_#00': 1 } }, { citizenId: 'b', items: { 'watergun_3_#00': 1 } }],
     } as Plan;
     const r = Object.fromEntries(reloadNeeds(plan).map((x) => [x.resource, x]));
@@ -142,7 +143,7 @@ describe('plan helpers', () => {
   });
   it('consumption: single-use and breakable items carried tonight', () => {
     const plan = {
-      version: 1, town: town(), citizens: [], season: {}, bank: { 'coffee_#00': 4, 'cutcut_#00': 1, 'shield_#00': 1 },
+      version: 1, town: town(), citizens: [cit({ id: 'a' })], season: {}, bank: { 'coffee_#00': 4, 'cutcut_#00': 1, 'shield_#00': 1 },
       watch: [{ citizenId: 'a', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'shield_#00': 1 } }],
     } as Plan;
     const rows = Object.fromEntries(consumption(plan).map((r) => [r.id, r]));
@@ -166,7 +167,8 @@ describe('plan helpers', () => {
     const v = planForDay(plan, 7);
     expect(v.town.day).toBe(7);
     expect(v.watch).toEqual([{ citizenId: 'b', items: { 'coffee_#00': 1 } }, { citizenId: 'a', items: {} }]);
-    expect(planForDay(plan, 5)).toBe(plan);
+    // tonight's view: the day's stock is what tonight draws (here, older plan: what the watch carries)
+    expect(planForDay(plan, 5)).toMatchObject({ watch: plan.watch, bank: {}, view: { day: 5, city: { 'coffee_#00': 1 } } });
   });
   it('statuses', () => {
     expect(addStatus(['drunk'], 'hungover')).toEqual(['hungover']);
@@ -452,5 +454,89 @@ describe('several plans de veille for one town', () => {
     const again = normalizeFile(JSON.parse(JSON.stringify(f)))!; // saved and loaded: stable
     expect(normalizeFile(JSON.parse(JSON.stringify(again)))).toEqual(again);
     expect(composePlan(again).watch.map((w) => w.citizenId)).toEqual(['a']);
+  });
+});
+
+describe('two-step watch: each day draws from the town, then shares it out', () => {
+  const base = () => ({
+    version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], stock: {},
+    bank: { 'coffee_#00': 3, 'cutcut_#00': 1, 'taser_#00': 1 }, watch: [], season: { b: [6] }, draw: {},
+  } as unknown as Plan);
+
+  it('single-use items drawn are spent that night, repairable and reloadable ones come back', () => {
+    const plan = { ...base(), draw: { 5: { 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 } }, watch: [{ citizenId: 'a', items: { 'coffee_#00': 1, 'taser_#00': 1 } }] };
+    const [d5, d6] = dayStates(plan, 6);
+    expect(d5.drawn).toEqual({ 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 });
+    expect(d5.used).toMatchObject({ 'coffee_#00': 2, 'pile_#00': 1 }); // both coffees drawn are planned for the night
+    expect(d6.bank).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
+    // tonight's view: the day's stock, what is left to hand out, what the town can still spare
+    const v = planForDay(plan, 5);
+    expect(v.bank).toEqual(d5.drawn);
+    expect(bankLeft(v)).toMatchObject({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 0 });
+    expect(v.view?.reserve).toEqual({ 'coffee_#00': 1 });
+  });
+
+  it('a later day drawing a single-use item keeps it out of the reserve of the days before', () => {
+    const plan = { ...base(), draw: { 6: { 'coffee_#00': 2 } } };
+    expect(planForDay(plan, 5).view?.reserve['coffee_#00']).toBe(1); // 3 in town, 2 kept for day 6
+    expect(planForDay(plan, 6).view?.reserve['coffee_#00']).toBe(1);
+    // more than the town holds: the day's stock is cut, the rest shows as an error
+    const over = { ...plan, draw: { 5: { 'coffee_#00': 2 }, 6: { 'coffee_#00': 2 } } };
+    expect(dayStates(over, 6)[1]).toMatchObject({ drawn: { 'coffee_#00': 1 }, over: { 'coffee_#00': 1 } });
+    expect(planForDay(over, 5).view?.reserve['coffee_#00']).toBeUndefined();
+  });
+
+  it('sharing out the day stock, and taking an item it lacks only if the town can spare one', () => {
+    let plan: Plan = { ...base(), watch: [{ citizenId: 'a', items: {} }], draw: { 5: { 'coffee_#00': 1 }, 6: { 'coffee_#00': 1 } } };
+    const give = (from: 'bank' | 'city') => reducer(plan, { type: 'moveItem', itemId: 'coffee_#00', from: { kind: from }, to: { kind: 'watcher', citizenId: 'a' } });
+    plan = give('bank');
+    expect(plan.watch[0].items).toEqual({ 'coffee_#00': 1 });
+    expect(plan.draw?.[5]).toEqual({ 'coffee_#00': 1 });
+    plan = give('bank'); // none left in the day's stock: drawn from the town (3 − 1 tonight − 1 for day 6 = 1 spare)
+    expect(plan.watch[0].items).toEqual({ 'coffee_#00': 2 });
+    expect(plan.draw?.[5]).toEqual({ 'coffee_#00': 2 });
+    expect(give('bank')).toBe(plan); // no spare left: day 6 keeps its coffee
+    expect(give('city')).toBe(plan);
+    // back to the day's stock (still drawn), then back to the town (no longer drawn)
+    plan = reducer(plan, { type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'watcher', citizenId: 'a' }, to: { kind: 'bank' } });
+    expect(plan.draw?.[5]).toEqual({ 'coffee_#00': 2 });
+    plan = reducer(plan, { type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'bank' }, to: { kind: 'city' } });
+    expect(plan.draw?.[5]).toEqual({ 'coffee_#00': 1 });
+    expect(plan.watch[0].items).toEqual({ 'coffee_#00': 1 });
+  });
+
+  it('the draw of a later day: more only within the spare, fewer takes items back from the watchers', () => {
+    let plan: Plan = { ...base(), dayWatch: { 6: [{ citizenId: 'b', items: { 'cutcut_#00': 1 } }] }, draw: { 6: { 'cutcut_#00': 1 } } };
+    const draw = (count: number) => (plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'draw', itemId: 'cutcut_#00', count } }));
+    expect(draw(3)).toMatchObject({ draw: { 6: { 'cutcut_#00': 1 } } }); // the town has a single one
+    draw(0);
+    expect(plan.draw?.[6]).toBeUndefined();
+    expect(plan.dayWatch?.[6]).toEqual([{ citizenId: 'b', items: {} }]);
+  });
+
+  it('older plans draw what their watchers carry, so nothing moves', () => {
+    const old = {
+      version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], stock: {},
+      bank: { 'coffee_#00': 3 }, watch: [{ citizenId: 'a', items: { 'coffee_#00': 2 } }],
+      season: { b: [6] }, dayWatch: { 6: [{ citizenId: 'b', items: { 'coffee_#00': 2 } }] },
+    };
+    const f = normalizeFile(old)!;
+    const p = composePlan(f);
+    expect(p.draw).toEqual({ 5: { 'coffee_#00': 2 }, 6: { 'coffee_#00': 2 } });
+    expect(dayStates(p, 6).map((s) => [s.used, s.short, s.watch])).toEqual(dayStates(old as unknown as Plan, 6).map((s) => [s.used, s.short, s.watch]));
+  });
+
+  it('Robinetterie: water weapons use no water ration', () => {
+    const plan = {
+      ...base(), bank: { 'watergun_3_#00': 1, 'taser_#00': 1 }, stock: { 'water_#00': 2, 'pile_#00': 2 },
+      watch: [{ citizenId: 'a', items: { 'watergun_3_#00': 1, 'taser_#00': 1 } }], draw: { 5: { 'watergun_3_#00': 1, 'taser_#00': 1 } },
+    } as Plan;
+    expect(dayStates(plan, 5)[0].used).toEqual({ 'water_#00': 1, 'pile_#00': 1 });
+    const valve = { ...plan, town: town({ day: 5, valve: true }) };
+    expect(dayStates(valve, 5)[0].used).toEqual({ 'pile_#00': 1 });
+    expect(reloadNeeds(valve).find((r) => r.resource === 'water_#00')).toMatchObject({ need: 0, free: true });
+    // planned for a later day
+    const later = reducer(plan, { type: 'build', key: 'valve', day: 6 });
+    expect(townForDay(later, 6).valve).toBe(true);
   });
 });

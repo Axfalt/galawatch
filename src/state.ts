@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
+import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, carriedOf, fitWatch, implicitDraws, planForDay, projectCitizen, rawWatch, statusRefusal, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
-export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
+/** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
+export type Where = { kind: 'bank' } | { kind: 'city' } | { kind: 'watcher'; citizenId: string };
 
 export type Action =
   | { type: 'load'; plan: Plan }
@@ -21,6 +22,8 @@ export type Action =
   | { type: 'toggleSeason'; citizenId: string; day: number; on: boolean }
   | { type: 'seasonRange'; from: number; to: number }
   | { type: 'setStock'; resource: string; count: number }
+  /** sets how many copies of an item the day draws from the town's stock (a day action: see onDay) */
+  | { type: 'draw'; itemId: string; count: number }
   /** an action made while looking at a later day's watch (see onDay below) */
   | { type: 'onDay'; day: number; action: Action }
   /** several changes as one (e.g. a status passed from one citizen to another) */
@@ -41,17 +44,26 @@ export type Action =
   /** attack / town defense of a day; null clears a later day's value (back to the suggestion / inherited) */
   | { type: 'dayTown'; day: number; patch: { [K in keyof DayTown]?: number | null } };
 
-/** Actions that change that day's watch; on a later day they are played on planForDay and written back. */
-const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'clearWatch']);
+/**
+ * Actions that change a day's watch or stock (tonight included): they are played on the day's view (planForDay:
+ * `bank` = the day's stock) and written back.
+ */
+const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'clearWatch', 'draw']);
 
 function onDay(plan: Plan, day: number, a: Action): Plan {
+  if (plan.view) return reducer(plan, a); // already a day's view (e.g. a drop preview)
+  if (a.type === 'onDay') return plan;
+  if (a.type === 'batch') return a.actions.reduce((p, x) => onDay(p, day, x), plan);
+  if (DAY_ACTIONS.has(a.type)) {
+    const v = planForDay(plan, day);
+    const next = reducer(v, a);
+    if (next === v) return plan;
+    return writeDay(plan, v.view!.day, next.watch, next.view!.draw);
+  }
   if (day <= plan.town.day) return reducer(plan, a);
   // statuses of a later day are projected from tonight's; only survival statuses (drunk, guard dog…) are planned
   if (a.type === 'addStatus' || a.type === 'removeStatus') return planStatus(plan, day, a);
-  if (a.type === 'onDay') return plan;
-  if (a.type === 'batch') return a.actions.reduce((p, x) => onDay(p, day, x), plan);
-  if (!DAY_ACTIONS.has(a.type)) return reducer(plan, a); // bank, stock, citizens: shared by every day
-  return writeDay(plan, day, reducer(planForDay(plan, day), a).watch);
+  return reducer(plan, a); // bank, stock, citizens: shared by every day
 }
 
 /** Passes a status from one citizen to another. */
@@ -78,23 +90,51 @@ function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStat
   return { ...plan, dayStatus };
 }
 
-/** The watch of a day: tonight's, or a later one from the season plan. */
+/** The watch of a day: tonight's, or a later one from the season plan (within the day's stock). */
 const dayWatchOf = (plan: Plan, day: number) => planForDay(plan, day).watch;
 
-/** Sets the watch of a day: tonight's watch, or for a later day who watches (plan.season) and their items. */
-function writeDay(plan: Plan, day: number, watch: Watcher[]): Plan {
-  if (day <= plan.town.day) return { ...plan, watch: fitWatch(watch, plan) };
-  const on = new Set(watch.map((w) => w.citizenId));
-  const season = { ...plan.season };
-  for (const c of plan.citizens) {
-    const days = new Set(season[c.id] ?? []);
-    if (on.has(c.id) === days.has(day)) continue;
-    if (on.has(c.id)) days.add(day); else days.delete(day);
-    season[c.id] = [...days].sort((x, y) => x - y);
+/** Sets what a day draws (older plans get their draws written out first). */
+function setDraw(plan: Plan, day: number, draw: Record<string, number>): Plan {
+  const all = { ...(plan.draw ?? implicitDraws(plan)) };
+  const clean = Object.fromEntries(Object.entries(draw).filter(([, n]) => n > 0));
+  if (Object.keys(clean).length) all[day] = clean; else delete all[day];
+  return { ...plan, draw: all };
+}
+
+/**
+ * Sets the watch of a day: tonight's watch, or for a later day who watches (plan.season) and their items; and,
+ * if given, what the day draws.
+ */
+function writeDay(plan: Plan, day: number, watch: Watcher[], draw?: Record<string, number>): Plan {
+  const d = Math.max(day, plan.town.day);
+  let out: Plan;
+  if (d === plan.town.day) out = { ...plan, watch: fitWatch(watch, plan) };
+  else {
+    const on = new Set(watch.map((w) => w.citizenId));
+    const season = { ...plan.season };
+    for (const c of plan.citizens) {
+      const days = new Set(season[c.id] ?? []);
+      if (on.has(c.id) === days.has(d)) continue;
+      if (on.has(c.id)) days.add(d); else days.delete(d);
+      season[c.id] = [...days].sort((x, y) => x - y);
+    }
+    const dayWatch: Record<string, Watcher[]> = { ...plan.dayWatch, [d]: watch };
+    if (!watch.length) delete dayWatch[d];
+    out = { ...plan, season, dayWatch };
   }
-  const dayWatch: Record<string, Watcher[]> = { ...plan.dayWatch, [day]: watch };
-  if (!watch.length) delete dayWatch[day];
-  return { ...plan, season, dayWatch };
+  return draw ? setDraw(out, d, draw) : out;
+}
+
+/** The day draws the items its watchers carry beyond its stock, as far as the town can spare them. */
+function cover(plan: Plan, day: number): Plan {
+  const v = planForDay(plan, day);
+  const draw = { ...v.view!.draw };
+  let more = false;
+  for (const [id, n] of Object.entries(carriedOf(rawWatch(plan, v.view!.day)))) {
+    const add = Math.min(n - (v.bank[id] ?? 0), v.view!.reserve[id] ?? 0);
+    if (add > 0) { draw[id] = (draw[id] ?? 0) + add; more = true; }
+  }
+  return more ? setDraw(plan, v.view!.day, draw) : plan;
 }
 
 function scenarios(plan: Plan, a: Extract<Action, { type: `scenario${string}` }>): Plan {
@@ -109,12 +149,12 @@ function scenarios(plan: Plan, a: Extract<Action, { type: `scenario${string}` }>
     case 'scenarioNew': {
       set.list.push({ name: a.name, watch: a.copy ? set.list[set.active].watch : [] });
       set.active = set.list.length - 1;
-      return save(writeDay(plan, a.day, set.list[set.active].watch), set);
+      return save(cover(writeDay(plan, a.day, set.list[set.active].watch), a.day), set);
     }
     case 'scenarioSwitch': {
       if (!set.list[a.index] || a.index === set.active) return plan;
       set.active = a.index;
-      return save(writeDay(plan, a.day, set.list[a.index].watch), set);
+      return save(cover(writeDay(plan, a.day, set.list[a.index].watch), a.day), set);
     }
     case 'scenarioRename': {
       if (!set.list[a.index] || !a.name.trim()) return plan;
@@ -126,7 +166,7 @@ function scenarios(plan: Plan, a: Extract<Action, { type: `scenario${string}` }>
       let p = plan;
       if (a.index === set.active) {
         set.active = a.index === 0 ? 1 : a.index - 1;
-        p = writeDay(plan, a.day, set.list[set.active].watch);
+        p = cover(writeDay(plan, a.day, set.list[set.active].watch), a.day);
       }
       set.list.splice(a.index, 1);
       if (set.active > a.index) set.active--;
@@ -141,7 +181,35 @@ const addItems = (items: Record<string, number>, id: string, n: number) => {
   return out;
 };
 
+/** The watchers give back copies of an item beyond `keep`, the last ones first. */
+function takeBack(watch: Watcher[], id: string, keep: number): Watcher[] {
+  let over = watch.reduce((s, w) => s + (w.items[id] ?? 0), 0) - keep;
+  if (over <= 0) return watch;
+  return [...watch].reverse().map((w) => {
+    const take = Math.min(w.items[id] ?? 0, over);
+    over -= take;
+    return take ? { ...w, items: addItems(w.items, id, -take) } : w;
+  }).reverse();
+}
+
+/**
+ * On a day's view: the day draws `n` more (or fewer) copies of an item. The day's stock follows (within what the
+ * town holds), and so does the reserve; watchers give back what the stock no longer has.
+ */
+function drawMore(v: Plan, id: string, n: number): Plan {
+  const info = v.view!;
+  const draw = addItems(info.draw, id, n);
+  const have = info.city[id] ?? 0;
+  const k = Math.min(draw[id] ?? 0, have);
+  const bank = { ...v.bank, [id]: k };
+  if (!k) delete bank[id];
+  const reserve = addItems(info.reserve, id, -((k) - (v.bank[id] ?? 0)));
+  return { ...v, bank, watch: takeBack(v.watch, id, k), view: { ...info, draw, reserve } };
+}
+
 export function reducer(plan: Plan, a: Action): Plan {
+  // a day action on the plan itself: tonight's watch, played on tonight's view
+  if (DAY_ACTIONS.has(a.type) && !plan.view) return onDay(plan, plan.town.day, a);
   switch (a.type) {
     case 'load':
       return a.plan;
@@ -178,19 +246,45 @@ export function reducer(plan: Plan, a: Action): Plan {
     case 'removeWatcher':
       return { ...plan, watch: plan.watch.filter((w) => w.citizenId !== a.citizenId) };
     case 'moveItem': {
+      // on a day's view: bank = the day's stock, city = the town's spare copies (drawing one adds it to the day)
       const n = a.count ?? 1;
-      if (a.from.kind === 'bank' && a.to.kind === 'bank') return plan;
-      if (a.from.kind === 'watcher' && a.to.kind === 'watcher' && a.from.citizenId === a.to.citizenId) return plan;
-      let watch = plan.watch;
-      if (a.from.kind === 'watcher') {
-        const fromId = a.from.citizenId;
-        watch = watch.map((w) => (w.citizenId === fromId ? { ...w, items: addItems(w.items, a.itemId, -n) } : w));
-      } else if ((bankLeft(plan)[a.itemId] ?? 0) < n) return plan;
-      if (a.to.kind === 'watcher') {
-        const toId = a.to.citizenId;
-        watch = watch.map((w) => (w.citizenId === toId ? { ...w, items: addItems(w.items, a.itemId, n) } : w));
+      const id = a.itemId;
+      const { from, to } = a;
+      if (from.kind === to.kind && (from.kind !== 'watcher' || to.kind !== 'watcher' || from.citizenId === to.citizenId)) return plan;
+      const spare = plan.view?.reserve[id] ?? 0;
+      let p = plan;
+      if (from.kind === 'watcher') {
+        const has = p.watch.find((w) => w.citizenId === from.citizenId)?.items[id] ?? 0;
+        if (has < n) return plan;
+        p = { ...p, watch: p.watch.map((w) => (w.citizenId === from.citizenId ? { ...w, items: addItems(w.items, id, -n) } : w)) };
+      } else if (from.kind === 'bank') {
+        const left = bankLeft(p)[id] ?? 0;
+        // not in the day's stock: given to a watcher, it is drawn from the town if the town can spare it
+        if (left < n) {
+          if (to.kind !== 'watcher' || left + spare < n) return plan;
+          p = drawMore(p, id, n - left);
+        }
+      } else {
+        if (spare < n) return plan;
+        p = drawMore(p, id, n);
       }
-      return { ...plan, watch };
+      if (to.kind === 'watcher') {
+        if (!p.watch.some((w) => w.citizenId === to.citizenId)) return plan;
+        p = { ...p, watch: p.watch.map((w) => (w.citizenId === to.citizenId ? { ...w, items: addItems(w.items, id, n) } : w)) };
+      } else if (to.kind === 'city') {
+        p = drawMore(p, id, -n); // back to the town: no longer drawn that day
+      }
+      return p;
+    }
+    case 'draw': {
+      const info = plan.view;
+      if (!info) return plan;
+      const cur = info.draw[a.itemId] ?? 0;
+      const count = Math.max(0, Math.floor(a.count) || 0);
+      // more only as far as the town can spare; fewer always (watchers give back what is no longer drawn)
+      const next = count > cur ? Math.min(count, (plan.bank[a.itemId] ?? 0) + (info.reserve[a.itemId] ?? 0)) : count;
+      if (next <= cur && count > cur) return plan;
+      return next === cur ? plan : drawMore(plan, a.itemId, next - cur);
     }
     case 'addStatus': {
       const citizens = plan.citizens.map((c) => {
@@ -203,23 +297,20 @@ export function reducer(plan: Plan, a: Action): Plan {
     case 'removeStatus':
       return { ...plan, citizens: plan.citizens.map((c) => (c.id === a.citizenId ? { ...c, statuses: c.statuses.filter((s) => s !== a.status) } : c)) };
     case 'setBank': {
-      const bank = { ...plan.bank, [a.itemId]: Math.max(0, a.count) };
+      // the town's stock: each day's view fits its draw and watch in it (a day drawing more turns red)
+      const bank = { ...plan.bank, [a.itemId]: Math.max(0, Math.floor(a.count) || 0) };
       if (!bank[a.itemId]) delete bank[a.itemId];
-      // take back items the bank no longer has
-      let watch = plan.watch;
-      let over = Object.values(watch).reduce((s, w) => s + (w.items[a.itemId] ?? 0), 0) - (bank[a.itemId] ?? 0);
-      if (over > 0) {
-        watch = [...watch].reverse().map((w) => {
-          const has = w.items[a.itemId] ?? 0;
-          const take = Math.min(has, over);
-          over -= take;
-          return take ? { ...w, items: addItems(w.items, a.itemId, -take) } : w;
-        }).reverse();
-      }
-      return { ...plan, bank, watch };
+      return { ...plan, bank };
     }
-    case 'autoFill':
-      return { ...plan, watch: autoFill(plan) };
+    case 'autoFill': {
+      // the day's stock first, then what the town can spare (drawn for the day)
+      const pool = { ...plan.bank };
+      for (const [id, r] of Object.entries(plan.view?.reserve ?? {})) pool[id] = (pool[id] ?? 0) + r;
+      const watch = autoFill({ ...plan, bank: pool });
+      let p: Plan = { ...plan, watch: [] };
+      for (const [id, n] of Object.entries(carriedOf(watch))) if (n > (p.bank[id] ?? 0)) p = drawMore(p, id, n - (p.bank[id] ?? 0));
+      return { ...p, watch };
+    }
     case 'clearWatch':
       return { ...plan, watch: [] };
     case 'toggleSeason': {
@@ -276,7 +367,7 @@ export function reducer(plan: Plan, a: Action): Plan {
 }
 
 // ---------- several plans de veille per town ----------
-const OWN_KEYS = ['watch', 'season', 'dayWatch', 'scenarios', 'dayStatus', 'builds'] as const;
+const OWN_KEYS = ['watch', 'season', 'dayWatch', 'scenarios', 'dayStatus', 'builds', 'draw'] as const;
 
 /**
  * Goule is a fact about the citizen, not a plan's choice: it is kept with the town (the base), so setting or unsetting
@@ -290,7 +381,7 @@ const withShared = (list: string[], on: boolean) => (on ? [...ownStatuses(list),
 export function ownOf(p: Plan): OwnPart {
   return {
     watch: p.watch, season: p.season, dayWatch: p.dayWatch ?? {}, scenarios: p.scenarios ?? {}, dayStatus: p.dayStatus ?? {},
-    builds: p.builds ?? {}, statuses: Object.fromEntries(p.citizens.map((c) => [c.id, ownStatuses(c.statuses)])),
+    builds: p.builds ?? {}, ...(p.draw ? { draw: p.draw } : {}), statuses: Object.fromEntries(p.citizens.map((c) => [c.id, ownStatuses(c.statuses)])),
   };
 }
 
@@ -302,6 +393,7 @@ function baseOf(p: Plan, defaults?: Plan['citizens']): Plan {
     citizens: p.citizens.map((c) => ({ ...c, statuses: withShared(prev.get(c.id) ?? c.statuses, c.statuses.includes(SHARED_STATUS)) })),
   };
   for (const k of OWN_KEYS) if (k !== 'watch' && k !== 'season') delete base[k];
+  delete base.view;
   return base;
 }
 
@@ -314,6 +406,7 @@ export function composePlan(file: TownFile, index = file.active): Plan {
   const p: Plan = {
     ...base, citizens, season: Object.fromEntries(Object.entries(own.season).filter(([id]) => ids.has(id))),
     dayWatch: own.dayWatch, scenarios: own.scenarios, dayStatus: own.dayStatus, builds: own.builds, watch: [],
+    ...(own.draw ? { draw: own.draw } : {}),
   };
   return { ...p, watch: fitWatch(own.watch, p) };
 }
@@ -322,7 +415,7 @@ export function composePlan(file: TownFile, index = file.active): Plan {
 export const fileOf = (plan: Plan, name = 'Plan 1'): TownFile => ({ version: 2, base: baseOf(plan), plans: [{ name, own: ownOf(plan) }], active: 0 });
 
 /** An empty plan of the town: no watches, items, planned statuses or buildings; tonight's statuses kept. */
-const emptyOwn = (p: Plan): OwnPart => ({ ...ownOf(p), watch: [], season: {}, dayWatch: {}, scenarios: {}, dayStatus: {}, builds: {} });
+const emptyOwn = (p: Plan): OwnPart => ({ ...ownOf(p), watch: [], season: {}, dayWatch: {}, scenarios: {}, dayStatus: {}, builds: {}, draw: {} });
 
 export function fileReducer(file: TownFile, a: Action): TownFile {
   const plans = file.plans;
@@ -369,7 +462,7 @@ const FILE_KEY = 'galawatch.town.v2';
 export const emptyTown = (): Town => ({
   name: '', day: 1, type: 'normal', attackMin: 0, attackMax: 0, townDef: 0, roundPath: 0, adjust: -1,
   armory: false, ikea: false, petShop: false, gutters: false, grinder: false, guardroom: false, sprinkler: false,
-  gasGun: false, trebuchet: false,
+  gasGun: false, trebuchet: false, valve: false,
 });
 
 export const emptyPlan = (): Plan => ({ version: 1, town: emptyTown(), citizens: [], watch: [], bank: {}, season: {} });
@@ -399,7 +492,9 @@ export function normalize(p: unknown): Plan | null {
   const ids = new Set(citizens.map((c) => c.id));
   const bank: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.bank ?? {})) if (ITEMS.has(k) && Number(v) > 0) bank[k] = Number(v);
-  return {
+  const counts = (m: unknown) => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {})
+    .filter(([k, v]) => ITEMS.has(k) && Number(v) > 0).map(([k, v]) => [k, Math.floor(Number(v))]));
+  const out: Plan = {
     version: 1,
     town: { ...emptyTown(), ...(o.town ?? {}) },
     citizens,
@@ -423,6 +518,11 @@ export function normalize(p: unknown): Plan | null {
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)
       ? { seasonRange: { from: Number(o.seasonRange.from), to: Number(o.seasonRange.to) } } : {}),
   };
+  // older plans had no draws: each day draws what its watchers carry, so the plan stays the same
+  out.draw = o.draw && typeof o.draw === 'object'
+    ? Object.fromEntries(Object.entries(o.draw).filter(([d]) => Number.isFinite(Number(d))).map(([d, m]) => [d, counts(m)]).filter(([, m]) => Object.keys(m).length))
+    : implicitDraws(out);
+  return out;
 }
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
