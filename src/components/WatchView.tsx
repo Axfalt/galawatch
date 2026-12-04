@@ -190,7 +190,7 @@ function Roster({ plan, onEditCitizen }: { plan: Plan; onEditCitizen: (id: strin
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const inWatch = new Set(plan.watch.map((w) => w.citizenId));
-  const free = plan.citizens.filter((c) => !inWatch.has(c.id));
+  const free = plan.citizens.filter((c) => !inWatch.has(c.id)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   const available = free.length;
   const drop = useDrop('roster', (p) => (p.kind === 'citizen' && p.from === 'watch' ? { type: 'removeWatcher', citizenId: p.citizenId } : null));
   const cls = drop.canDrop ? (drop.isOver ? 'drop-over' : 'drop-ok') : '';
