@@ -48,7 +48,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
         <div className="season-wrap">
           <table className="season">
             <thead>
-              <tr>
+              <tr className="days">
                 <th />
                 {days.map((d) => (
                   <th key={d} scope="col" className={(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : undefined}>
