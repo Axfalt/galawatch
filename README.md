@@ -19,22 +19,50 @@ French by default, English available.
   are shared.
 - **Scénarios**: each day's watch can have several versions (copy or empty), compared side by side; the active one feeds the watch plan.
 - **Ville**: town type, how unknown attacks are counted (maximum, mean or median ± %) and the period the watch plan shows. Buildings (tonight and planned) are in the watch plan's *Constructions* row.
-- **Partager** copies a link containing the whole town and all its plans (nothing is stored on a server; the plan is
-  also kept in the browser's local storage).
+- **Partager** copies a link containing the whole town and all its plans.
+- **Connexion MyHordes**: open GalaWatch from MyHordes' external apps menu (or paste your external ID in the login
+  box). Your town is read from the game once: name, day, town type, estimated attack, town defense (without the watch)
+  and dump, watch buildings and their levels, living citizens (profession, outside town) and the intact watch items of
+  the bank. Statuses, past watches, bag slots and hero skills are not given by the MyHordes API: they stay typed by
+  hand. Your towns and plans, the language and the folded blocks are then kept on your account, one saved town per
+  MyHordes town plus a "free town". To refresh the game data, open GalaWatch from MyHordes again.
+  Without logging in, everything stays in the browser (local storage) as before.
+
+MyHordes' key (your external ID) is only used during the login request and is never stored: not on the server,
+not in a cookie, not in the browser.
 
 ## Develop
 
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm test           # rules engine tests
+npm test           # rules engine and API tests
 npm run build      # static site in dist/
 ```
+
+To try the MyHordes login locally, run the API next to Vite (it keeps everything in memory). Vite sends `/api` to it:
+
+```sh
+MYHORDES_APPKEY=<app key> npm run dev:api   # http://localhost:8787, PowerShell: $env:MYHORDES_APPKEY='…'; npm run dev:api
+```
+
+Then log in by pasting your external ID, or set the MyHordes app's dev URL to `http://localhost:5173/api/login`.
+
+The API (`api/`, plain Node ESM, no build step) is a Lambda Function URL handler:
+
+| Route | What |
+|---|---|
+| `POST /api/login` | form field `key`, posted by MyHordes: reads the player's town, keeps that snapshot, sets the session cookie |
+| `GET /api/me` | player, settings, saved towns and the last MyHordes snapshot |
+| `GET`/`PUT /api/towns/{mapId\|free}` | a town file, with a revision number (409 when it changed elsewhere) |
+| `PUT /api/settings` | language, folded blocks |
+| `POST /api/logout` | ends the session |
 
 ## Deploy
 
 The site is hosted on AWS: a private S3 bucket in Paris (`eu-west-3`) behind CloudFront, at
-https://galawatch.chaton.ninja. The infrastructure is in `infra/` (Terraform); the HTTPS certificate is in
+https://galawatch.chaton.ninja, and `/api/*` goes to a Lambda (Node, arm64) that stores towns in DynamoDB.
+The infrastructure is in `infra/` (Terraform); the HTTPS certificate is in
 `us-east-1` because CloudFront requires it there. A $1/month AWS budget emails an alert if costs ever appear.
 
 Once, to create the infrastructure (needs Terraform and the AWS CLI):
@@ -50,10 +78,20 @@ terraform apply                                    # waits for the certificate, 
 # add a CNAME galawatch -> distribution_domain_name (shown in the outputs)
 ```
 
+The API (Lambda + DynamoDB, `infra/api.tf`) needs the MyHordes app key in SSM, once, before its first login:
+
+```sh
+aws ssm put-parameter --region eu-west-3 --name /galawatch/myhordes-appkey --type SecureString --value '<app key>'
+```
+
+On MyHordes, the app must not be link-only (so MyHordes posts the player's key), with URL
+`https://galawatch.chaton.ninja/api/login`.
+
 Then, for every release:
 
 ```sh
 npm run deploy     # build, upload dist/ to S3, refresh index.html in CloudFront
+cd infra && terraform apply   # only when api/ or infra/ changed: the Lambda is redeployed when its code changes
 ```
 
 Hashed files in `assets/` are cached for a year, game images for a day, and `index.html` is always revalidated.
