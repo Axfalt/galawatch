@@ -119,7 +119,7 @@ export function createHandler(cfg) {
     if (o.lang === 'fr' || o.lang === 'en') out.lang = o.lang;
     if (o.fold && typeof o.fold === 'object') {
       out.fold = Object.fromEntries(Object.entries(o.fold)
-        .filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && typeof v === 'boolean').slice(0, 50));
+        .filter(([k, v]) => /^[\w.-]{1,40}$/.test(k) && typeof v === 'boolean').slice(0, 50));
     }
     const cur = (await cfg.store.getProfile(userId))?.settings ?? {};
     await cfg.store.updateProfile(userId, { settings: { ...cur, ...out } });
@@ -129,7 +129,7 @@ export function createHandler(cfg) {
   async function town(event, userId, key, method) {
     if (method === 'GET') {
       const t = await cfg.store.getTown(userId, key);
-      return t ? json(200, { file: JSON.parse(t.file), rev: t.rev }) : json(404, { error: 'not_found' });
+      return t ? json(200, { file: JSON.parse(t.file), rev: t.rev, liveAt: t.liveAt ?? 0 }) : json(404, { error: 'not_found' });
     }
     const raw = bodyOf(event);
     if (raw.length > MAX_FILE) return json(413, { error: 'too_large' });
@@ -140,11 +140,13 @@ export function createHandler(cfg) {
         file: JSON.stringify(o.file),
         name: String(o.name ?? '').slice(0, 100),
         day: Number.isFinite(Number(o.day)) ? Number(o.day) : 1,
+        // the MyHordes snapshot (liveAt of /api/me) last merged into this town
+        liveAt: Number.isFinite(Number(o.liveAt)) ? Number(o.liveAt) : 0,
       }, o.rev);
       return json(200, { rev });
     } catch (e) {
       if (!(e instanceof Conflict)) throw e;
-      return json(409, { error: 'conflict', current: e.current && { file: JSON.parse(e.current.file), rev: e.current.rev } });
+      return json(409, { error: 'conflict', current: e.current && { file: JSON.parse(e.current.file), rev: e.current.rev, liveAt: e.current.liveAt ?? 0 } });
     }
   }
 

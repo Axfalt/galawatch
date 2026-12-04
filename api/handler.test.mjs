@@ -105,8 +105,8 @@ describe('api', () => {
     expect(JSON.parse((await put(1, 2)).body)).toEqual({ rev: 2 });
     const stale = await put(1, 3);
     expect(stale.statusCode).toBe(409);
-    expect(JSON.parse(stale.body).current).toEqual({ file: { version: 2, n: 2 }, rev: 2 });
-    expect(JSON.parse((await call('GET', '/api/towns/9001', { cookie })).body)).toEqual({ file: { version: 2, n: 2 }, rev: 2 });
+    expect(JSON.parse(stale.body).current).toEqual({ file: { version: 2, n: 2 }, rev: 2, liveAt: 0 });
+    expect(JSON.parse((await call('GET', '/api/towns/9001', { cookie })).body)).toEqual({ file: { version: 2, n: 2 }, rev: 2, liveAt: 0 });
     const me = JSON.parse((await call('GET', '/api/me', { cookie })).body);
     expect(me.towns).toEqual([expect.objectContaining({ key: '9001', name: 'Gala', day: 7 })]);
   });

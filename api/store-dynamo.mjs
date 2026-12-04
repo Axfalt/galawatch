@@ -61,7 +61,7 @@ export function createDynamoStore(table, now = () => Date.now()) {
     },
     async getTown(userId, key) {
       const t = await get(`user#${userId}`, `town#${key}`);
-      return t ? { key, file: t.file, rev: t.rev, name: t.name, day: t.day, updatedAt: t.updatedAt } : null;
+      return t ? { key, file: t.file, rev: t.rev, liveAt: t.liveAt ?? 0, name: t.name, day: t.day, updatedAt: t.updatedAt } : null;
     },
     async putTown(userId, key, item, rev) {
       try {
@@ -75,7 +75,7 @@ export function createDynamoStore(table, now = () => Date.now()) {
       } catch (e) {
         if (e?.name !== 'ConditionalCheckFailedException') throw e;
         const cur = await get(`user#${userId}`, `town#${key}`);
-        throw new Conflict(cur ? { file: cur.file, rev: cur.rev } : null);
+        throw new Conflict(cur ? { file: cur.file, rev: cur.rev, liveAt: cur.liveAt ?? 0 } : null);
       }
     },
     async getCatalog(name) {

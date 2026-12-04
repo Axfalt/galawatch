@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Label, Lang } from './data/game';
-import { LangContext, makeT, useI18n } from './i18n';
+import { LangContext, makeT, useI18n, type Key } from './i18n';
 import { DndProvider, useDnd } from './dnd';
 import type { TownFile } from './engine/types';
-import { emptyPlan, encodeFile, usePlan, type Action } from './state';
+import { emptyPlan, encodeFile, fileOf, loadLocal, saveLocal, usePlan, type Action } from './state';
 import { SEASON_MAX_DAYS, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { WatchView } from './components/WatchView';
@@ -12,24 +12,170 @@ import { Breakdown } from './components/Breakdown';
 import { CitizenEditor } from './components/CitizenEditor';
 import { TownView } from './components/TownView';
 import { SeasonView } from './components/SeasonView';
+import { Modal } from './components/common';
+import {
+  MYHORDES, avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
+} from './account';
+import { connectSettings, disconnectSettings, readLang, writeLang } from './settings';
 
 type Tab = 'watch' | 'season' | 'town';
 
 function initialLang(): Lang {
   const q = new URLSearchParams(location.search).get('lang');
-  if (q === 'fr' || q === 'en') return q;
-  const s = localStorage.getItem('galawatch.lang');
-  return s === 'en' ? 'en' : 'fr';
+  return q === 'fr' || q === 'en' ? q : readLang();
+}
+
+/** `?login=<error>` after a failed MyHordes login: open the login box with the error; the URL is cleaned. */
+function takeLoginParam(): string | false {
+  const q = new URLSearchParams(location.search);
+  const v = q.get('login');
+  if (v === null) return false;
+  q.delete('login');
+  history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
+  return v;
 }
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   useEffect(() => {
-    localStorage.setItem('galawatch.lang', lang);
+    writeLang(lang);
     document.documentElement.lang = lang;
   }, [lang]);
   const i18n = useMemo(() => ({ lang, t: makeT(lang), L: (l: Label) => l[lang] }), [lang]);
-  const [plan, dispatch, file] = usePlan(demoPlan);
+  // undefined: asking the server; null: logged out (or no server: static preview)
+  const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  const [loginBox, setLoginBox] = useState<string | false>(takeLoginParam);
+  useEffect(() => { fetchAccount().then(setAccount); }, []);
+  useEffect(() => {
+    if (!account) { disconnectSettings(); return; }
+    connectSettings(account.settings, saveSettings);
+    if (!new URLSearchParams(location.search).get('lang') && account.settings.lang) setLang(account.settings.lang);
+  }, [account]);
+  const doLogout = useCallback(async () => {
+    await logout().catch(() => undefined);
+    setAccount(null);
+  }, []);
+
+  let body: ReactNode;
+  if (account === undefined) body = <Frame>{null}</Frame>;
+  else if (account) body = <AccountPlanner account={account} onLogout={doLogout} lang={lang} setLang={setLang} />;
+  else {
+    body = (
+      <Planner init={() => loadLocal() ?? fileOf(demoPlan())} save={saveLocal} lang={lang} setLang={setLang}
+        bar={<button type="button" className="gw-btn" onClick={() => setLoginBox('')}>{i18n.t('login')}</button>} />
+    );
+  }
+  return (
+    <LangContext.Provider value={i18n}>
+      {body}
+      {loginBox !== false && <LoginBox error={loginBox} onClose={() => setLoginBox(false)} />}
+    </LangContext.Provider>
+  );
+}
+
+/** Logged in: the chosen town of the account, loaded from and saved to the server. */
+function AccountPlanner({ account, onLogout, lang, setLang }: { account: Account; onLogout: () => void; lang: Lang; setLang: (l: Lang) => void }) {
+  const { t } = useI18n();
+  const [townKey, setTownKey] = useState(() => defaultTownKey(account));
+  const [generation, setGeneration] = useState(0);
+  const town = useServerTown(account, townKey, generation);
+  const bar = <AccountBar account={account} townKey={townKey} setTownKey={setTownKey} status={town.status} onLogout={onLogout} />;
+  if (town.loaded === null) return <Frame bar={bar}><p>{t('loading')}</p></Frame>;
+  if (town.loaded === 'error') {
+    return (
+      <Frame bar={bar}>
+        <p>{t('loadFailed')} <button type="button" className="gw-btn small" onClick={() => setGeneration((g) => g + 1)}>{t('retry')}</button></p>
+      </Frame>
+    );
+  }
+  const loaded = town.loaded;
+  const notice = town.conflict && (
+    <div className="gw-notice" role="alert">
+      {t('conflict')}
+      <button type="button" className="gw-btn small" onClick={() => setGeneration((g) => g + 1)}>{t('conflictReload')}</button>
+      <button type="button" className="gw-btn small" onClick={town.overwrite}>{t('conflictKeep')}</button>
+    </div>
+  );
+  return (
+    <Planner key={`${townKey}:${generation}`} init={() => loaded.file} save={town.save} bar={bar} notice={notice} lang={lang} setLang={setLang} />
+  );
+}
+
+function AccountBar({ account, townKey, setTownKey, status, onLogout }: {
+  account: Account; townKey: string; setTownKey: (k: string) => void; status: SaveStatus; onLogout: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const live = account.live;
+  const towns = new Map<string, string>();
+  if (live && !live.error) towns.set(String(live.mapId), `${live.town.name || `#${live.mapId}`} · ${t('day')} ${live.day}`);
+  for (const tw of [...account.towns].sort((a, b) => b.updatedAt - a.updatedAt)) {
+    if (tw.key !== 'free' && !towns.has(tw.key)) towns.set(tw.key, `${tw.name || `#${tw.key}`} · ${t('day')} ${tw.day}`);
+  }
+  if (!towns.has(townKey) && townKey !== 'free') towns.set(townKey, `#${townKey}`);
+  towns.set('free', t('townFree'));
+  const at = account.liveAt ? new Date(account.liveAt).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const liveNote = live?.error ? t('liveDisabled') : !live ? t('liveNone') : t('refreshTitle', { at });
+  const avatar = avatarUrl(account.user.avatar);
+  return (
+    <span className="acct">
+      {avatar && <img className="avatar" src={avatar} alt="" />}
+      <span className="who">{account.user.name}</span>
+      <select value={townKey} onChange={(e) => setTownKey(e.target.value)} aria-label={t('townPick')}>
+        {[...towns].map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+      </select>
+      <span className={`save ${status}`}>{t(`save_${status}` as Key)}</span>
+      <a className="gw-btn small" href={MYHORDES} title={liveNote}>{t('refresh')}</a>
+      <button type="button" className="gw-link" onClick={onLogout}>{t('logout')}</button>
+    </span>
+  );
+}
+
+function LoginBox({ error, onClose }: { error: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const known = `loginErr_${error}` as Key;
+  const msg = error && (t(known) !== known ? t(known) : t('loginErr', { code: error }));
+  return (
+    <Modal title={t('loginTitle')} onClose={onClose}>
+      <div className="form">
+        {msg && <p className="login-err" role="alert">{msg}</p>}
+        <p>{t('loginHow')}</p>
+        <p><a className="gw-btn" href={MYHORDES}>{t('loginGo')}</a></p>
+        <p>{t('loginOr')}</p>
+        {/* a plain form POST: the ID goes to the server once and is not kept in this page either */}
+        <form method="post" action="/api/login" className="form">
+          <label className="field">{t('loginKey')}
+            <input name="key" type="password" autoComplete="off" required pattern="[A-Za-z0-9]{16,64}" spellCheck={false} />
+          </label>
+          <div><button type="submit" className="gw-btn">{t('loginSubmit')}</button></div>
+        </form>
+        <p className="note">{t('loginPrivacy')}</p>
+      </div>
+    </Modal>
+  );
+}
+
+/** The page frame without a town (loading, errors). */
+function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="gw-page">
+      <div className="gw-wrap">
+        <header className="gw-header">
+          <div className="gw-title"><div className="big">{t('appTitle')}</div><div className="sub">{t('appSub')}</div></div>
+        </header>
+        <nav className="gw-bar" aria-label="Sections"><span className="spacer" />{bar}</nav>
+        <main className="gw-content">{children}</main>
+        <div className="gw-foot" />
+      </div>
+    </div>
+  );
+}
+
+/** The planner on one town file; `init`/`save` say where it comes from and goes to. */
+function Planner({ init, save, bar, notice, lang, setLang }: {
+  init: () => TownFile; save: (f: TownFile) => void; bar?: ReactNode; notice?: ReactNode; lang: Lang; setLang: (l: Lang) => void;
+}) {
+  const [plan, dispatch, file] = usePlan(init, save);
   // day shown on the watch tab: tonight, or a later day of the season plan
   const [watchDay, setWatchDay] = useState<number | null>(null);
   const today = plan.town.day;
@@ -37,21 +183,22 @@ export function App() {
   const view = useMemo(() => planForDay(plan, day), [plan, day]);
   const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
-    <LangContext.Provider value={i18n}>
-      <DndProvider dispatch={viewDispatch}>
-        <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} />
-      </DndProvider>
-    </LangContext.Provider>
+    <DndProvider dispatch={viewDispatch}>
+      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} />
+    </DndProvider>
   );
 }
 
-function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang }: {
+function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice }: {
   plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
   /** the town and all its plans de veille */
   file: TownFile;
   /** the plan as seen on the day shown on the watch tab, and the dispatch that writes to that day */
   view: ReturnType<typeof usePlan>[0]; viewDispatch: (a: Action) => void;
   day: number; setDay: (d: number | null) => void; lang: Lang; setLang: (l: Lang) => void;
+  /** account controls (login button, or who is logged in and their towns) */
+  bar?: ReactNode;
+  notice?: ReactNode;
 }) {
   const { t } = useI18n();
   const { picked, end } = useDnd();
@@ -103,11 +250,13 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => viewDispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
           )}
           <button type="button" className="gw-btn" onClick={share}>{t('share')}</button>
+          {bar}
           <span className="lang" role="group" aria-label={t('langSwitch')}>
             <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
           </span>
         </nav>
+        {notice}
         <main className="gw-content">
           {tab === 'watch' && (
             <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />

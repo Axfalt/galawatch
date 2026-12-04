@@ -5,12 +5,12 @@ import { consumption, dayStates, reloadNeeds } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon } from './common';
+import { readFold, writeFold } from '../settings';
 
-/** Open / folded state of a part of the block, remembered in the browser. */
+/** Open / folded state of a part of the block, remembered in the browser (and the account). */
 function useFold(key: string, open: boolean): [boolean, () => void] {
-  const k = `galawatch.fold.${key}`;
-  const [v, setV] = useState(() => { const s = localStorage.getItem(k); return s === null ? open : s === '1'; });
-  return [v, () => setV((o) => { try { localStorage.setItem(k, o ? '0' : '1'); } catch { /* storage disabled */ } return !o; })];
+  const [v, setV] = useState(() => readFold(key, open));
+  return [v, () => { writeFold(key, !v); setV(!v); }];
 }
 
 /** A sub-section header that folds its rows. */

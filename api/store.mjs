@@ -2,7 +2,7 @@
 // The DynamoDB version is in store-dynamo.mjs (same methods). Never put a player's MyHordes key in here.
 
 export class Conflict extends Error {
-  /** @param {{ file: string, rev: number } | null} current */
+  /** @param {{ file: string, rev: number, liveAt?: number } | null} current */
   constructor(current) {
     super('rev conflict');
     this.current = current;
@@ -12,7 +12,7 @@ export class Conflict extends Error {
 /**
  * @typedef {{ name?: string, avatar?: string | null, settings?: object, live?: object | null, liveAt?: number }} Profile
  * @typedef {{ key: string, name: string, day: number, updatedAt: number }} TownInfo
- * @typedef {TownInfo & { file: string, rev: number }} TownItem
+ * @typedef {TownInfo & { file: string, rev: number, liveAt?: number }} TownItem
  * @typedef {{
  *   getSession(token: string): Promise<{ userId: number } | null>,
  *   putSession(token: string, userId: number, expires: number): Promise<void>,
@@ -21,7 +21,7 @@ export class Conflict extends Error {
  *   updateProfile(userId: number, patch: Profile): Promise<void>,
  *   listTowns(userId: number): Promise<TownInfo[]>,
  *   getTown(userId: number, key: string): Promise<TownItem | null>,
- *   putTown(userId: number, key: string, item: { file: string, name: string, day: number }, rev: number): Promise<number>,
+ *   putTown(userId: number, key: string, item: { file: string, name: string, day: number, liveAt: number }, rev: number): Promise<number>,
  *   getCatalog(name: string): Promise<any | null>,
  *   putCatalog(name: string, data: any, expires: number): Promise<void>,
  * }} Store
@@ -47,7 +47,7 @@ export function createMemoryStore(now = () => Date.now()) {
     async getTown(userId, key) { const t = towns.get(`${userId}/${key}`); return t ? { ...t } : null; },
     async putTown(userId, key, item, rev) {
       const cur = towns.get(`${userId}/${key}`);
-      if ((cur?.rev ?? 0) !== rev) throw new Conflict(cur ? { file: cur.file, rev: cur.rev } : null);
+      if ((cur?.rev ?? 0) !== rev) throw new Conflict(cur ? { file: cur.file, rev: cur.rev, liveAt: cur.liveAt } : null);
       towns.set(`${userId}/${key}`, { key, ...item, rev: rev + 1, updatedAt: now() });
       return rev + 1;
     },

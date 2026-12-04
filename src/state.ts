@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
 import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
@@ -452,23 +452,30 @@ export async function decodeFile(s: string): Promise<TownFile | null> {
   }
 }
 
-/** The saved town: the v2 file, else the older single plan (kept as is, as a backup). */
-function loadLocal(): TownFile | null {
+/** The town saved in this browser (`key`), else for the default key the older single plan (kept as is, as a backup). */
+export function loadLocal(key = FILE_KEY): TownFile | null {
   try {
-    const s = localStorage.getItem(FILE_KEY) ?? localStorage.getItem(KEY);
+    const s = localStorage.getItem(key) ?? (key === FILE_KEY ? localStorage.getItem(KEY) : null);
     return s ? normalizeFile(JSON.parse(s)) : null;
   } catch {
     return null;
   }
 }
 
-/** The town and its plans; `plan` is the active plan as the rest of the app sees it. */
-export function usePlan(demo: () => Plan) {
-  const [file, dispatch] = useReducer(fileReducer, undefined, () => loadLocal() ?? fileOf(demo()));
+export function saveLocal(file: TownFile, key = FILE_KEY) {
+  try { localStorage.setItem(key, JSON.stringify(file)); } catch { /* storage full or disabled */ }
+}
+
+/**
+ * The town and its plans; `plan` is the active plan as the rest of the app sees it.
+ * `init` gives the town to start from, `save` is called with every new state (browser storage, or the account).
+ */
+export function usePlan(init: () => TownFile, save: (file: TownFile) => void) {
+  const [file, dispatch] = useReducer(fileReducer, undefined, init);
   const plan = useMemo(() => composePlan(file), [file]);
-  useEffect(() => {
-    try { localStorage.setItem(FILE_KEY, JSON.stringify(file)); } catch { /* storage full or disabled */ }
-  }, [file]);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => { saveRef.current(file); }, [file]);
   // shared link: #p=<compressed plan>
   useEffect(() => {
     const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
