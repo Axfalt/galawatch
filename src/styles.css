@@ -41,7 +41,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 /* the game's desert + pipes header keeps its usual size on the left and fades into the texture */
 .gw-wrap::before {
   content: ''; position: absolute; z-index: -1; top: 0; left: 0; width: min(950px, 100%); aspect-ratio: 950 / 305;
-  background: url(/game/ui/bg_content_header_fr.jpg) top left / 100% auto no-repeat;
+  background: url(/game/ui/bg_content_header_galawatch.png) top left / 100% auto no-repeat;
   -webkit-mask-image: linear-gradient(to right, #000 78%, transparent 100%), linear-gradient(to bottom, #000 70%, transparent 100%);
   -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 78%, transparent 100%), linear-gradient(to bottom, #000 70%, transparent 100%);
   mask-composite: intersect;
