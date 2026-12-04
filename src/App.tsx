@@ -161,8 +161,8 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
       <div className="gw-wrap">
         <header className="gw-header">
           <div className="gw-head-right">
-            {bar}
             <div className="gw-title"><div className="big">{t('appTitle')}</div><div className="sub">{t('appSub')}</div></div>
+            {bar}
           </div>
         </header>
         <nav className="gw-bar" aria-label="Sections" />
@@ -238,12 +238,12 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
         <header className="gw-header">
           <div className="gw-head-right">
-            {bar}
             <div className="gw-title">
               <div className="big">{t('appTitle')}</div>
               <div className="sub">{t('appSub')}</div>
               {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {plan.town.day}</div>}
             </div>
+            {bar}
           </div>
         </header>
         <nav className="gw-bar" aria-label="Sections">

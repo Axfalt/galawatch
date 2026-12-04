@@ -390,10 +390,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   .cards { grid-template-columns: 1fr; }
 }
 
-/* account (MyHordes login), at the top right of the header, left of the title */
+/* account (MyHordes login), at the top right of the header, under the title */
 .gw-head-right {
-  position: absolute; right: 22px; top: 14px; left: 22px;
-  display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px 18px;
+  position: absolute; right: 22px; top: 14px; left: 22px; z-index: 21;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
 }
 .gw-head-right .gw-title { position: static; }
 .acct {
