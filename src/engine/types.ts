@@ -104,3 +104,31 @@ export interface DayTown {
   /** dump defense that night (not carried over) */
   dump?: number;
 }
+
+/** What each plan de veille keeps for itself; everything else of the town is shared by all its plans. */
+export interface OwnPart {
+  watch: Watcher[];
+  season: Record<string, number[]>;
+  dayWatch: Record<string, Watcher[]>;
+  scenarios: Record<string, ScenarioSet>;
+  dayStatus: Record<string, Record<string, string[]>>;
+  builds: Record<string, number>;
+  /** tonight's statuses, per citizen */
+  statuses: Record<string, string[]>;
+}
+
+export interface PlanVersion {
+  name: string;
+  own: OwnPart;
+}
+
+/**
+ * A town with several plans de veille: the shared setting (town, citizens, bank, stock, attack per day…) in `base`,
+ * each plan's own choices in `plans`. The app works on the active plan composed with the base.
+ */
+export interface TownFile {
+  version: 2;
+  base: Plan;
+  plans: PlanVersion[];
+  active: number;
+}

@@ -277,6 +277,9 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   all: unset; cursor: pointer; display: block; text-align: center; padding: 2px 4px; border: 1px solid transparent; color: var(--strip-text);
 }
 .season th button.day-link:hover, .season th button.day-link:focus-visible { color: #fff; border-color: var(--warn); background: rgba(0, 0, 0, .25); text-decoration: underline; }
+.planbar { padding: 6px 8px; background: rgba(0, 0, 0, .2); border: 1px solid #000; }
+.daybar .plan-name { margin-left: auto; font-variant: small-caps; color: var(--strip-text); }
+.daybar .plan-name b { color: var(--warn); }
 .scenbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .scenbar .lbl { font-weight: 800; font-variant: small-caps; color: var(--strip-text); cursor: help; }
 .scen { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 2px; background: rgba(60, 30, 15, .7); border: 1px solid #000; outline: 1px solid var(--line); }

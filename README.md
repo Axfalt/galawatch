@@ -13,9 +13,13 @@ French by default, English available.
   *Remplir auto* picks the safest citizens and spreads the items to cover the maximum attack.
 - **Plan de veille**: click or drag across days to plan future watches and see how fatigue grows.
   Under the grid: attack and town defense per day (game range suggested), zombies to stop, watch defense, what is left to cover, expected deaths, and the stock of single-use items and batteries/water day by day (worst case).
+- **Plans**: several watch plans for the same town, to compare strategies (tabs at the top of the watch plan:
+  copy, empty, rename, delete; each tab shows expected deaths, watches and uncovered nights). Each plan has its own
+  watches, items, tonight's and planned statuses and planned buildings; the town, citizens, bank, stock and attacks
+  are shared.
 - **Scénarios**: each day's watch can have several versions (copy or empty), compared side by side; the active one feeds the watch plan.
-- **Ville**: town type, tonight's attack estimate and the buildings that change the watch.
-- **Partager** copies a link containing the whole plan (nothing is stored on a server; the plan is
+- **Ville**: town type, how unknown attacks are counted (maximum, mean or median ± %) and the period the watch plan shows. Buildings (tonight and planned) are in the watch plan's *Constructions* row.
+- **Partager** copies a link containing the whole town and all its plans (nothing is stored on a server; the plan is
   also kept in the browser's local storage).
 
 ## Develop

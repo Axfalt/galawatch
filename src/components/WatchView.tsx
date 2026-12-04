@@ -22,9 +22,11 @@ interface Props {
   /** tonight's day number; plan.town.day is the day shown (later = projection from the season plan) */
   today: number;
   onDay: (day: number) => void;
+  /** the plan de veille being edited, when the town has several */
+  planName?: string;
 }
 
-export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
+export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
   const { t } = useI18n();
   const { over } = useDnd();
   const totals = useMemo(() => computeWatch(plan), [plan]);
@@ -38,7 +40,7 @@ export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitiz
 
   return (
     <>
-      <DayBar day={plan.town.day} today={today} onDay={onDay} />
+      <DayBar day={plan.town.day} today={today} onDay={onDay} planName={planName} />
       <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
       <Summary plan={plan} totals={totals} preview={preview} />
       <div className="layout three">
@@ -76,7 +78,7 @@ export function WatchView({ plan, dispatch, today, onDay, onDetails, onEditCitiz
 }
 
 // ---------- day switcher ----------
-function DayBar({ day, today, onDay }: { day: number; today: number; onDay: (d: number) => void }) {
+function DayBar({ day, today, onDay, planName }: { day: number; today: number; onDay: (d: number) => void; planName?: string }) {
   const { t } = useI18n();
   const future = day > today;
   return (
@@ -86,6 +88,7 @@ function DayBar({ day, today, onDay }: { day: number; today: number; onDay: (d: 
       <button type="button" className="gw-btn small" disabled={day >= today + SEASON_MAX_DAYS - 1} aria-label={t('dayNext')} title={t('dayNext')} onClick={() => onDay(day + 1)}>▶</button>
       {future && <button type="button" className="gw-btn small" onClick={() => onDay(today)}>{t('dayBack')}</button>}
       {future && <span className="muted note">{t('dayProjected')}</span>}
+      {planName && <span className="plan-name" title={t('planOf')}>{t('planOf')} : <b>{planName}</b></span>}
     </div>
   );
 }

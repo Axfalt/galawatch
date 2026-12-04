@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Label, Lang } from './data/game';
 import { LangContext, makeT, useI18n } from './i18n';
 import { DndProvider, useDnd } from './dnd';
-import { emptyPlan, encodePlan, usePlan, type Action } from './state';
+import type { TownFile } from './engine/types';
+import { emptyPlan, encodeFile, usePlan, type Action } from './state';
 import { SEASON_MAX_DAYS, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { WatchView } from './components/WatchView';
@@ -28,7 +29,7 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
   const i18n = useMemo(() => ({ lang, t: makeT(lang), L: (l: Label) => l[lang] }), [lang]);
-  const [plan, dispatch] = usePlan(demoPlan);
+  const [plan, dispatch, file] = usePlan(demoPlan);
   // day shown on the watch tab: tonight, or a later day of the season plan
   const [watchDay, setWatchDay] = useState<number | null>(null);
   const today = plan.town.day;
@@ -38,14 +39,16 @@ export function App() {
   return (
     <LangContext.Provider value={i18n}>
       <DndProvider dispatch={viewDispatch}>
-        <Shell plan={plan} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} />
+        <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} />
       </DndProvider>
     </LangContext.Provider>
   );
 }
 
-function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang }: {
+function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang }: {
   plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
+  /** the town and all its plans de veille */
+  file: TownFile;
   /** the plan as seen on the day shown on the watch tab, and the dispatch that writes to that day */
   view: ReturnType<typeof usePlan>[0]; viewDispatch: (a: Action) => void;
   day: number; setDay: (d: number | null) => void; lang: Lang; setLang: (l: Lang) => void;
@@ -67,7 +70,7 @@ function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang 
   }, [toast]);
 
   const share = useCallback(async () => {
-    const url = `${location.origin}${location.pathname}#p=${await encodePlan(plan)}`;
+    const url = `${location.origin}${location.pathname}#p=${await encodeFile(file)}`;
     try {
       await navigator.clipboard.writeText(url);
       setToast(t('shareCopied'));
@@ -75,7 +78,7 @@ function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang 
       history.replaceState(null, '', url);
       setToast(t('shareFailed'));
     }
-  }, [plan, t]);
+  }, [file, t]);
 
   const future = day > plan.town.day;
   // the watch plan comes first: it is the home page
@@ -107,9 +110,9 @@ function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang 
         </nav>
         <main className="gw-content">
           {tab === 'watch' && (
-            <WatchView plan={view} dispatch={viewDispatch} today={plan.town.day} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
+            <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
           )}
-          {tab === 'season' && <SeasonView plan={plan} dispatch={dispatch} onOpenDay={openDay} />}
+          {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} />}
           {tab === 'town' && (
             <TownView
               plan={plan}

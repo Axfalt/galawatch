@@ -1,7 +1,7 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
 import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, fitWatch, planForDay, projectCitizen, statusRefusal, watcherCap } from './engine/rules';
-import type { Citizen, DayTown, Plan, ScenarioSet, Town, Watcher } from './engine/types';
+import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 export type Where = { kind: 'bank' } | { kind: 'watcher'; citizenId: string };
 
@@ -27,6 +27,12 @@ export type Action =
   | { type: 'batch'; actions: Action[] }
   /** plans a building / level from a later day on (null: not planned) */
   | { type: 'build'; key: string; day: number | null }
+  /** plans de veille of the town (handled by fileReducer) */
+  | { type: 'planNew'; copy: boolean; name: string }
+  | { type: 'planSwitch'; index: number }
+  | { type: 'planRename'; index: number; name: string }
+  | { type: 'planDelete'; index: number }
+  | { type: 'loadFile'; file: TownFile }
   // scenarios: other versions of a day's watch. `firstName` names the current watch if the day had none yet.
   | { type: 'scenarioNew'; day: number; copy: boolean; name: string; firstName: string }
   | { type: 'scenarioSwitch'; day: number; index: number }
@@ -260,11 +266,94 @@ export function reducer(plan: Plan, a: Action): Plan {
       return scenarios(plan, a);
     case 'seasonRange':
       return { ...plan, seasonRange: { from: a.from, to: a.to } };
+    case 'planNew':
+    case 'planSwitch':
+    case 'planRename':
+    case 'planDelete':
+    case 'loadFile':
+      return plan; // see fileReducer
   }
+}
+
+// ---------- several plans de veille per town ----------
+const OWN_KEYS = ['watch', 'season', 'dayWatch', 'scenarios', 'dayStatus', 'builds'] as const;
+
+/** The plan's own part: its watches, items, scenarios, planned statuses and buildings, tonight's statuses. */
+export function ownOf(p: Plan): OwnPart {
+  return {
+    watch: p.watch, season: p.season, dayWatch: p.dayWatch ?? {}, scenarios: p.scenarios ?? {}, dayStatus: p.dayStatus ?? {},
+    builds: p.builds ?? {}, statuses: Object.fromEntries(p.citizens.map((c) => [c.id, c.statuses])),
+  };
+}
+
+/** The shared part: the plan without its own choices (citizens keep their default statuses). */
+function baseOf(p: Plan, defaults?: Plan['citizens']): Plan {
+  const prev = new Map((defaults ?? []).map((c) => [c.id, c.statuses]));
+  const base: Plan = { ...p, watch: [], season: {}, citizens: p.citizens.map((c) => ({ ...c, statuses: prev.get(c.id) ?? c.statuses })) };
+  for (const k of OWN_KEYS) if (k !== 'watch' && k !== 'season') delete base[k];
+  return base;
+}
+
+/** A plan of the town: the shared base with that plan's own part (unknown citizens dropped, items within the bank). */
+export function composePlan(file: TownFile, index = file.active): Plan {
+  const { base } = file;
+  const own = file.plans[index].own;
+  const ids = new Set(base.citizens.map((c) => c.id));
+  const citizens = base.citizens.map((c) => ({ ...c, statuses: own.statuses[c.id] ?? c.statuses }));
+  const p: Plan = {
+    ...base, citizens, season: Object.fromEntries(Object.entries(own.season).filter(([id]) => ids.has(id))),
+    dayWatch: own.dayWatch, scenarios: own.scenarios, dayStatus: own.dayStatus, builds: own.builds, watch: [],
+  };
+  return { ...p, watch: fitWatch(own.watch, p) };
+}
+
+/** A town with one plan. */
+export const fileOf = (plan: Plan, name = 'Plan 1'): TownFile => ({ version: 2, base: baseOf(plan), plans: [{ name, own: ownOf(plan) }], active: 0 });
+
+/** An empty plan of the town: no watches, items, planned statuses or buildings; tonight's statuses kept. */
+const emptyOwn = (p: Plan): OwnPart => ({ ...ownOf(p), watch: [], season: {}, dayWatch: {}, scenarios: {}, dayStatus: {}, builds: {} });
+
+export function fileReducer(file: TownFile, a: Action): TownFile {
+  const plans = file.plans;
+  switch (a.type) {
+    case 'load':
+      return fileOf(a.plan);
+    case 'loadFile':
+      return a.file;
+    case 'planNew': {
+      const cur = composePlan(file);
+      const own = a.copy ? ownOf(cur) : emptyOwn(cur);
+      return { ...file, plans: [...plans, { name: a.name.trim() || `Plan ${plans.length + 1}`, own }], active: plans.length };
+    }
+    case 'planSwitch':
+      return a.index >= 0 && a.index < plans.length ? { ...file, active: a.index } : file;
+    case 'planRename':
+      if (!plans[a.index]) return file;
+      return { ...file, plans: plans.map((p, i) => (i === a.index ? { ...p, name: a.name.trim() || p.name } : p)) };
+    case 'planDelete': {
+      if (plans.length <= 1 || !plans[a.index]) return file;
+      const active = file.active > a.index ? file.active - 1 : Math.min(file.active, plans.length - 2);
+      return { ...file, plans: plans.filter((_, i) => i !== a.index), active };
+    }
+  }
+  const cur = composePlan(file);
+  const next = reducer(cur, a);
+  if (next === cur) return file;
+  const base = baseOf(next, file.base.citizens);
+  return {
+    ...file, base,
+    plans: plans.map((p, i) => {
+      if (i === file.active) return { ...p, own: ownOf(next) };
+      // a citizen deleted: taken out of every plan too
+      if (a.type === 'deleteCitizen') return { ...p, own: ownOf(reducer(composePlan(file, i), a)) };
+      return p;
+    }),
+  };
 }
 
 // ---------- persistence & sharing ----------
 const KEY = 'galawatch.plan.v1';
+const FILE_KEY = 'galawatch.town.v2';
 
 export const emptyTown = (): Town => ({
   name: '', day: 1, type: 'normal', attackMin: 0, attackMax: 0, townDef: 0, roundPath: 0, adjust: -1,
@@ -328,42 +417,66 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
-export async function encodePlan(plan: Plan): Promise<string> {
-  const json = new TextEncoder().encode(JSON.stringify(plan));
+/**
+ * A town file from storage or a link: a v2 file (base + plans, each plan checked against the base), or an older
+ * single plan, which becomes a town with one plan.
+ */
+export function normalizeFile(o: unknown): TownFile | null {
+  const f = o as Partial<TownFile> | null;
+  if (!f || typeof f !== 'object') return null;
+  if (f.version !== 2) { const p = normalize(o); return p ? fileOf(p) : null; }
+  const raw = normalize(f.base);
+  if (!raw) return null;
+  const base = baseOf(raw, raw.citizens);
+  const plans = (Array.isArray(f.plans) ? f.plans : []).flatMap((pv, i) => {
+    const own = (pv?.own ?? {}) as Partial<OwnPart>;
+    const statuses = own.statuses ?? {};
+    const p = normalize({ ...base, ...own, citizens: base.citizens.map((c) => ({ ...c, statuses: Array.isArray(statuses[c.id]) ? statuses[c.id] : c.statuses })) });
+    return p ? [{ name: String(pv?.name ?? `Plan ${i + 1}`), own: ownOf(p) }] : [];
+  });
+  if (!plans.length) return fileOf(base);
+  return { version: 2, base, plans, active: Math.min(Math.max(0, Number(f.active) || 0), plans.length - 1) };
+}
+
+export async function encodeFile(file: TownFile): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify(file));
   return b64url(await pipe(json, new CompressionStream('deflate-raw')));
 }
 
-export async function decodePlan(s: string): Promise<Plan | null> {
+export async function decodeFile(s: string): Promise<TownFile | null> {
   try {
     const bytes = await pipe(unb64url(s), new DecompressionStream('deflate-raw'));
-    return normalize(JSON.parse(new TextDecoder().decode(bytes)));
+    return normalizeFile(JSON.parse(new TextDecoder().decode(bytes)));
   } catch {
     return null;
   }
 }
 
-function loadLocal(): Plan | null {
+/** The saved town: the v2 file, else the older single plan (kept as is, as a backup). */
+function loadLocal(): TownFile | null {
   try {
-    const s = localStorage.getItem(KEY);
-    return s ? normalize(JSON.parse(s)) : null;
+    const s = localStorage.getItem(FILE_KEY) ?? localStorage.getItem(KEY);
+    return s ? normalizeFile(JSON.parse(s)) : null;
   } catch {
     return null;
   }
 }
 
+/** The town and its plans; `plan` is the active plan as the rest of the app sees it. */
 export function usePlan(demo: () => Plan) {
-  const [plan, dispatch] = useReducer(reducer, undefined, () => loadLocal() ?? demo());
+  const [file, dispatch] = useReducer(fileReducer, undefined, () => loadLocal() ?? fileOf(demo()));
+  const plan = useMemo(() => composePlan(file), [file]);
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch { /* storage full or disabled */ }
-  }, [plan]);
+    try { localStorage.setItem(FILE_KEY, JSON.stringify(file)); } catch { /* storage full or disabled */ }
+  }, [file]);
   // shared link: #p=<compressed plan>
   useEffect(() => {
     const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
     if (!m) return;
-    decodePlan(m[1]).then((p) => {
-      if (p) dispatch({ type: 'load', plan: p });
+    decodeFile(m[1]).then((f) => {
+      if (f) dispatch({ type: 'loadFile', file: f });
       history.replaceState(null, '', location.pathname + location.search);
     });
   }, []);
-  return [plan, dispatch] as const;
+  return [plan, dispatch, file] as const;
 }

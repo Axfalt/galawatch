@@ -5,13 +5,13 @@ import {
   BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
-import type { Citizen, Plan } from '../engine/types';
-import { reducer, transferStatus, type Action } from '../state';
+import type { Citizen, Plan, TownFile } from '../engine/types';
+import { composePlan, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg } from './common';
 import { SurvivalBlock, onDay } from './Survival';
 
-export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
+export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
   const { t } = useI18n();
   const today = plan.town.day;
   const days = seasonDays(plan);
@@ -39,6 +39,7 @@ export function SeasonView({ plan, dispatch, onOpenDay }: { plan: Plan; dispatch
       <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
+        <PlanBar file={file} days={days} dispatch={dispatch} />
         <SurvivalBlock plan={plan} hint="survivalHint" />
         <div className="season-wrap">
           <table className="season">
@@ -484,5 +485,68 @@ export function SeasonRange({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
       </div>
       <p className="muted" style={{ marginBottom: 0 }}>{t('seasonRangeHint', { max: SEASON_MAX_DAYS })}</p>
     </>
+  );
+}
+
+/** Expected deaths, watches and uncovered nights of a plan over the shown days. */
+function planFigures(p: Plan, days: number[]) {
+  let deaths = 0, watches = 0, uncovered = 0;
+  for (const d of days) {
+    const tot = computeWatch(planForDay(p, d));
+    deaths += tot.expectedDeaths;
+    watches += tot.count;
+    if (tot.need > tot.total) uncovered++;
+  }
+  return { deaths, watches, uncovered };
+}
+
+/**
+ * The plans de veille of the town: switch, copy, start empty, rename, delete. Each tab shows its figures over the
+ * shown days, to compare plans against the same setting.
+ */
+function PlanBar({ file, days, dispatch }: { file: TownFile; days: number[]; dispatch: (a: Action) => void }) {
+  const { t, lang } = useI18n();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const figures = useMemo(() => file.plans.map((_, i) => planFigures(composePlan(file, i), days)), [file, days]);
+  const nextName = () => {
+    const used = new Set(file.plans.map((p) => p.name));
+    for (let i = file.plans.length + 1; ; i++) { const n = t('planName', { n: i }); if (!used.has(n)) return n; }
+  };
+  const num = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
+  return (
+    <div className="scenbar planbar" role="tablist" aria-label={t('plans')}>
+      <span className="lbl" title={t('plansHint')}>{t('plans')}</span>
+      {file.plans.map((p, i) => {
+        const on = i === file.active;
+        const f = figures[i];
+        return (
+          <span key={i} className={`scen ${on ? 'on' : ''}`}>
+            {on && renaming !== null ? (
+              <input
+                className="input" autoFocus value={renaming} aria-label={t('planRename')}
+                onChange={(e) => setRenaming(e.target.value)}
+                onBlur={() => { dispatch({ type: 'planRename', index: i, name: renaming }); setRenaming(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(null); }}
+              />
+            ) : (
+              <button type="button" role="tab" aria-selected={on} className="nm" title={on ? t('planRename') : t('planOpen')}
+                onClick={() => (on ? setRenaming(p.name) : dispatch({ type: 'planSwitch', index: i }))}>
+                {p.name}
+              </button>
+            )}
+            <span className="st" title={t('planFigures')}>
+              {num(f.deaths)}<Icon name="death" alt={t('sumDeaths')} /> · {f.watches}<Icon name="small_human" alt={t('plannedWatches')} />
+              {' · '}<span style={{ color: f.uncovered ? 'var(--bad)' : 'var(--ok)' }}>{f.uncovered ? t('planUncovered', { n: f.uncovered }) : '✓'}</span>
+            </span>
+            {file.plans.length > 1 && (
+              <button type="button" className="gw-x" aria-label={`${t('planDelete')} : ${p.name}`} title={t('planDelete')}
+                onClick={() => { if (confirm(t('planDeleteConfirm', { name: p.name }))) dispatch({ type: 'planDelete', index: i }); }}>✕</button>
+            )}
+          </span>
+        );
+      })}
+      <button type="button" className="gw-btn small" title={t('planCopyTitle')} onClick={() => dispatch({ type: 'planNew', copy: true, name: nextName() })}>{t('planCopy')}</button>
+      <button type="button" className="gw-btn small" title={t('planEmptyTitle')} onClick={() => dispatch({ type: 'planNew', copy: false, name: nextName() })}>{t('planEmpty')}</button>
+    </div>
   );
 }

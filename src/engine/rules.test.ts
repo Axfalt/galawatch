@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_MEAN, ATTACK_MEDIAN, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
-import { reducer, transferStatus } from '../state';
+import { composePlan, fileOf, fileReducer, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -356,5 +356,58 @@ describe('unknown attacks', () => {
     expect(townForDay(q, 24).attackMax).toBe(Math.round(r.min + (r.max - r.min) / 3));
     // a typed attack wins
     expect(townForDay({ ...p, dayTown: { 24: { attackMax: 9000 } } }, 24).attackMax).toBe(9000);
+  });
+});
+
+describe('several plans de veille for one town', () => {
+  const start = () => fileOf({
+    version: 1, town: town({ day: 5, guardroom: false }), bank: { 'coffee_#00': 2 }, season: {}, stock: {},
+    citizens: [cit({ id: 'a', name: 'A' }), cit({ id: 'b', name: 'B', statuses: ['wound1'] })], watch: [{ citizenId: 'a', items: {} }],
+  } as unknown as Plan);
+
+  it('a copied plan is independent; shared changes show in every plan', () => {
+    let f = fileReducer(start(), { type: 'planNew', copy: true, name: 'Plan 2' });
+    expect(f.active).toBe(1);
+    f = fileReducer(f, { type: 'addWatcher', citizenId: 'b' });
+    f = fileReducer(f, { type: 'build', key: 'guardroom', day: 7 });
+    f = fileReducer(f, { type: 'addStatus', citizenId: 'a', status: 'drunk' });
+    f = fileReducer(f, { type: 'dayTown', day: 6, patch: { attackMax: 999 } }); // shared
+    f = fileReducer(f, { type: 'setBank', itemId: 'coffee_#00', count: 5 }); // shared
+    const p1 = composePlan(f, 0), p2 = composePlan(f, 1);
+    expect(p1.watch.map((w) => w.citizenId)).toEqual(['a']);
+    expect(p2.watch.map((w) => w.citizenId)).toEqual(['a', 'b']);
+    expect(p1.builds).toEqual({});
+    expect(p2.builds).toEqual({ guardroom: 7 });
+    expect(p1.citizens[0].statuses).toEqual([]);
+    expect(p2.citizens[0].statuses).toEqual(['drunk']);
+    expect(p1.citizens[1].statuses).toEqual(['wound1']); // facts copied
+    for (const p of [p1, p2]) {
+      expect(p.dayTown?.[6]?.attackMax).toBe(999);
+      expect(p.bank['coffee_#00']).toBe(5);
+    }
+  });
+
+  it('an empty plan keeps tonight statuses only; deleting a citizen cleans every plan; the last plan stays', () => {
+    let f = fileReducer(start(), { type: 'toggleSeason', citizenId: 'a', day: 6, on: true });
+    f = fileReducer(f, { type: 'planNew', copy: false, name: 'Vide' });
+    expect(composePlan(f).watch).toEqual([]);
+    expect(composePlan(f).season).toEqual({});
+    expect(composePlan(f).citizens[1].statuses).toEqual(['wound1']);
+    f = fileReducer(f, { type: 'planSwitch', index: 0 });
+    f = fileReducer(f, { type: 'deleteCitizen', id: 'a' });
+    expect(composePlan(f, 0).season).toEqual({});
+    expect(f.plans.every((p) => !('a' in p.own.statuses))).toBe(true);
+    f = fileReducer(f, { type: 'planDelete', index: 1 });
+    expect(fileReducer(f, { type: 'planDelete', index: 0 })).toBe(f);
+  });
+
+  it('an older single plan becomes a town with one plan', () => {
+    const old = { version: 1, town: town(), bank: {}, season: {}, citizens: [cit()], watch: [{ citizenId: 'a', items: {} }] };
+    const f = normalizeFile(JSON.parse(JSON.stringify(old)))!;
+    expect(f.plans.map((p) => p.name)).toEqual(['Plan 1']);
+    expect(composePlan(f).watch.map((w) => w.citizenId)).toEqual(['a']);
+    const again = normalizeFile(JSON.parse(JSON.stringify(f)))!; // saved and loaded: stable
+    expect(normalizeFile(JSON.parse(JSON.stringify(again)))).toEqual(again);
+    expect(composePlan(again).watch.map((w) => w.citizenId)).toEqual(['a']);
   });
 });
