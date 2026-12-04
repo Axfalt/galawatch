@@ -58,7 +58,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
   const [open, toggle] = useFold('cons', false);
   const reloads = reloadNeeds(plan);
   // alcohol / drugs taken tonight: one per drunk / drugged watcher
-  const boostUse = dayStates(plan, plan.town.day)[0].used;
+  const boostUse = dayStates(plan, plan.town.day).at(-1)!.used;
   const rows = consumption(plan);
   const nightsText = (stock: number, need: number) => {
     if (need <= 0) return null;
@@ -121,7 +121,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
               key={n.resource} icon={img.item(r)} name={L(r.label)} stock={n.stock} need={n.need}
               title={n.items.map((x) => `${L(ITEMS.get(x.id)!.label)} ×${x.count}`).join(', ')}
               onSet={(c) => dispatch({ type: 'setStock', resource: n.resource, count: c })}
-              foot={nightsText(n.stock, n.need)}
+              foot={n.free ? t('valveFree') : nightsText(n.stock, n.need)}
             />
           );
         })}

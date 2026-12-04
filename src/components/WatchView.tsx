@@ -117,7 +117,10 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
     <div className="scenbar" role="tablist" aria-label={t('scenarios')}>
       <span className="lbl" title={t('scenarioHint')}>{t('scenarios')}</span>
       {list.map((s, i) => {
-        const tot = i === active ? totals : computeWatch({ ...plan, watch: fitWatch(s.watch, plan) });
+        // another scenario gets the day's stock and what the bank can spare
+        const pool = { ...plan.bank };
+        for (const [id, r] of Object.entries(plan.view?.reserve ?? {})) pool[id] = (pool[id] ?? 0) + r;
+        const tot = i === active ? totals : computeWatch({ ...plan, watch: fitWatch(s.watch, { ...plan, bank: pool }) });
         const cov = Math.round(tot.coverage * 100);
         const on = i === active;
         return (
@@ -279,7 +282,10 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
     if (p.from.kind === 'watcher' && p.from.citizenId === c.id) return null;
     const it = ITEMS.get(p.itemId);
     if (!it) return null;
-    if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) <= 0) return { refuse: 'refuse_none' };
+    // from the day's stock, or (none left there) from what the bank can spare that day
+    const spare = plan.view?.reserve[p.itemId] ?? 0;
+    if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };
+    if (p.from.kind === 'city' && spare <= 0) return { refuse: 'refuse_noSpare' };
     const why = canCarry(w.items, it, carrySlots(c));
     if (why) return { refuse: why };
     return { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } };

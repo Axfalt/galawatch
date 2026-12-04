@@ -28,6 +28,8 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
     return null;
   });
   const counts = left ? bankLeft(plan) : plan.bank;
+  // the day's stock left; an item it lacks can still come from what the bank spares that day
+  const spare = left ? plan.view?.reserve ?? {} : {};
   const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
   // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
   const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
@@ -52,20 +54,20 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
           );
         })}
         {items.map((it) => (
-          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0}
-            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})`} />
+          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0}
+            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})${spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
         ))}
       </div>
     </div>
   );
 }
 
-function SurvivalItem({ id, n, label }: { id: string; n: number; label: string }) {
+function SurvivalItem({ id, n, spare = 0, label }: { id: string; n: number; spare?: number; label: string }) {
   const it = ITEMS.get(id)!;
-  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, n > 0);
+  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, n + spare > 0);
   return (
-    <span className={`surv-it ${n > 0 ? '' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
-      <img src={img.item(it)} alt={label} /><small>×{n}</small>
+    <span className={`surv-it ${n > 0 ? '' : spare > 0 ? 'spare' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
+      <img src={img.item(it)} alt={label} /><small>×{n}{spare > 0 && <i>+{spare}</i>}</small>
     </span>
   );
 }

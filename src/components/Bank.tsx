@@ -41,20 +41,24 @@ function SubHeader({ sub }: { sub: string }) {
   return <div className="sub-h"><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></div>;
 }
 
+/**
+ * The day's stock (step 2 of the watch: what the day draws from the bank, to share out among its watchers), and under
+ * it the bank's copies still free that day (step 3: drawn for the day when given to a watcher). `plan` is the day's view.
+ */
 export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
   const { t } = useI18n();
   const left = bankLeft(plan);
   const groups = useMemo(() => groupItems(Object.keys(plan.bank), plan), [plan]);
-  const drop = useDrop('bank', (p) => (p.kind === 'item' && p.from.kind === 'watcher' ? { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } } : null));
+  const drop = useDrop('bank', (p) => (p.kind === 'item' && (p.from.kind === 'watcher' || p.from.kind === 'city') ? { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } } : null));
   return (
     <section className={`gw-cell ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} aria-labelledby="bank-h" {...drop.props}>
       <h2 id="bank-h" className="gw-h">
-        <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('bank')}
+        <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('dayStock')}
         <span className="hint"><button type="button" className="gw-btn small" onClick={onEdit}>{t('bankEdit')}</button></span>
       </h2>
-      <div className="muted" style={{ margin: '0 0 6px' }}>{t('bankHint')} · {t('sortNote')}</div>
+      <div className="muted" style={{ margin: '0 0 6px' }}>{t('dayStockHint')} · {t('sortNote')}</div>
       <div className="gw-bank">
-        {groups.length === 0 && <div className="muted">{t('bankEmpty')}</div>}
+        {groups.length === 0 && <div className="muted">{t('dayStockEmpty')}</div>}
         {groups.map((g) => (
           <div key={String(g.heavy)} className="bank-group">
             <h3>
@@ -71,14 +75,46 @@ export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
           </div>
         ))}
       </div>
+      <Reserve plan={plan} />
       <p className="muted" style={{ margin: '8px 0 0' }}>{t('bankFoot')}</p>
     </section>
   );
 }
 
-function BankRow({ plan, it, left }: { plan: Plan; it: ItemProto; left: number }) {
+/** The bank's copies still free on the day (no other day needs them): drag one onto a watcher to draw it. */
+function Reserve({ plan }: { plan: Plan }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const reserve = plan.view?.reserve ?? {};
+  const groups = useMemo(() => groupItems(Object.keys(reserve), plan), [reserve, plan]);
+  const count = Object.values(reserve).reduce((a, n) => a + n, 0);
+  // a watcher's item or the day's stock dropped here goes back to the bank (no longer drawn that day)
+  // (a reserve item dropped back on the reserve does nothing, rather than reaching the day's stock around it)
+  const drop = useDrop('reserve', (p) => {
+    if (p.kind !== 'item') return null;
+    if (p.from.kind === 'city') return { refuse: 'refuse_none' };
+    return { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'city' } };
+  });
+  return (
+    <div className={`reserve ${drop.canDrop ? (drop.isOver ? 'drop-over' : 'drop-ok') : ''}`} {...drop.props}>
+      <button type="button" className="sub-h fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden className="caret">{open || drop.canDrop ? '▾' : '▸'}</span>{t('cityReserve')} ({count})
+        <span className="note">{drop.canDrop ? t('reserveDrop') : t('cityReserveNote')}</span>
+      </button>
+      {(open || drop.canDrop) && (
+        <div className="gw-bank">
+          <div className="muted" style={{ margin: '2px 0 4px' }}>{t('cityReserveHint')}</div>
+          {groups.length === 0 && <div className="muted">{t('reserveEmpty')}</div>}
+          {groups.flatMap((g) => g.subs.flatMap((s) => s.items)).map((it) => <BankRow key={it.id} plan={plan} it={it} left={reserve[it.id] ?? 0} city />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: number; city?: boolean }) {
   const { L, lang } = useI18n();
-  const drag = useDrag({ kind: 'item', itemId: it.id, from: { kind: 'bank' } }, left > 0);
+  const drag = useDrag({ kind: 'item', itemId: it.id, from: { kind: city ? 'city' : 'bank' } }, left > 0);
   const d = itemDefense(it, plan.town);
   const bonus = itemBonuses(it, plan.town);
   return (

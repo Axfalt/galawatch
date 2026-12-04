@@ -19,7 +19,7 @@ type Resolver = (p: Payload) => Resolution;
 interface Over { target: string; res: Resolution }
 
 /** Payloads that can be locked for giving out again and again: they come from a stock, not from a citizen. */
-export const lockable = (p: Payload) => (p.kind === 'item' && p.from.kind === 'bank') || (p.kind === 'status' && p.from === 'palette');
+export const lockable = (p: Payload) => (p.kind === 'item' && (p.from.kind === 'bank' || p.from.kind === 'city')) || (p.kind === 'status' && p.from === 'palette');
 
 interface Ctx {
   payload: Payload | null;

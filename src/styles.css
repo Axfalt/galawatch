@@ -165,8 +165,8 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .caret { display: inline-block; width: 10px; font-variant: normal; }
 .cons-short { color: var(--bad) !important; font-weight: 800; font-variant: normal; }
 .cons-total.folded { margin: 0; }
-.reloads button.sub-h.fold { width: 100%; border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
-.reloads button.sub-h.fold:hover { color: #fff; }
+.reloads button.sub-h.fold, .reserve button.sub-h.fold { width: 100%; border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.reloads button.sub-h.fold:hover, .reserve button.sub-h.fold:hover { color: #fff; }
 
 /* roster drawer */
 .drawer-btn {
@@ -235,10 +235,15 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 }
 .bank-group h3 .note { margin-left: auto; font-size: 11px; font-weight: 700; font-variant: normal; color: var(--soft); }
 .bank-sub { padding-left: 6px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
-.bank-sub .sub-h, .reloads .sub-h { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
-.bank-sub .sub-h .note, .reloads .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
+.bank-sub .sub-h, .reloads .sub-h, .reserve .sub-h { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
+.bank-sub .sub-h .note, .reloads .sub-h .note, .reserve .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
 .bank-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: rgba(60, 30, 15, .55); cursor: grab; }
 .bank-row.none { opacity: .45; filter: grayscale(1); cursor: default; }
+.reserve { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.reserve > .sub-h { width: 100%; }
+.reserve .bank-row { background: rgba(30, 20, 10, .45); }
+.surv-it.spare { opacity: .7; }
+.surv-it small i { font-style: normal; color: var(--strip-text); margin-left: 1px; }
 .bank-row .nm { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; font-variant: small-caps; }
 .bank-row .num { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .bank-row .left { min-width: 28px; text-align: right; font-size: 12px; font-weight: 900; }
