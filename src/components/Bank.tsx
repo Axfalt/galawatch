@@ -6,6 +6,7 @@ import { bankLeft, itemBonuses, itemDefense } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, Modal } from './common';
+import { readFold, writeFold } from '../settings';
 
 /**
  * Sub-groups of the bank: rechargeable weapons are split by what reloads them (batteries, water…),
@@ -173,19 +174,26 @@ export function CityStock({ plan, dispatch }: { plan: Plan; dispatch: (a: Action
 
 /**
  * Watch items of the bank, each with its count. `all`: every item (search to narrow); otherwise the ones the bank or
- * the game has, and searching shows every item that matches, to add one.
+ * the game has, unless "items at 0" is ticked (remembered); searching shows every item that matches, to add one.
  */
 function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) => void; all?: boolean }) {
   const { t, L } = useI18n();
   const [q, setQ] = useState('');
+  const [zero, setZero] = useState(() => readFold('cityStock.zero', false));
   const has = (id: string) => (plan.bank[id] ?? 0) > 0 || (plan.game?.bank[id] ?? 0) > 0;
   const list = GAME.items
-    .filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || has(it.id)))
+    .filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || zero || has(it.id)))
     .sort((a, b) => Number(has(b.id)) - Number(has(a.id)) || L(a.label).localeCompare(L(b.label)));
   return (
     <>
       <input className="input" style={{ width: '100%', margin: '4px 0 6px', boxSizing: 'border-box' }} placeholder={t('search')} value={q}
         onChange={(e) => setQ(e.target.value)} autoFocus={all} aria-label={t('search')} />
+      {!all && (
+        <label className="check city-zero">
+          <input type="checkbox" checked={zero} onChange={(e) => { setZero(e.target.checked); writeFold('cityStock.zero', e.target.checked); }} />
+          {t('cityStockZero')}
+        </label>
+      )}
       <div className="city-list" style={all ? { maxHeight: '60vh', overflow: 'auto' } : undefined}>
         {list.length === 0 && <div className="muted">{q ? t('cityStockNoMatch') : t('bankEmpty')}</div>}
         {list.map((it) => (
