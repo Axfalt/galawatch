@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, carrySlots, carriedOf, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carrySlots, carriedOf, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
@@ -231,6 +231,13 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     const it = ITEMS.get(p.itemId);
     if (!it) return null;
     const v = viewOf(d);
+    // a personal item (guardian's shield): its owner only
+    if (!bankable(p.itemId)) {
+      if (p.from.kind === 'watcher') return { refuse: 'refuse_own' };
+      const own = personalRefusal(c, cell.items, p.itemId) ?? canCarry(cell.items, it, carrySlots(v.citizens.find((x) => x.id === c.id) ?? c));
+      if (own) return { refuse: own };
+      return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } });
+    }
     // from the day's stock, or (none left there) from what the town can spare
     const spare = v.view?.reserve[p.itemId] ?? 0;
     if (p.from.kind === 'bank' && (bankLeft(v)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };

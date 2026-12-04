@@ -38,7 +38,7 @@ export function demoPlan(): Plan {
     bank: {
       'bed_#00': 2, 'distri_#00': 1, 'chair_#00': 1, 'pet_dog_#00': 1, 'tekel_#00': 1, 'chainsaw_#00': 1,
       'cutcut_#00': 2, 'knife_#00': 1, 'grenade_#00': 3, 'claymo_#00': 1, 'car_door_#00': 1, 'taser_#00': 2,
-      'coffee_#00': 4, 'shield_#00': 1, 'watergun_3_#00': 2,
+      'coffee_#00': 4, 'watergun_3_#00': 2,
     },
     season: { lila: [10, 12], gribouille: [10], fifou: [11] },
     stock: { 'pile_#00': 2, 'water_#00': 6, alcohol: 3, drugs: 2, steak: 1 },

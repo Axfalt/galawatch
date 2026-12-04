@@ -455,9 +455,20 @@ export function projectCitizen(plan: Plan, c: Citizen, day: number): Citizen {
   return out;
 }
 
-/** Items a citizen brings from home for the watch, not from the bank: a guardian's riot shield. */
+/**
+ * Items a citizen brings from home for the watch: a guardian's riot shield. It is theirs alone: it never goes in
+ * the bank, nobody else can carry it.
+ */
 const OWN_ITEMS: Record<string, Record<string, number>> = { guardian: { 'shield_#00': 1 } };
 export const ownItems = (c: Citizen | undefined): Record<string, number> => ({ ...(c ? OWN_ITEMS[c.profession] : undefined) });
+const PERSONAL = new Set(Object.values(OWN_ITEMS).flatMap((m) => Object.keys(m)));
+/** Can the bank hold this item? (not a profession's personal item) */
+export const bankable = (id: string) => !PERSONAL.has(id);
+/** Why this citizen cannot carry one more of a personal item (null = fine, or not a personal item). */
+export function personalRefusal(c: Citizen | undefined, items: Record<string, number>, id: string): 'refuse_own' | null {
+  if (bankable(id)) return null;
+  return (items[id] ?? 0) < (ownItems(c)[id] ?? 0) ? null : 'refuse_own';
+}
 
 /**
  * Items carried by a watch, summed per item. With `citizens`: only what they take from the bank (a guardian's own

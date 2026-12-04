@@ -1,6 +1,6 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { SURVIVAL_STATUSES, bankLeft } from '../engine/rules';
+import { SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { useDrag, useDrop, type Resolution } from '../dnd';
@@ -54,20 +54,22 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
           );
         })}
         {items.map((it) => (
-          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0}
-            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})${spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
+          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
+            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
         ))}
       </div>
     </div>
   );
 }
 
-function SurvivalItem({ id, n, spare = 0, label }: { id: string; n: number; spare?: number; label: string }) {
+function SurvivalItem({ id, n, spare = 0, own, label }: { id: string; n: number; spare?: number; own?: boolean; label: string }) {
+  const { t } = useI18n();
   const it = ITEMS.get(id)!;
-  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, n + spare > 0);
+  // a personal item (guardian's shield) is not counted in the bank: it can always be given back to its owner
+  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, own || n + spare > 0);
   return (
-    <span className={`surv-it ${n > 0 ? '' : spare > 0 ? 'spare' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
-      <img src={img.item(it)} alt={label} /><small>×{n}{spare > 0 && <i>+{spare}</i>}</small>
+    <span className={`surv-it ${own || n > 0 ? '' : spare > 0 ? 'spare' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
+      <img src={img.item(it)} alt={label} /><small>{own ? t('ownItem') : <>×{n}{spare > 0 && <i>+{spare}</i>}</>}</small>
     </span>
   );
 }

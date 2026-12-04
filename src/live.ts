@@ -1,7 +1,7 @@
 // The town as MyHordes reported it at the player's last login (see api/myhordes.mjs snapshotOf), merged into a
 // town file. Only what the game exposes is replaced; statuses, past watches, plans… stay as the player typed them.
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEPS } from './engine/rules';
+import { BUILD_STEPS, bankable } from './engine/rules';
 import type { Citizen, TownFile, TownType } from './engine/types';
 import { normalizeFile } from './state';
 
@@ -66,7 +66,7 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
   const counts: Record<string, number> = {};
   for (const b of live.bank) if (!b.broken) counts[b.id] = (counts[b.id] ?? 0) + b.count;
   const game = {
-    bank: Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && n > 0)),
+    bank: Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && bankable(id) && n > 0)),
     stock: Object.fromEntries([...RESOURCES.values()].map((r) => [r.id, (r.members ?? [{ id: r.id }]).reduce((n, m) => n + (counts[m.id] ?? 0), 0)])),
   };
   // counts set by hand (not what the game said last time) are kept; the others follow the game

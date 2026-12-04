@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
-import { bankLeft, itemBonuses, itemDefense } from '../engine/rules';
+import { bankLeft, bankable, itemBonuses, itemDefense } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, Modal } from './common';
@@ -184,7 +184,7 @@ function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) 
   const [q, setQ] = useState('');
   const [zero, setZero] = useState(() => readFold('cityStock.zero', false));
   const has = (id: string) => (plan.bank[id] ?? 0) > 0 || (plan.game?.bank[id] ?? 0) > 0;
-  const ids = GAME.items.filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || zero || has(it.id))).map((it) => it.id);
+  const ids = GAME.items.filter((it) => bankable(it.id) && (q ? norm(L(it.label)).includes(norm(q)) : all || zero || has(it.id))).map((it) => it.id);
   // Encombrants / Autres, then by what the watch does to them; in each, the ones the bank has first
   const groups = groupItems(ids, plan, CITY_SUBS, (it) => has(it.id));
   return (

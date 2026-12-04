@@ -143,7 +143,7 @@ describe('plan helpers', () => {
   });
   it('consumption: single-use and breakable items carried tonight', () => {
     const plan = {
-      version: 1, town: town(), citizens: [cit({ id: 'a' })], season: {}, bank: { 'coffee_#00': 4, 'cutcut_#00': 1, 'shield_#00': 1 },
+      version: 1, town: town(), citizens: [cit({ id: 'a', profession: 'guardian' })], season: {}, bank: { 'coffee_#00': 4, 'cutcut_#00': 1 },
       watch: [{ citizenId: 'a', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'shield_#00': 1 } }],
     } as Plan;
     const rows = Object.fromEntries(consumption(plan).map((r) => [r.id, r]));
@@ -556,20 +556,27 @@ describe('profession items and statuses', () => {
   it('a guardian joins the watch with their own shield, which the bank does not give', () => {
     let plan = {
       version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'g', profession: 'guardian' }), cit({ id: 'a' })],
-      bank: { 'shield_#00': 1 }, stock: {}, watch: [], season: { g: [6] }, draw: {},
+      bank: {}, stock: {}, watch: [], season: { g: [6] }, draw: {},
     } as unknown as Plan;
     plan = reducer(plan, { type: 'addWatcher', citizenId: 'g' });
     plan = reducer(plan, { type: 'addWatcher', citizenId: 'a' });
     expect(plan.watch).toEqual([{ citizenId: 'g', items: { 'shield_#00': 1 } }, { citizenId: 'a', items: {} }]);
     expect(plan.draw).toEqual({}); // nothing drawn for it
-    const v = planForDay(plan, 5);
-    expect(v.watch[0].items).toEqual({ 'shield_#00': 1 });
-    expect(bankLeft(v)['shield_#00'] ?? 0).toBe(0); // the bank's shield is still there, not drawn
-    expect(v.view?.reserve['shield_#00']).toBe(1);
-    // the bank's shield can still go to someone else
-    plan = reducer(plan, { type: 'moveItem', itemId: 'shield_#00', from: { kind: 'city' }, to: { kind: 'watcher', citizenId: 'a' } });
-    expect(plan.watch[1].items).toEqual({ 'shield_#00': 1 });
-    expect(plan.draw?.[5]).toEqual({ 'shield_#00': 1 });
+    expect(planForDay(plan, 5).watch[0].items).toEqual({ 'shield_#00': 1 });
+    // never in the bank, never to someone else, one only
+    expect(reducer(plan, { type: 'setBank', itemId: 'shield_#00', count: 2 })).toBe(plan);
+    const give = (to: string) => reducer(plan, { type: 'moveItem', itemId: 'shield_#00', from: { kind: 'bank' }, to: { kind: 'watcher', citizenId: to } });
+    expect(give('a')).toBe(plan);
+    expect(give('g')).toBe(plan);
+    expect(reducer(plan, { type: 'moveItem', itemId: 'shield_#00', from: { kind: 'watcher', citizenId: 'g' }, to: { kind: 'watcher', citizenId: 'a' } })).toBe(plan);
+    // taken off, it stays home; given back from the survival block
+    plan = reducer(plan, { type: 'moveItem', itemId: 'shield_#00', from: { kind: 'watcher', citizenId: 'g' }, to: { kind: 'bank' } });
+    expect(plan.watch[0].items).toEqual({});
+    expect(plan.bank).toEqual({});
+    plan = give('g');
+    expect(plan.watch[0].items).toEqual({ 'shield_#00': 1 });
+    // older files and the game: no shield in the bank
+    expect(normalizeFile({ ...plan, bank: { 'shield_#00': 3, 'coffee_#00': 1 } })!.base.bank).toEqual({ 'coffee_#00': 1 });
     // a later day: a planned guardian starts with their shield too
     expect(planForDay(plan, 6).watch).toEqual([{ citizenId: 'g', items: { 'shield_#00': 1 } }]);
   });

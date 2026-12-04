@@ -62,6 +62,12 @@ describe('applyLive', () => {
     expect(p.stock).toMatchObject({ 'water_#00': 12, 'pile_#00': 3, alcohol: 3 });
   });
 
+  it('never puts a guardian’s shield in the bank', () => {
+    const q = composePlan(applyLive(fileOf(start()), live({ bank: [{ id: 'shield_#00', count: 2, broken: false }, { id: 'coffee_#00', count: 1, broken: false }] })));
+    expect(q.bank).toEqual({ 'coffee_#00': 1 });
+    expect(q.game?.bank).toEqual({ 'coffee_#00': 1 });
+  });
+
   it('knows small and panda towns', () => {
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, type: 'small' } }))).town.type).toBe('small');
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, hard: true } }))).town.type).toBe('panda');

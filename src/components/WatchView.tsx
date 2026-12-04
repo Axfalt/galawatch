@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, carrySlots, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -282,6 +282,14 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
     if (p.from.kind === 'watcher' && p.from.citizenId === c.id) return null;
     const it = ITEMS.get(p.itemId);
     if (!it) return null;
+    // a personal item (guardian's shield): its owner only, never handed from one watcher to another
+    if (!bankable(p.itemId)) {
+      if (p.from.kind === 'watcher') return { refuse: 'refuse_own' };
+      const own = personalRefusal(c, w.items, p.itemId);
+      if (own) return { refuse: own };
+      const why = canCarry(w.items, it, carrySlots(c));
+      return why ? { refuse: why } : { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } };
+    }
     // from the day's stock, or (none left there) from what the bank can spare that day
     const spare = plan.view?.reserve[p.itemId] ?? 0;
     if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };

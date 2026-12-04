@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, carriedOf, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
+import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -253,6 +253,17 @@ export function reducer(plan: Plan, a: Action): Plan {
       const id = a.itemId;
       const { from, to } = a;
       if (from.kind === to.kind && (from.kind !== 'watcher' || to.kind !== 'watcher' || from.citizenId === to.citizenId)) return plan;
+      // a personal item (guardian's shield): never in the bank; only its owner carries it, taken off it stays home
+      if (!bankable(id)) {
+        if (from.kind === 'watcher') {
+          if ((plan.watch.find((w) => w.citizenId === from.citizenId)?.items[id] ?? 0) < n || to.kind === 'watcher') return plan;
+          return { ...plan, watch: plan.watch.map((w) => (w.citizenId === from.citizenId ? { ...w, items: addItems(w.items, id, -n) } : w)) };
+        }
+        if (to.kind !== 'watcher') return plan;
+        const w = plan.watch.find((x) => x.citizenId === to.citizenId);
+        if (!w || personalRefusal(plan.citizens.find((c) => c.id === to.citizenId), w.items, id)) return plan;
+        return { ...plan, watch: plan.watch.map((x) => (x === w ? { ...x, items: addItems(x.items, id, 1) } : x)) };
+      }
       const spare = plan.view?.reserve[id] ?? 0;
       let p = plan;
       if (from.kind === 'watcher') {
@@ -282,7 +293,7 @@ export function reducer(plan: Plan, a: Action): Plan {
       const info = plan.view;
       if (!info) return plan;
       const cur = info.draw[a.itemId] ?? 0;
-      const count = Math.max(0, Math.floor(a.count) || 0);
+      const count = bankable(a.itemId) ? Math.max(0, Math.floor(a.count) || 0) : 0;
       // more only as far as the town can spare; fewer always (watchers give back what is no longer drawn)
       const next = count > cur ? Math.min(count, (plan.bank[a.itemId] ?? 0) + (info.reserve[a.itemId] ?? 0)) : count;
       if (next <= cur && count > cur) return plan;
@@ -299,6 +310,7 @@ export function reducer(plan: Plan, a: Action): Plan {
     case 'removeStatus':
       return { ...plan, citizens: plan.citizens.map((c) => (c.id === a.citizenId ? { ...c, statuses: c.statuses.filter((s) => s !== a.status) } : c)) };
     case 'setBank': {
+      if (!bankable(a.itemId)) return plan;
       // the town's stock: each day's view fits its draw and watch in it (a day drawing more turns red)
       const bank = { ...plan.bank, [a.itemId]: Math.max(0, Math.floor(a.count) || 0) };
       if (!bank[a.itemId]) delete bank[a.itemId];
@@ -493,9 +505,10 @@ export function normalize(p: unknown): Plan | null {
   }));
   const ids = new Set(citizens.map((c) => c.id));
   const bank: Record<string, number> = {};
-  for (const [k, v] of Object.entries(o.bank ?? {})) if (ITEMS.has(k) && Number(v) > 0) bank[k] = Number(v);
+  for (const [k, v] of Object.entries(o.bank ?? {})) if (ITEMS.has(k) && bankable(k) && Number(v) > 0) bank[k] = Number(v);
+  // watch items the bank can hold (a guardian's shield never is in it)
   const counts = (m: unknown) => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {})
-    .filter(([k, v]) => ITEMS.has(k) && Number(v) > 0).map(([k, v]) => [k, Math.floor(Number(v))]));
+    .filter(([k, v]) => ITEMS.has(k) && bankable(k) && Number(v) > 0).map(([k, v]) => [k, Math.floor(Number(v))]));
   const out: Plan = {
     version: 1,
     town: { ...emptyTown(), ...(o.town ?? {}) },
