@@ -325,6 +325,16 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock td.st.zero { opacity: .5; }
 .season tbody.stock td.st.short { background: var(--bad); color: #fff; }
 .season tbody.stock td.st.short small { color: #fff; }
+.season tbody.stock td.st.draw { cursor: pointer; position: relative; min-width: 40px; }
+.season tbody.stock td.st.draw b { font-size: 13px; }
+.season tbody.stock td.st.draw small { color: var(--strip-text); font-weight: 600; font-size: 10px; }
+.season tbody.stock td.st.draw .none { color: var(--strip-text); }
+.season tbody.stock td.st.draw.can:hover, .season tbody.stock td.st.draw:focus-visible { outline: 1px solid var(--warn); }
+.season tbody.stock td.st.draw .undealt { position: absolute; top: 0; right: 1px; font-size: 9px; font-style: normal; color: var(--warn); }
+.season tbody.stock tr.member th.who { padding-left: 14px; font-weight: 600; opacity: .85; }
+.season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
+.season tbody.stock th.who small { color: var(--strip-text); }
+.season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
 .season th.has-scen { position: relative; }
 .season th .scen-pop {
   display: none; position: absolute; z-index: 5; top: calc(100% - 2px); left: 50%; transform: translateX(-50%);
