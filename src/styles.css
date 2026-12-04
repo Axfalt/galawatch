@@ -244,6 +244,13 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .city-sub { margin-top: 10px; }
 .city-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 2px 8px; }
 .city-zero { margin: 0 0 6px; font-size: 12px; }
+.city-list .city-group, .city-list .city-subgroup { grid-column: 1 / -1; }
+.city-list .city-group { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; font-size: 14px; font-variant: small-caps; color: var(--warn); }
+.city-list .city-group:first-child { margin-top: 0; }
+.city-list .city-group .note { margin-left: auto; font-size: 11px; font-weight: 700; font-variant: normal; color: var(--soft); }
+.city-list .city-subgroup { margin-top: 4px; }
+.city-list .city-subgroup .sub-h { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
+.city-list .city-subgroup .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
 .city-row .ctl { display: inline-flex; align-items: center; gap: 3px; }
 .city-row .cnt { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .city-row .cnt .input { width: 52px; min-height: 24px; text-align: center; }

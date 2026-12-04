@@ -12,16 +12,19 @@ import { readFold, writeFold } from '../settings';
  * Sub-groups of the bank: rechargeable weapons are split by what reloads them (batteries, water…),
  * so each reload resource can be followed on its own.
  */
-const SUBS = ['broken', 'used', ...RELOADS.map((r) => `emptied:${r.id}`), 'emptied', 'intact'] as const;
+const SUBS: string[] = ['broken', 'used', ...RELOADS.map((r) => `emptied:${r.id}`), 'emptied', 'intact'];
+/** Town stock (Ville tab): repairable, reloadable by battery then water, single-use, then the rest. */
+const CITY_SUBS: string[] = ['broken', ...RELOADS.map((r) => `emptied:${r.id}`), 'used', 'emptied', 'intact'];
 const subOf = (it: ItemProto) => (it.fate === 'emptied' && it.reload?.uses ? `emptied:${it.reload.uses}` : it.fate);
 
 /** Encombrants / Autres, then Réparable / Utilisable / Rechargeable (per resource) / Intact, sorted by survival then defense. */
-export function groupItems(ids: string[], plan: Plan) {
+export function groupItems(ids: string[], plan: Plan, subs = SUBS, first?: (it: ItemProto) => boolean) {
   const its = ids.map((id) => ITEMS.get(id)).filter((x): x is ItemProto => !!x);
-  const sort = (a: ItemProto, b: ItemProto) => b.survival - a.survival || itemDefense(b, plan.town) - itemDefense(a, plan.town) || a.id.localeCompare(b.id);
+  const sort = (a: ItemProto, b: ItemProto) => (first ? Number(first(b)) - Number(first(a)) : 0)
+    || b.survival - a.survival || itemDefense(b, plan.town) - itemDefense(a, plan.town) || a.id.localeCompare(b.id);
   return [true, false].map((heavy) => ({
     heavy,
-    subs: SUBS.map((sub) => ({ sub: sub as string, items: its.filter((i) => i.heavy === heavy && subOf(i) === sub).sort(sort) })).filter((s) => s.items.length),
+    subs: subs.map((sub) => ({ sub, items: its.filter((i) => i.heavy === heavy && subOf(i) === sub).sort(sort) })).filter((s) => s.items.length),
   })).filter((g) => g.subs.length);
 }
 
@@ -181,9 +184,9 @@ function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) 
   const [q, setQ] = useState('');
   const [zero, setZero] = useState(() => readFold('cityStock.zero', false));
   const has = (id: string) => (plan.bank[id] ?? 0) > 0 || (plan.game?.bank[id] ?? 0) > 0;
-  const list = GAME.items
-    .filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || zero || has(it.id)))
-    .sort((a, b) => Number(has(b.id)) - Number(has(a.id)) || L(a.label).localeCompare(L(b.label)));
+  const ids = GAME.items.filter((it) => (q ? norm(L(it.label)).includes(norm(q)) : all || zero || has(it.id))).map((it) => it.id);
+  // Encombrants / Autres, then by what the watch does to them; in each, the ones the bank has first
+  const groups = groupItems(ids, plan, CITY_SUBS, (it) => has(it.id));
   return (
     <>
       <input className="input" style={{ width: '100%', margin: '4px 0 6px', boxSizing: 'border-box' }} placeholder={t('search')} value={q}
@@ -195,12 +198,22 @@ function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) 
         </label>
       )}
       <div className="city-list" style={all ? { maxHeight: '60vh', overflow: 'auto' } : undefined}>
-        {list.length === 0 && <div className="muted">{q ? t('cityStockNoMatch') : t('bankEmpty')}</div>}
-        {list.map((it) => (
-          <StockLine key={it.id} icon={img.item(it)} name={L(it.label)} n={plan.bank[it.id] ?? 0} game={plan.game ? plan.game.bank[it.id] ?? 0 : undefined}
-            extra={<span className="num" style={{ color: 'var(--warn)' }}>{fmtSigned(it.def)}<Icon name="small_def" /></span>}
-            onSet={(count) => dispatch({ type: 'setBank', itemId: it.id, count })} />
-        ))}
+        {ids.length === 0 && <div className="muted">{q ? t('cityStockNoMatch') : t('bankEmpty')}</div>}
+        {groups.map((g) => [
+          <h3 key={`h${g.heavy}`} className="city-group">
+            <img className="icon" src={img.item(ITEMS.get(g.heavy ? 'bed_#00' : 'cutcut_#00')!)} alt="" />
+            {g.heavy ? t('heavy') : t('light')}
+            <span className="note">{g.heavy ? t('heavyNote') : t('lightNote')}</span>
+          </h3>,
+          ...g.subs.flatMap((s) => [
+            <div key={`s${g.heavy}${s.sub}`} className="city-subgroup"><SubHeader sub={s.sub} /></div>,
+            ...s.items.map((it) => (
+              <StockLine key={it.id} icon={img.item(it)} name={L(it.label)} n={plan.bank[it.id] ?? 0} game={plan.game ? plan.game.bank[it.id] ?? 0 : undefined}
+                extra={<span className="num" style={{ color: 'var(--warn)' }}>{fmtSigned(it.def)}<Icon name="small_def" /></span>}
+                onSet={(count) => dispatch({ type: 'setBank', itemId: it.id, count })} />
+            )),
+          ]),
+        ])}
       </div>
     </>
   );
