@@ -44,6 +44,18 @@ export function writeLang(lang: Lang) {
   push({ lang });
 }
 
+/** How the watch plan orders its citizens: criteria in priority order (empty = the town's order). Browser only. */
+export type CitizenSort = 'name' | 'survival' | 'job';
+const SORT_KEY = 'galawatch.seasonSort';
+const SORTS: CitizenSort[] = ['name', 'survival', 'job'];
+export function readSeasonSort(): CitizenSort[] {
+  try {
+    const v = JSON.parse(get(SORT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((k, i): k is CitizenSort => SORTS.includes(k) && v.indexOf(k) === i) : [];
+  } catch { return []; }
+}
+export const writeSeasonSort = (s: CitizenSort[]) => set(SORT_KEY, JSON.stringify(s));
+
 export function readFold(key: string, dflt: boolean) {
   const s = get(FOLD_KEY(key));
   return s === null ? dflt : s === '1';

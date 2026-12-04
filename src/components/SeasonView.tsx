@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { BUILDINGS, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
+import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
@@ -10,6 +10,7 @@ import { composePlan, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg } from './common';
 import { SurvivalBlock, onDay } from './Survival';
+import { readSeasonSort, writeSeasonSort, type CitizenSort } from '../settings';
 
 export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
   const { t } = useI18n();
@@ -28,7 +29,9 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
     else dispatch({ type: 'toggleSeason', citizenId, day, on });
   };
 
-  const citizens = plan.citizens;
+  const [sort, setSortState] = useState(readSeasonSort);
+  const setSort = (s: CitizenSort[]) => { setSortState(s); writeSeasonSort(s); };
+  const citizens = useMemo(() => sortCitizens(plan, sort), [plan, sort]);
   // each day's plan (bank left, carried items…), computed once per change and only for the days asked
   const viewOf = useMemo(() => {
     const cache = new Map<number, Plan>();
@@ -41,6 +44,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
         <PlanBar file={file} days={days} dispatch={dispatch} />
         <SurvivalBlock plan={plan} />
+        <SortBar sort={sort} setSort={setSort} />
         <div className="season-wrap">
           <table className="season">
             <thead>
@@ -81,6 +85,44 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
           </table>
         </div>
       </section>
+    </div>
+  );
+}
+
+const SORTS: CitizenSort[] = ['name', 'survival', 'job'];
+const byName = (a: Citizen, b: Citizen) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+
+/** The plan's citizens ordered by the chosen criteria, in turn; ties keep the town's order. */
+function sortCitizens(plan: Plan, sort: CitizenSort[]): Citizen[] {
+  if (!sort.length) return plan.citizens;
+  // base survival: tonight's death chance with no item and no status (fatigue, job, skills, baths)
+  const death = new Map(plan.citizens.map((c) => [c.id, computeWatcher({ ...c, statuses: [] }, {}, plan.town).death]));
+  const job = (c: Citizen) => { const i = GAME.professions.findIndex((p) => p.id === c.profession); return i < 0 ? Infinity : i; };
+  const cmp: Record<CitizenSort, (a: Citizen, b: Citizen) => number> = {
+    name: byName,
+    survival: (a, b) => death.get(a.id)! - death.get(b.id)!,
+    job: (a, b) => job(a) - job(b),
+  };
+  return [...plan.citizens].sort((a, b) => { for (const k of sort) { const d = cmp[k](a, b); if (d) return d; } return 0; });
+}
+
+/** Sort criteria: click one to add it after the others, click it again to drop it. */
+function SortBar({ sort, setSort }: { sort: CitizenSort[]; setSort: (s: CitizenSort[]) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="sortbar" role="group" aria-label={t('sortBy')} title={t('sortHint')}>
+      <span className="lbl">{t('sortBy')}</span>
+      {SORTS.map((k) => {
+        const rank = sort.indexOf(k);
+        return (
+          <button key={k} type="button" className={`gw-btn small ${rank >= 0 ? 'on' : ''}`} aria-pressed={rank >= 0}
+            title={k === 'survival' ? t('sort_survivalTitle') : undefined}
+            onClick={() => setSort(rank >= 0 ? sort.filter((x) => x !== k) : [...sort, k])}>
+            {rank >= 0 && <span className="rank">{rank + 1}</span>}{t(`sort_${k}`)}
+          </button>
+        );
+      })}
+      {sort.length > 0 && <button type="button" className="gw-link" onClick={() => setSort([])}>{t('sortReset')}</button>}
     </div>
   );
 }

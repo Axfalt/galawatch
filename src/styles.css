@@ -277,6 +277,11 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   all: unset; cursor: pointer; display: block; text-align: center; padding: 2px 4px; border: 1px solid transparent; color: var(--strip-text);
 }
 .season th button.day-link:hover, .season th button.day-link:focus-visible { color: #fff; border-color: var(--warn); background: rgba(0, 0, 0, .25); text-decoration: underline; }
+.sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.sortbar .lbl { font-weight: 800; font-variant: small-caps; color: var(--strip-text); cursor: help; }
+.sortbar .gw-btn:not(.on) { filter: grayscale(.6); opacity: .75; }
+.sortbar .gw-btn.on { outline: 1px solid var(--warn); color: #fff; }
+.sortbar .rank { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--warn); color: #000; font-size: 11px; font-weight: 900; text-shadow: none; }
 .planbar { padding: 6px 8px; background: rgba(0, 0, 0, .2); border: 1px solid #000; }
 .daybar .plan-name { margin-left: auto; font-variant: small-caps; color: var(--strip-text); }
 .daybar .plan-name b { color: var(--warn); }
