@@ -269,8 +269,8 @@ export function reloadNeeds(plan: Plan, day?: number): ReloadNeed[] {
 
 export interface ConsumptionRow {
   id: string;
-  /** used = destroyed after the watch, broken = must be repaired */
-  fate: 'used' | 'broken';
+  /** used = destroyed after the watch, worn = comes back as its worn version, broken = must be repaired */
+  fate: 'used' | 'worn' | 'broken';
   /** copies the town holds that day (drawn or not) */
   stock: number;
   /** copies lost (single-use: every copy drawn that day) or broken (carried) if zombies get past the walls */
@@ -289,10 +289,10 @@ export function consumption(plan: Plan, day?: number): ConsumptionRow[] {
   const rows: ConsumptionRow[] = [];
   for (const id of ids) {
     const it = ITEMS.get(id);
-    if (!it || (it.fate !== 'used' && it.fate !== 'broken')) continue;
+    if (!it || (it.fate !== 'used' && it.fate !== 'worn' && it.fate !== 'broken')) continue;
     const stock = s.bank[id] ?? 0;
     // without the Armory no night action runs, so nothing is used up
-    const tonight = !s.town.armory ? 0 : it.fate === 'used' ? s.drawn[id] ?? 0 : carried[id] ?? 0;
+    const tonight = !s.town.armory ? 0 : spentOnWatch(it) ? s.drawn[id] ?? 0 : carried[id] ?? 0;
     rows.push({ id, fate: it.fate, stock, tonight, after: stock - tonight, nights: tonight > 0 ? Math.floor(stock / tonight) : null });
   }
   return rows.sort((a, b) => b.tonight - a.tonight || a.id.localeCompare(b.id));
@@ -517,8 +517,10 @@ export interface DayState {
   over: Record<string, number>;
   /** the day's watch, within the day's stock */
   watch: Watcher[];
-  /** single-use items destroyed and reload resources spent that night (worst case) */
+  /** single-use and worn items gone and reload resources spent that night (worst case) */
   used: Record<string, number>;
+  /** worn versions the bank gets back that night (burnt torches, bones…), for the watch items among them */
+  worn: Record<string, number>;
   /** items wanted on that day's watch that the day's stock does not have */
   short: Record<string, number>;
 }
@@ -565,7 +567,7 @@ function computeStates(plan: Plan, last: number): DayState[] {
     const short: Record<string, number> = {};
     const want = carriedOf(wanted), got = carriedOf(watch);
     for (const [id, k] of Object.entries(want)) if (k > (got[id] ?? 0)) short[id] = k - (got[id] ?? 0);
-    const used: Record<string, number> = {};
+    const used: Record<string, number> = {}, worn: Record<string, number> = {};
     // alcohol / drugs: one per watcher who is drunk / drugged that night (tonight's statuses, or the ones
     // planned on a later day: these wear off, so they are always planned)
     for (const b of BOOSTS) {
@@ -579,19 +581,26 @@ function computeStates(plan: Plan, last: number): DayState[] {
       if (k) used[b.id] = k;
     }
     if (town.armory) {
-      for (const [id, k] of Object.entries(drawn)) if (ITEMS.get(id)?.fate === 'used') used[id] = (used[id] ?? 0) + k;
+      for (const [id, k] of Object.entries(drawn)) {
+        const it = ITEMS.get(id);
+        if (!it || !spentOnWatch(it)) continue;
+        used[id] = (used[id] ?? 0) + k;
+        const back = it.fate === 'worn' ? it.reload?.empty : undefined;
+        if (back && ITEMS.has(back)) worn[back] = (worn[back] ?? 0) + k;
+      }
       for (const [id, k] of Object.entries(got)) {
         const uses = ITEMS.get(id)?.reload?.uses;
         if (uses && !(uses === WATER && town.valve)) used[uses] = (used[uses] ?? 0) + k;
       }
     }
-    out.push({ day: d, town, bank, stock, draw, drawn, over, watch, used, short });
+    out.push({ day: d, town, bank, stock, draw, drawn, over, watch, used, worn, short });
     bank = { ...bank };
     stock = { ...stock };
     for (const [id, k] of Object.entries(used)) {
       if (id in bank) { bank[id] -= k; if (bank[id] <= 0) delete bank[id]; }
       if (RESOURCES.has(id)) stock[id] = Math.max(0, (stock[id] ?? 0) - k);
     }
+    for (const [id, k] of Object.entries(worn)) bank[id] = (bank[id] ?? 0) + k;
   }
   return out;
 }
@@ -605,13 +614,17 @@ export function reserveAt(states: DayState[], i: number): Record<string, number>
   const out: Record<string, number> = {};
   for (const [id, have] of Object.entries(s.bank)) {
     let r = have - (s.draw[id] ?? 0);
-    if (s.town.armory && ITEMS.get(id)?.fate === 'used') {
+    const it = ITEMS.get(id);
+    if (s.town.armory && it && spentOnWatch(it)) {
       for (let k = i + 1; k < states.length && r > 0; k++) r = Math.min(r, (states[k].bank[id] ?? 0) - (states[k].draw[id] ?? 0));
     }
     if (r > 0) out[id] = r;
   }
   return out;
 }
+
+/** Drawn for a night, it is gone the next day: single-use items, and worn ones (they come back as another item). */
+export const spentOnWatch = (it: ItemProto) => it.fate === 'used' || it.fate === 'worn';
 
 /** Key of how an item behaves on the watch: items with the same key (cat, rat…) are interchangeable. */
 export function watchKey(it: ItemProto): string {

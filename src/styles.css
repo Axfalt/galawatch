@@ -214,6 +214,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .fate.broken { background: var(--danger-bg); }
 .fate.used { background: #3b2213; color: var(--strip-text); }
 .fate.emptied { background: #3b3249; }
+.fate.worn { background: #4a3a24; }
 .fate.intact, .fate.kept { background: #414a31; }
 .fate.inactive { background: #333; color: #aaa; }
 .warn { font-size: 12px; display: flex; align-items: center; gap: 4px; color: var(--warn); }

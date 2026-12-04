@@ -170,7 +170,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Food",
    "reload": {
     "empty": "bone_#00",
@@ -510,7 +510,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Weapon",
    "reload": {
     "empty": "lens_#00",
@@ -956,7 +956,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Weapon",
    "hasIcon": true
   },
@@ -1334,7 +1334,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Furniture",
    "reload": {
     "empty": "music_part_#00",
@@ -1788,7 +1788,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Weapon",
    "reload": {
     "empty": "staff2_#00",
@@ -1920,7 +1920,7 @@
    "cats": [],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Armor",
    "reload": {
     "empty": "torch_off_#00",
@@ -2032,7 +2032,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Food",
    "hasIcon": true
   },
@@ -2052,7 +2052,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Food",
    "hasIcon": true
   },
@@ -2072,7 +2072,7 @@
    ],
    "stack": false,
    "essential": false,
-   "fate": "emptied",
+   "fate": "worn",
    "category": "Food",
    "hasIcon": true
   },

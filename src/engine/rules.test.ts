@@ -526,6 +526,17 @@ describe('two-step watch: each day draws from the town, then shares it out', () 
     expect(dayStates(p, 6).map((s) => [s.used, s.short, s.watch])).toEqual(dayStates(old as unknown as Plan, 6).map((s) => [s.used, s.short, s.watch]));
   });
 
+  it('worn items (torch…) come back as their worn version, which can be drawn the next day', () => {
+    expect(item('torch_#00')).toMatchObject({ fate: 'worn', reload: { empty: 'torch_off_#00' } });
+    expect(item('cinema_#00').fate).toBe('worn'); // its lens is not a watch item: nothing comes back to the bank
+    const plan = { ...base(), bank: { 'torch_#00': 2, 'cinema_#00': 1 }, draw: { 5: { 'torch_#00': 1, 'cinema_#00': 1 } } } as Plan;
+    const [d5, d6] = dayStates(plan, 6);
+    expect(d5.used).toMatchObject({ 'torch_#00': 1, 'cinema_#00': 1 });
+    expect(d6.bank).toEqual({ 'torch_#00': 1, 'torch_off_#00': 1 });
+    // a later day drawing the torch keeps it out of the reserve before
+    expect(planForDay({ ...plan, draw: { 6: { 'torch_#00': 2 } } }, 5).view?.reserve['torch_#00']).toBeUndefined();
+  });
+
   it('Robinetterie: water weapons use no water ration', () => {
     const plan = {
       ...base(), bank: { 'watergun_3_#00': 1, 'taser_#00': 1 }, stock: { 'water_#00': 2, 'pile_#00': 2 },

@@ -361,7 +361,7 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
       {d !== 0 && <span>{fmtSigned(d * count)}</span>}
       {it.survival !== 0 && <span style={{ color: 'var(--ok)' }}>{fmtSigned(-(it.stack ? it.survival * count : it.survival))}%</span>}
       {fate !== 'kept' && fate !== 'inactive' && (
-        <span className={`fate ${fate}`}>
+        <span className={`fate ${fate}`} title={fate === 'worn' && it.reload?.emptyLabel ? t('wornInto', { item: L(it.reload.emptyLabel) }) : undefined}>
           {fate === 'emptied' && it.reload?.uses && <img className="icon" src={img.item(RESOURCES.get(it.reload.uses)!)} alt="" style={{ width: 12, height: 12, verticalAlign: -2 }} />}
           {t(`fate_${fate}`)}
         </span>

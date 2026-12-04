@@ -66,7 +66,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
     const n = Math.floor(stock / need);
     return t(n === 1 ? 'reloadNight1' : 'reloadNights', { n });
   };
-  const used = rows.filter((r) => r.fate === 'used');
+  const used = rows.filter((r) => r.fate === 'used' || r.fate === 'worn');
   const broken = rows.filter((r) => r.fate === 'broken');
   const sum = (l: { tonight: number }[]) => l.reduce((s, r) => s + r.tonight, 0);
   const itemRow = (r: (typeof rows)[number]) => {
@@ -75,7 +75,8 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
       <StockRow
         key={r.id} icon={img.item(it)} name={L(it.label)} stock={r.stock} need={r.tonight}
         onSet={(n) => dispatch({ type: 'setBank', itemId: r.id, count: n })}
-        foot={r.tonight > 0 ? (r.fate === 'broken' ? t('consRepair', { n: r.tonight }) : nightsText(r.stock, r.tonight)) : null}
+        foot={r.tonight > 0 ? (r.fate === 'broken' ? t('consRepair', { n: r.tonight }) : r.fate === 'worn' && it.reload?.emptyLabel
+          ? <>{nightsText(r.stock, r.tonight)} · {t('wornInto', { item: L(it.reload.emptyLabel) })}</> : nightsText(r.stock, r.tonight)) : null}
       />
     );
   };

@@ -134,7 +134,8 @@ for (const [id, it] of items) {
   watchItems.push({
     id, icon: it.icon, label: t(it.label), def: it.watchpoint, survival: it.watchimpact, heavy: !!it.heavy,
     cats: CAT_PROPS.filter((c) => p.includes(c)), stack: p.includes('nw_impact_cumul'),
-    essential: essential.has(id), fate: fateOf(id), category: it.category,
+    // emptied with nothing that reloads it (torch, os charnu…): it comes back as its worn version, for good
+    essential: essential.has(id), fate: fateOf(id) === 'emptied' && !reloadOf(id)?.uses ? 'worn' : fateOf(id), category: it.category,
     ...(reloadOf(id) ? { reload: reloadOf(id) } : {}),
   });
 }

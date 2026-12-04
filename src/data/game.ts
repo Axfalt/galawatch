@@ -3,7 +3,8 @@ import raw from './game.json';
 
 export type Lang = 'fr' | 'en';
 export type Label = { de: string; fr: string; en: string };
-export type Fate = 'intact' | 'used' | 'broken' | 'emptied';
+/** worn: emptied for good (nothing reloads it), it turns into its worn version (`reload.empty`): burnt torch, bone… */
+export type Fate = 'intact' | 'used' | 'broken' | 'emptied' | 'worn';
 export type CatProp = 'nw_ikea' | 'nw_armory' | 'nw_trebuchet' | 'nw_shooting';
 
 export interface ItemProto {
@@ -24,7 +25,7 @@ export interface ItemProto {
   fate: Fate;
   category: string;
   hasIcon: boolean;
-  /** emptied weapons: the empty version and what reloads it (one unit per reload) */
+  /** emptied / worn items: the empty (worn) version and what reloads it (one unit per reload; none for worn items) */
   reload?: { empty: string; emptyLabel?: Label; uses?: string; into?: string };
 }
 

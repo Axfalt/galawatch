@@ -12,9 +12,9 @@ import { readFold, writeFold } from '../settings';
  * Sub-groups of the bank: rechargeable weapons are split by what reloads them (batteries, water…),
  * so each reload resource can be followed on its own.
  */
-const SUBS: string[] = ['broken', 'used', ...RELOADS.map((r) => `emptied:${r.id}`), 'emptied', 'intact'];
-/** Town stock (Ville tab): repairable, reloadable by battery then water, single-use, then the rest. */
-const CITY_SUBS: string[] = ['broken', ...RELOADS.map((r) => `emptied:${r.id}`), 'used', 'emptied', 'intact'];
+const SUBS: string[] = ['broken', 'used', 'worn', ...RELOADS.map((r) => `emptied:${r.id}`), 'emptied', 'intact'];
+/** Town stock (Ville tab): repairable, reloadable by battery then water, single-use, worn, then the rest. */
+const CITY_SUBS: string[] = ['broken', ...RELOADS.map((r) => `emptied:${r.id}`), 'used', 'worn', 'emptied', 'intact'];
 const subOf = (it: ItemProto) => (it.fate === 'emptied' && it.reload?.uses ? `emptied:${it.reload.uses}` : it.fate);
 
 /** Encombrants / Autres, then Réparable / Utilisable / Rechargeable (per resource) / Intact, sorted by survival then defense. */
@@ -40,8 +40,8 @@ function SubHeader({ sub }: { sub: string }) {
       </div>
     );
   }
-  const icon = { broken: 'Small_broken', used: 'small_x', emptied: 'small_def_broken', intact: 'small_def' }[fate] ?? 'small_def';
-  const f = fate as 'broken' | 'used' | 'emptied' | 'intact';
+  const icon = { broken: 'Small_broken', used: 'small_x', worn: 'small_def_broken', emptied: 'small_def_broken', intact: 'small_def' }[fate] ?? 'small_def';
+  const f = fate as 'broken' | 'used' | 'worn' | 'emptied' | 'intact';
   return <div className="sub-h"><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></div>;
 }
 
