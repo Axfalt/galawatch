@@ -1,0 +1,15 @@
+[tools]
+aws-cli = "latest"
+node = "latest"
+opentofu = "1.13.10"
+
+[tasks.install]
+description = "Install the npm dependencies from package-lock.json"
+run = "npm ci"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks.deploy]
+description = "Build the site and upload it to S3 + CloudFront"
+depends = ["install"]
+run = "npm run deploy"
