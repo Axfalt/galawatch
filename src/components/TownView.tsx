@@ -1,4 +1,4 @@
-import { BUILDINGS, img } from '../data/game';
+import { img } from '../data/game';
 import { fmtPct, useI18n, type Key } from '../i18n';
 import { BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
 import type { Plan, Town, TownType } from '../engine/types';
@@ -6,26 +6,14 @@ import type { Action } from '../state';
 import { Icon, riskColor } from './common';
 import { SeasonRange } from './SeasonView';
 
-const TOGGLES: { key: keyof Town; building: string; help: Key }[] = [
-  { key: 'armory', building: 'small_armor_#00', help: 'b_armor' },
-  { key: 'ikea', building: 'small_ikea_#00', help: 'b_ikea' },
-  { key: 'petShop', building: 'small_animfence_#00', help: 'b_animfence' },
-  { key: 'gutters', building: 'small_sewers_#00', help: 'b_sewers' },
-  { key: 'grinder', building: 'small_grinder2_#00', help: 'b_grinder2' },
-  { key: 'guardroom', building: 'small_watchmen_#02', help: 'b_guardroom' },
-  { key: 'sprinkler', building: 'small_sprinkler_#00', help: 'b_sprinkler' },
-  { key: 'gasGun', building: 'small_gazspray_#00', help: 'b_gazspray' },
-  { key: 'trebuchet', building: 'small_catapult3_#00', help: 'b_catapult3' },
-];
 
 export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; dispatch: (a: Action) => void; onReset: () => void; onDemo: () => void }) {
-  const { t, L, lang } = useI18n();
+  const { t, lang } = useI18n();
   const { town } = plan;
   const set = (patch: Partial<Town>) => dispatch({ type: 'town', patch });
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
   const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false, ghoul: false, away: false, slots: 4 }, {}, town).death;
   const scale = defenseScale(town);
-  const bName = (id: string) => L(BUILDINGS.get(id)!.label);
 
   return (
     <div className="layout">
@@ -68,36 +56,6 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
         <section className="gw-cell" aria-labelledby="range-h">
           <h2 id="range-h" className="gw-h">{t('seasonRangeTitle')}</h2>
           <SeasonRange plan={plan} dispatch={dispatch} />
-        </section>
-
-        <section className="gw-cell" aria-labelledby="bld-h">
-          <h2 id="bld-h" className="gw-h">{t('buildingsTitle')}</h2>
-          <div className={`brow ${town.roundPath < 0 ? 'off' : ''}`}>
-            <img className="icon" src={img.building('small_round_path_#00')} alt="" />
-            <div className="txt"><b>{bName('small_round_path_#00')}</b><span className="muted">{t('b_round_path')}</span></div>
-            <label className="field" style={{ flexDirection: 'row', alignItems: 'center' }}>{t('level')}
-              <select value={town.roundPath} onChange={(e) => set({ roundPath: Number(e.target.value) })}>
-                <option value={-1}>{t('notBuilt')}</option>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className={`brow ${town.adjust < 0 ? 'off' : ''}`}>
-            <img className="icon" src={img.building('item_shield_#00')} alt="" />
-            <div className="txt"><b>{bName('item_shield_#00')}</b><span className="muted">{t('b_shield')}</span></div>
-            <label className="field" style={{ flexDirection: 'row', alignItems: 'center' }}>{t('level')}
-              <select value={town.adjust} onChange={(e) => set({ adjust: Number(e.target.value) })}>
-                <option value={-1}>{t('notBuilt')}</option>
-                {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n} · ×{(1.1 + n / 100).toFixed(2).replace('.', lang === 'fr' ? ',' : '.')}</option>)}
-              </select>
-            </label>
-          </div>
-          {TOGGLES.map((b) => (
-            <label key={b.key} className={`brow ${town[b.key] ? '' : 'off'}`} style={{ cursor: 'pointer' }}>
-              <img className="icon" src={img.building(b.building)} alt="" />
-              <div className="txt"><b>{bName(b.building)}</b><span className="muted">{t(b.help)}</span></div>
-              <input type="checkbox" role="switch" checked={!!town[b.key]} onChange={(e) => set({ [b.key]: e.target.checked } as Partial<Town>)} style={{ width: 20, height: 20, accentColor: '#a5381b' }} />
-            </label>
-          ))}
         </section>
       </div>
 

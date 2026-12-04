@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { BUILDINGS, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
-import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
+import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEPS, SEASON_MAX_DAYS, attackRange, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
@@ -322,6 +322,17 @@ function CellIcon({ className, payload, children }: { className: string; payload
   );
 }
 
+/** What each building does for the watch (tooltip of the picker). */
+const BUILD_HELP: Record<BuildStep['field'], Key> = {
+  roundPath: 'b_round_path', adjust: 'b_shield', armory: 'b_armor', ikea: 'b_ikea', petShop: 'b_animfence', gutters: 'b_sewers',
+  grinder: 'b_grinder2', guardroom: 'b_guardroom', sprinkler: 'b_sprinkler', gasGun: 'b_gazspray', trebuchet: 'b_catapult3',
+};
+
+/** Tonight's town with this building / level built (true) or taken away (false: a level goes back one). */
+function townBuild(s: BuildStep, on: boolean): Action {
+  return { type: 'town', patch: { [s.field]: s.level === undefined ? on : on ? s.level : s.level - 1 } };
+}
+
 /** Name of a building step: "Chemin de ronde niv. 2". */
 function useStepName() {
   const { t, L } = useI18n();
@@ -329,8 +340,8 @@ function useStepName() {
 }
 
 /**
- * Top row of the plan: the buildings (and levels) that will be there from that day on. Click a cell to choose them;
- * drag an icon to another day to move it, right click to remove it. Tonight's buildings are set in the Town tab.
+ * Top row of the plan: tonight's buildings, then the buildings (and levels) that will be there from each later day
+ * on. Click a cell to choose them; drag an icon to another day to move it, right click to remove it.
  */
 function BuildRow({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
   const { t } = useI18n();
@@ -367,17 +378,19 @@ function BuildCell({ plan, day, dispatch, onOpen, isOpen }: {
   const today = day <= plan.town.day;
   const drop = useDrop(`build:${day}`, (p): Resolution => {
     if (p.kind !== 'build' || p.day === day) return null;
-    return today ? { refuse: 'refuse_buildToday' } : { type: 'build', key: p.key, day };
+    const s = BUILD_STEP.get(p.key)!;
+    // onto tonight: built tonight, no longer planned
+    return today ? { type: 'batch', actions: [townBuild(s, true), { type: 'build', key: p.key, day: null }] } : { type: 'build', key: p.key, day };
   });
-  const here = BUILD_STEPS.filter((s) => plan.builds?.[s.key] === day);
-  if (today) {
-    return <td className={`bcell today ${drop.isOver ? 'drop-over' : ''}`} {...drop.props} title={t('buildsToday')}><span className="muted">—</span></td>;
-  }
+  // tonight: what is built (highest level only); later days: what gets finished that day (and is not there tonight)
+  const here = today
+    ? BUILD_STEPS.filter((s) => isBuilt(plan.town, s) && (s.level === undefined || plan.town[s.field] === s.level))
+    : BUILD_STEPS.filter((s) => plan.builds?.[s.key] === day && !isBuilt(plan.town, s));
   return (
     <td
-      className={`bcell ${isOpen ? 'open' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
+      className={`bcell ${today ? 'today' : ''} ${isOpen ? 'open' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
       {...drop.props}
-      title={here.length ? here.map(name).join(', ') : t('buildsAdd')}
+      title={here.length ? here.map(name).join(', ') : t(today ? 'buildsNone' : 'buildsAdd')}
       onClick={(e) => { if (drop.props.onClick) return drop.props.onClick(e); const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom); }}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom); } }}
       tabIndex={0}
@@ -385,18 +398,19 @@ function BuildCell({ plan, day, dispatch, onOpen, isOpen }: {
       aria-haspopup="dialog"
       aria-label={`${t('buildsTitle')} · ${t('day')} ${day}${here.length ? ` : ${here.map(name).join(', ')}` : ''}`}
     >
-      {here.length === 0 ? <span className="add" aria-hidden>＋</span> : here.map((s) => <BuildIcon key={s.key} step={s} day={day} dispatch={dispatch} />)}
+      {here.length === 0 ? <span className="add" aria-hidden>＋</span> : here.map((s) => <BuildIcon key={s.key} step={s} day={day} today={today} dispatch={dispatch} />)}
     </td>
   );
 }
 
-function BuildIcon({ step, day, dispatch }: { step: BuildStep; day: number; dispatch: (a: Action) => void }) {
+function BuildIcon({ step, day, today, dispatch }: { step: BuildStep; day: number; today: boolean; dispatch: (a: Action) => void }) {
   const { t } = useI18n();
   const name = useStepName();
-  const drag = useDrag({ kind: 'build', key: step.key, day });
+  // tonight's buildings are not dragged away (they are there); later ones move to another day
+  const drag = useDrag({ kind: 'build', key: step.key, day }, !today);
   return (
     <span className={`bicon ${drag.active ? 'is-dragged' : ''}`} title={`${name(step)} · ${t('rightClickRemove')}`} {...drag.props}
-      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'build', key: step.key, day: null }); }}>
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch(today ? townBuild(step, false) : { type: 'build', key: step.key, day: null }); }}>
       <img src={img.building(step.building)} alt={name(step)} />
       {step.level !== undefined && <small>{step.level}</small>}
     </span>
@@ -417,22 +431,25 @@ function BuildPicker({ plan, day, x, y, dispatch, onClose }: {
     window.addEventListener('pointerdown', down);
     return () => window.removeEventListener('pointerdown', down);
   }, [onClose]);
-  const steps = BUILD_STEPS.filter((s) => !isBuilt(plan.town, s));
+  const today = day <= plan.town.day;
+  // tonight: every building, ticked when built; later days: what tonight's town does not have yet
+  const steps = today ? BUILD_STEPS : BUILD_STEPS.filter((s) => !isBuilt(plan.town, s));
   const left = Math.max(4, Math.min(x, window.innerWidth - 300));
   return (
     <td className="bpick-host">
       <div ref={ref} className="bpick" role="dialog" aria-label={`${t('buildsTitle')} · ${t('day')} ${day}`} style={{ left, top: y + 2 }}>
-        <div className="h">{t('buildsPick', { n: day })}</div>
+        <div className="h">{today ? t('buildsPickToday') : t('buildsPick', { n: day })}</div>
         {steps.length === 0 && <div className="muted">{t('buildsAll')}</div>}
         {steps.map((s) => {
           const at = plan.builds?.[s.key];
-          // a lower level planned later than this one would be implied by it
+          const on = today ? isBuilt(plan.town, s) : at === day;
           return (
-            <label key={s.key} className={at === day ? 'on' : ''}>
-              <input type="checkbox" checked={at === day} onChange={(e) => dispatch({ type: 'build', key: s.key, day: e.target.checked ? day : null })} />
+            <label key={s.key} className={on ? 'on' : ''} title={t(BUILD_HELP[s.field])}>
+              <input type="checkbox" checked={on}
+                onChange={(e) => dispatch(today ? townBuild(s, e.target.checked) : { type: 'build', key: s.key, day: e.target.checked ? day : null })} />
               <img className="icon" src={img.building(s.building)} alt="" />
               <span className="nm">{name(s)}</span>
-              {at !== undefined && at !== day && <span className="at">{t('day')} {at}</span>}
+              {!today && at !== undefined && at !== day && <span className="at">{t('day')} {at}</span>}
             </label>
           );
         })}
