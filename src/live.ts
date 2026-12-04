@@ -1,0 +1,83 @@
+// The town as MyHordes reported it at the player's last login (see api/myhordes.mjs snapshotOf), merged into a
+// town file. Only what the game exposes is replaced; statuses, past watches, plans… stay as the player typed them.
+import { ITEMS, RESOURCES } from './data/game';
+import { BUILD_STEPS } from './engine/rules';
+import type { Citizen, TownFile, TownType } from './engine/types';
+import { normalizeFile } from './state';
+
+export interface LiveTown {
+  mapId: number;
+  /** the town has the API turned off (`ApiDisabled`) */
+  error?: string;
+  day: number;
+  town: { name: string; type: string; hard: boolean; chaos: boolean; devast: boolean; door: boolean };
+  defense: { total: number; watchmen: number; temp: number };
+  estimations: { min: number; max: number; maxed: boolean } | null;
+  estimationsNext: { min: number; max: number; maxed: boolean } | null;
+  bank: { id: string; count: number; broken: boolean }[];
+  buildings: { id: string; level: number }[];
+  citizens: { id: number; name: string; job: string; out: boolean; hero: boolean }[];
+}
+
+/** MyHordes gives the profession icon; GalaWatch keys professions by name (CitizenProfessionDataService). */
+const JOB_BY_ICON: Record<string, string> = { shield: 'guardian', dig: 'collec', vest: 'hunter', book: 'survivalist', looser: 'none' };
+export const professionOf = (icon: string) => JOB_BY_ICON[icon] ?? icon;
+
+/** The town's citizen id for a MyHordes user. */
+export const citizenId = (userId: number) => `u${userId}`;
+
+export const townTypeOf = (t: LiveTown['town']): TownType => (t.hard || t.type === 'panda' ? 'panda' : t.type === 'small' ? 'small' : 'normal');
+
+export function applyLive(file: TownFile, live: LiveTown): TownFile {
+  if (live.error) return file;
+  const base = file.base;
+
+  // town: what the game shows tonight. The watch's own defense is taken out: GalaWatch adds the planned watch.
+  const town = { ...base.town, name: live.town.name || base.town.name, day: live.day, type: townTypeOf(live.town) };
+  if (live.estimations) { town.attackMin = live.estimations.min; town.attackMax = live.estimations.max; }
+  town.townDef = Math.max(0, live.defense.total - live.defense.watchmen - live.defense.temp);
+  town.dump = live.defense.temp;
+
+  // buildings: levels and the ones that change the watch
+  const built = new Map(live.buildings.map((b) => [b.id, b.level]));
+  for (const s of BUILD_STEPS) {
+    const level = built.get(s.building);
+    if (s.level === undefined) (town[s.field] as boolean) = level !== undefined;
+    else (town[s.field] as number) = level === undefined ? -1 : level;
+  }
+  const isBuilt = (key: string) => {
+    const s = BUILD_STEPS.find((x) => x.key === key);
+    return !!s && (s.level === undefined ? !!town[s.field] : (town[s.field] as number) >= s.level);
+  };
+
+  // citizens: the living ones, in the game's order; what the API doesn't know is kept
+  const prev = new Map(base.citizens.map((c) => [c.id, c]));
+  const citizens: Citizen[] = live.citizens.map((lc) => {
+    const id = citizenId(lc.id);
+    const old = prev.get(id);
+    return {
+      pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false, ghoul: false, slots: 4,
+      ...old,
+      id, name: lc.name, profession: professionOf(lc.job), away: lc.out,
+    };
+  });
+
+  // bank: intact copies of the items that matter for the watch; stock: what reloads / boosts
+  const counts: Record<string, number> = {};
+  for (const b of live.bank) if (!b.broken) counts[b.id] = (counts[b.id] ?? 0) + b.count;
+  const bank = Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && n > 0));
+  const stock = { ...(base.stock ?? {}) };
+  for (const r of RESOURCES.values()) stock[r.id] = (r.members ?? [{ id: r.id }]).reduce((n, m) => n + (counts[m.id] ?? 0), 0);
+
+  // figures typed for days that are now tonight or past are replaced by the game's; later days stay
+  const dayTown = Object.fromEntries(Object.entries(base.dayTown ?? {}).filter(([d]) => Number(d) > live.day));
+
+  return normalizeFile({
+    ...file,
+    base: { ...base, town, citizens, bank, stock, dayTown },
+    plans: file.plans.map((p) => ({
+      ...p,
+      own: { ...p.own, builds: Object.fromEntries(Object.entries(p.own.builds).filter(([k]) => !isBuilt(k))) },
+    })),
+  }) ?? file;
+}

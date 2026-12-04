@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { applyLive, type LiveTown } from './live';
+import { composePlan, emptyPlan, fileOf } from './state';
+import type { Plan } from './engine/types';
+
+const live = (over: Partial<LiveTown> = {}): LiveTown => ({
+  mapId: 9001, day: 7,
+  town: { name: 'Gala', type: 'remote', hard: false, chaos: false, devast: false, door: false },
+  defense: { total: 500, watchmen: 120, temp: 30 },
+  estimations: { min: 400, max: 460, maxed: false },
+  estimationsNext: null,
+  bank: [
+    { id: 'water_#00', count: 12, broken: false },
+    { id: 'water_#00', count: 2, broken: true },
+    { id: 'pile_#00', count: 3, broken: false },
+    { id: 'vodka_#00', count: 2, broken: false },
+    { id: 'rhum_#00', count: 1, broken: false },
+    { id: 'not_a_watch_item_#00', count: 9, broken: false },
+  ],
+  buildings: [{ id: 'small_round_path_#00', level: 2 }, { id: 'small_armor_#00', level: 0 }],
+  citizens: [
+    { id: 42, name: 'Zed', job: 'shield', out: false, hero: true },
+    { id: 43, name: 'Ana', job: 'dig', out: true, hero: false },
+  ],
+  ...over,
+});
+
+const start = (): Plan => ({
+  ...emptyPlan(),
+  citizens: [
+    { id: 'u42', name: 'old name', profession: 'basic', pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, proLegacy: false, ghoul: false, away: false, slots: 6 },
+    { id: 'u99', name: 'dead one', profession: 'basic', pastWatches: 1, baths: 0, statuses: [], strategy: -1, proLegacy: false, ghoul: false, away: false, slots: 4 },
+  ],
+  watch: [{ citizenId: 'u99', items: {} }, { citizenId: 'u42', items: {} }],
+  dayTown: { 6: { attackMax: 300 }, 7: { attackMax: 999 }, 9: { attackMax: 800 } },
+  builds: { 'roundPath:3': 9, 'roundPath:2': 8, armory: 8 },
+});
+
+describe('applyLive', () => {
+  const f = applyLive(fileOf(start()), live());
+  const p = composePlan(f);
+
+  it('takes the town figures, without the watch already registered in the game', () => {
+    expect(p.town).toMatchObject({ name: 'Gala', day: 7, type: 'normal', attackMin: 400, attackMax: 460, townDef: 350, dump: 30 });
+    expect(Object.keys(p.dayTown ?? {})).toEqual(['9']);
+  });
+
+  it('sets the buildings and drops the planned ones that are built', () => {
+    expect(p.town).toMatchObject({ roundPath: 2, armory: true, adjust: -1, ikea: false });
+    expect(p.builds).toEqual({ 'roundPath:3': 9 });
+  });
+
+  it('follows the living citizens and keeps what the game does not tell', () => {
+    expect(p.citizens.map((c) => [c.id, c.name, c.profession, c.away])).toEqual([['u42', 'Zed', 'guardian', false], ['u43', 'Ana', 'collec', true]]);
+    expect(p.citizens[0]).toMatchObject({ pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, slots: 6 });
+    expect(p.citizens[1]).toMatchObject({ pastWatches: 0, statuses: [], strategy: -1, slots: 4 });
+    expect(p.watch.map((w) => w.citizenId)).toEqual(['u42']);
+  });
+
+  it('counts intact watch items in the bank and the stock', () => {
+    expect(p.bank['not_a_watch_item_#00']).toBeUndefined();
+    expect(p.stock).toMatchObject({ 'water_#00': 12, 'pile_#00': 3, alcohol: 3 });
+  });
+
+  it('knows small and panda towns', () => {
+    expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, type: 'small' } }))).town.type).toBe('small');
+    expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, hard: true } }))).town.type).toBe('panda');
+  });
+
+  it('keeps the attack typed by hand when the game gives no estimate', () => {
+    const q = composePlan(applyLive(fileOf({ ...start(), town: { ...start().town, attackMin: 10, attackMax: 20 } }), live({ estimations: null })));
+    expect([q.town.attackMin, q.town.attackMax]).toEqual([10, 20]);
+  });
+
+  it('leaves the file alone when the town has the API turned off', () => {
+    const file = fileOf(start());
+    expect(applyLive(file, { ...live(), error: 'ApiDisabled' })).toBe(file);
+  });
+});
