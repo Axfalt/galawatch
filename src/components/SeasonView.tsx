@@ -272,7 +272,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
       {cell.watching
         ? <>{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}</>}
+        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}{cell.statuses.includes('hungover') && <span className="cell-items"><Hangover /></span>}</>}
     </td>
   );
 }
@@ -285,13 +285,15 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
   const { t, L } = useI18n();
   const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
+  const hangover = statuses.includes('hungover');
   const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id))
     .map(([id, n]) => ({ it: ITEMS.get(id)!, n }))
     .sort((a, b) => b.it.survival * b.n - a.it.survival * a.n);
-  if (!good.length && !list.length) return null;
+  if (!good.length && !list.length && !hangover) return null;
   const pct = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`;
   const tip = [
     ...good.map((s) => `${L(s.label)} (${pct(s.death)})`),
+    ...(hangover ? [`${L(STATUSES.get('hungover')!.label)} (${pct(STATUSES.get('hungover')!.death)})`] : []),
     ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''}${it.survival > 0 ? ` (${pct(-it.survival * (it.stack ? n : 1))})` : ''}`),
   ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (
@@ -301,6 +303,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
           <img src={img.status(s.id)} alt={L(s.label)} />
         </CellIcon>
       ))}
+      {hangover && <Hangover />}
       {list.map(({ it, n }) => (
         <CellIcon key={it.id} className={it.survival > 0 ? 'surv' : 'other'} payload={{ kind: 'item', itemId: it.id, from: { kind: 'watcher', citizenId }, day }}>
           <img src={img.item(it)} alt={L(it.label)} />{n > 1 && <small>{n}</small>}
@@ -308,6 +311,14 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
       ))}
     </span>
   );
+}
+
+/** The hangover the day after being drunk: no alcohol that day, a higher death chance. */
+function Hangover() {
+  const { L } = useI18n();
+  const s = STATUSES.get('hungover')!;
+  const label = `${L(s.label)} (+${s.death} %)`;
+  return <span className="bad" title={label}><img src={img.status(s.id)} alt={label} /></span>;
 }
 
 /**

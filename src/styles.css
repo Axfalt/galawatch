@@ -385,6 +385,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 /* lowers the death chance: framed in green; other items carried: smaller and dimmed */
 .season td.cell .cell-items .surv { background: rgba(0, 0, 0, .35); border: 1px solid #6fbf6a; border-radius: 3px; padding: 1px; }
 .season td.cell .cell-items .other { opacity: .7; }
+.season td.cell .cell-items .bad { background: rgba(0, 0, 0, .35); border: 1px solid #d9534f; border-radius: 3px; padding: 1px; cursor: default; }
 .season td.cell .cell-items .other img { width: 14px; height: 14px; }
 .season td.cell .cell-items small { font-size: 10px; font-weight: 800; }
 .season td.cell.on { outline: 2px solid var(--warn); outline-offset: -3px; }
