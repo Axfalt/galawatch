@@ -8,7 +8,7 @@ import { Modal, StatusChip } from './common';
 
 const newCitizen = (): Citizen => ({
   id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: '', profession: 'basic', pastWatches: 0, baths: 0,
-  statuses: [], strategy: -1, proLegacy: false, ghoul: false, away: false, slots: 4,
+  statuses: [], strategy: -1, enduring: -1, proLegacy: false, ghoul: false, away: false, slots: 4,
 });
 
 export function CitizenEditor({ plan, citizenId, dispatch, onClose }: { plan: Plan; citizenId: string | null; dispatch: (a: Action) => void; onClose: () => void }) {
@@ -44,9 +44,16 @@ export function CitizenEditor({ plan, citizenId, dispatch, onClose }: { plan: Pl
         <label className="field">{t('strategy')}
           <select value={c.strategy} onChange={(e) => set({ strategy: Number(e.target.value) })}>
             <option value={-1}>{t('strategyNone')}</option>
-            {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{t('strategyLvl', { n })}</option>)}
+            {[0, 1, 2, 3].map((n) => <option key={n} value={n}>S{n + 1}</option>)}
           </select>
           <span className="muted" style={{ fontVariant: 'normal', fontWeight: 600 }}>{t('strategyHelp')}</span>
+        </label>
+        <label className="field">{t('enduring')}
+          <select value={c.enduring} onChange={(e) => set({ enduring: Number(e.target.value) })}>
+            <option value={-1}>{t('strategyNone')}</option>
+            {[0, 1, 2, 3].map((n) => <option key={n} value={n}>E{n + 1}</option>)}
+          </select>
+          <span className="muted" style={{ fontVariant: 'normal', fontWeight: 600 }}>{t('enduringHelp')}</span>
         </label>
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <label className="check"><input type="checkbox" checked={c.proLegacy} onChange={(e) => set({ proLegacy: e.target.checked })} />{t('proLegacy')}</label>

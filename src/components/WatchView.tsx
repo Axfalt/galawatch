@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -280,7 +280,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
     const it = ITEMS.get(p.itemId);
     if (!it) return null;
     if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) <= 0) return { refuse: 'refuse_none' };
-    const why = canCarry(w.items, it, c.slots);
+    const why = canCarry(w.items, it, carrySlots(c));
     if (why) return { refuse: why };
     return { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } };
   });

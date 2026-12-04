@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
@@ -231,7 +231,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     if (!it) return null;
     if (p.from.kind === 'bank' && (bankLeft(viewOf(d))[p.itemId] ?? 0) <= 0) return { refuse: 'refuse_none' };
     const v = viewOf(d);
-    const why = canCarry(cell.items, it, (v.citizens.find((x) => x.id === c.id) ?? c).slots);
+    const why = canCarry(cell.items, it, carrySlots(v.citizens.find((x) => x.id === c.id) ?? c));
     if (why) return { refuse: why };
     return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } });
   });

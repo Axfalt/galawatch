@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { composePlan, fileOf, fileReducer, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -10,7 +10,7 @@ const town = (o: Partial<Town> = {}): Town => ({
   gasGun: false, trebuchet: false, ...o,
 });
 const cit = (o: Partial<Citizen> = {}): Citizen => ({
-  id: 'a', name: 'A', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false,
+  id: 'a', name: 'A', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false,
   ghoul: false, away: false, slots: 4, ...o,
 });
 const item = (id: string) => ITEMS.get(id)!;
@@ -75,6 +75,21 @@ describe('defense', () => {
     expect(w.raw).toBe(10 + 10 + 30);
     expect(w.total).toBe(Math.floor(50 * 1.1));
     expect(w.need).toBe(260);
+  });
+});
+
+describe('Eifer skill', () => {
+  it('adds rucksack slots: E1 +1, E2 and E3 +2, E4 +3', () => {
+    expect([-1, 0, 1, 2, 3].map((enduring) => carrySlots(cit({ slots: 5, enduring })))).toEqual([5, 6, 7, 7, 8]);
+  });
+  it('lets the citizen carry more on the watch', () => {
+    const it = ITEMS.get('angryc_#00')!;
+    const full = { 'angryc_#00': 4 };
+    expect(canCarry(full, it, carrySlots(cit({})))).toBe('refuse_slots');
+    expect(canCarry(full, it, carrySlots(cit({ enduring: 0 })))).toBeNull();
+    const five = { 'angryc_#00': 5 };
+    expect(computeWatcher(cit({}), five, town()).warnings).toContain('slots');
+    expect(computeWatcher(cit({ enduring: 0 }), five, town()).warnings).not.toContain('slots');
   });
 });
 

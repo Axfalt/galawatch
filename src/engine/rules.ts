@@ -107,7 +107,7 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
   }
   const def = defLines.reduce((a, l) => a + l.value, 0);
   if (heavyCount > 1) warnings.push('heavy');
-  if (itemCount > c.slots) warnings.push('slots');
+  if (itemCount > carrySlots(c)) warnings.push('slots');
 
   // ---- death, wound, terror (same order as the PHP code)
   const deathLines: Line[] = [{ k: 'base', value: BASE_DEATH }];
@@ -310,6 +310,11 @@ export function addStatus(list: string[], s: string): string[] | null {
 }
 
 /** Why a watcher cannot take one more of this item (null = fine). */
+/** Rucksack slots given by each Eifer level (E1..E4). */
+export const ENDURING_SLOTS = [1, 2, 2, 3];
+/** What a citizen can carry: their bag (slots) plus their Eifer skill. */
+export const carrySlots = (c: Citizen) => c.slots + (ENDURING_SLOTS[c.enduring] ?? 0);
+
 export function canCarry(items: Record<string, number>, it: ItemProto, slots: number): 'refuse_heavy' | 'refuse_slots' | null {
   if (it.heavy && Object.entries(items).some(([id, n]) => n > 0 && ITEMS.get(id)?.heavy)) return 'refuse_heavy';
   if (Object.values(items).reduce((a, n) => a + n, 0) >= slots) return 'refuse_slots';
@@ -343,7 +348,7 @@ export function autoFill(plan: Plan): Watcher[] {
     return computeWatch(tmp).total;
   };
   const take = (id: string) => { pool[id] = (pool[id] ?? 0) - 1; };
-  const slots = new Map(plan.citizens.map((c) => [c.id, c.slots]));
+  const slots = new Map(plan.citizens.map((c) => [c.id, carrySlots(c)]));
   const carry = (w: Watcher, it: ItemProto) => canCarry(w.items, it, slots.get(w.citizenId) ?? 4) === null;
   const give = (w: Watcher, it: ItemProto) => { w.items[it.id] = (w.items[it.id] ?? 0) + 1; take(it.id); };
 

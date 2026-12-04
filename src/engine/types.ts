@@ -45,6 +45,8 @@ export interface Citizen {
   statuses: string[];
   /** Strategy hero skill level, -1 = none. 0: +10 def, 2: pro watchman, 3: +2 % survival */
   strategy: number;
+  /** Eifer (enduring) hero skill level, -1 = none. 0..3 = E1..E4: +1 / +2 / +2 / +3 rucksack slots */
+  enduring: number;
   /** legacy "Profiwächter" skill */
   proLegacy: boolean;
   ghoul: boolean;

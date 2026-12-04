@@ -1,7 +1,7 @@
 import { img } from '../data/game';
 import { fmtPct, useI18n, type Key } from '../i18n';
 import { ATTACK_MEAN, ATTACK_MEDIAN, DEFAULT_UNKNOWN_ATTACK, attackRange, unknownAttack, BASE_DEATH, computeWatcher, defenseScale, fullTownDef, watcherCap } from '../engine/rules';
-import type { Plan, Town, TownType, UnknownAttack } from '../engine/types';
+import type { Citizen, Plan, Town, TownType, UnknownAttack } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, riskColor } from './common';
 import { SeasonRange } from './SeasonView';
@@ -12,7 +12,7 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
   const { town } = plan;
   const set = (patch: Partial<Town>) => dispatch({ type: 'town', patch });
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
-  const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false, ghoul: false, away: false, slots: 4 }, {}, town).death;
+  const fresh = computeWatcher({ id: '', name: '', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, ghoul: false, away: false, slots: 4 }, {}, town).death;
   const scale = defenseScale(town);
 
   return (
@@ -48,6 +48,8 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
           <h2 id="range-h" className="gw-h">{t('seasonRangeTitle')}</h2>
           <SeasonRange plan={plan} dispatch={dispatch} />
         </section>
+
+        <HeroSkills plan={plan} dispatch={dispatch} />
       </div>
 
       <aside className="side gw-cell" aria-labelledby="fx-h">
@@ -63,6 +65,47 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
         <p className="muted">{t('line_base')} : {fmtPct(lang, BASE_DEATH)}</p>
       </aside>
     </div>
+  );
+}
+
+/** Strategy and Eifer levels of every citizen, set in one place (the game's API does not give them). */
+function HeroSkills({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  const citizens = [...plan.citizens].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  const set = (c: Citizen, patch: Partial<Citizen>) => dispatch({ type: 'upsertCitizen', citizen: { ...c, ...patch } });
+  // one row of level buttons: none, then 1..4 (stored 0..3); clicking the level already set clears it
+  const levels = (c: Citizen, key: 'strategy' | 'enduring', letter: string, label: string) => (
+    <div className="skill-levels" role="radiogroup" aria-label={`${label} · ${c.name}`}>
+      {[-1, 0, 1, 2, 3].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={c[key] === n} className={c[key] === n ? 'on' : ''}
+          title={n < 0 ? t('skillNone') : undefined}
+          onClick={() => set(c, { [key]: c[key] === n ? -1 : n })}>
+          {n < 0 ? '—' : `${letter}${n + 1}`}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <section className="gw-cell" aria-labelledby="skills-h">
+      <h2 id="skills-h" className="gw-h">{t('skillsTitle')}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>{t('skillsHint')}</p>
+      {citizens.length === 0 ? <span className="muted">{t('skillsEmpty')}</span> : (
+        <table className="skills">
+          <thead>
+            <tr><th /><th scope="col">{t('strategy')}</th><th scope="col">{t('enduring')}</th></tr>
+          </thead>
+          <tbody>
+            {citizens.map((c) => (
+              <tr key={c.id}>
+                <th scope="row"><img className="icon" src={img.profession(c.profession)} alt="" /> {c.name}</th>
+                <td>{levels(c, 'strategy', 'S', t('strategy'))}</td>
+                <td>{levels(c, 'enduring', 'E', t('enduring'))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 

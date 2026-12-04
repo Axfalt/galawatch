@@ -378,6 +378,7 @@ export function normalize(p: unknown): Plan | null {
     id: String(c.id ?? `c${i}`), name: String(c.name ?? '?'), profession: c.profession ?? 'basic',
     pastWatches: Number(c.pastWatches) || 0, baths: Number(c.baths) || 0,
     statuses: Array.isArray(c.statuses) ? c.statuses.map(String) : [], strategy: Number.isFinite(c.strategy) ? Number(c.strategy) : -1,
+    enduring: Number.isFinite(c.enduring) ? Number(c.enduring) : -1,
     proLegacy: !!c.proLegacy, ghoul: !!c.ghoul, away: !!c.away, slots: Number.isFinite(c.slots) ? Number(c.slots) : 4,
   }));
   const ids = new Set(citizens.map((c) => c.id));

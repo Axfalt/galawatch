@@ -56,7 +56,7 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
     const id = citizenId(lc.id);
     const old = prev.get(id);
     return {
-      pastWatches: 0, baths: 0, statuses: [], strategy: -1, proLegacy: false, ghoul: false, slots: 4,
+      pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, ghoul: false, slots: 4,
       ...old,
       id, name: lc.name, profession: professionOf(lc.job), away: lc.out,
     };
