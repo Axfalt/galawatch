@@ -103,7 +103,21 @@ describe('Goule', () => {
     const old = { ...cit({ id: 'g', statuses: ['drunk'] }), ghoul: true };
     expect(normalizeFile({ version: 1, citizens: [old], bank: {}, watch: [], season: {}, town: town() })!.base.citizens[0].statuses).toEqual(['drunk', 'ghoul']);
     const f = normalizeFile({ version: 2, base: { version: 1, citizens: [old], bank: {}, watch: [], season: {}, town: town() }, plans: [{ name: 'P', own: { statuses: { g: ['terror'] } } }], active: 0 })!;
-    expect(f.plans[0].own.statuses.g).toEqual(['terror', 'ghoul']);
+    expect(f.plans[0].own.statuses.g).toEqual(['terror']);
+    expect(composePlan(f).citizens[0].statuses).toEqual(['terror', 'ghoul']);
+  });
+  it('is shared by every plan of the town, until unset', () => {
+    let f = normalizeFile({ version: 1, citizens: [cit({ id: 'g' })], bank: {}, watch: [], season: {}, town: town() })!;
+    f = fileReducer(f, { type: 'planNew', copy: false, name: 'B' });
+    f = fileReducer(f, { type: 'addStatus', citizenId: 'g', status: 'drunk' });
+    f = fileReducer(f, { type: 'addStatus', citizenId: 'g', status: 'ghoul' });
+    expect(composePlan(f, 0).citizens[0].statuses).toEqual(['ghoul']);
+    expect(composePlan(f, 1).citizens[0].statuses).toEqual(['drunk', 'ghoul']);
+    // a file saved while Goule was kept per plan: the town gets it
+    const saved = normalizeFile(JSON.parse(JSON.stringify({ ...f, plans: f.plans.map((p) => ({ ...p, own: { ...p.own, statuses: { g: ['ghoul'] } } })), base: { ...f.base, citizens: [cit({ id: 'g' })] } })))!;
+    expect(composePlan(saved, 0).citizens[0].statuses).toEqual(['ghoul']);
+    f = fileReducer({ ...f, active: 0 }, { type: 'removeStatus', citizenId: 'g', status: 'ghoul' });
+    expect(composePlan(f, 1).citizens[0].statuses).toEqual(['drunk']);
   });
 });
 

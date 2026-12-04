@@ -278,18 +278,29 @@ export function reducer(plan: Plan, a: Action): Plan {
 // ---------- several plans de veille per town ----------
 const OWN_KEYS = ['watch', 'season', 'dayWatch', 'scenarios', 'dayStatus', 'builds'] as const;
 
+/**
+ * Goule is a fact about the citizen, not a plan's choice: it is kept with the town (the base), so setting or unsetting
+ * it in any plan does it for every plan, and it stays on later days. Inside a plan it is an ordinary status.
+ */
+const SHARED_STATUS = 'ghoul';
+const ownStatuses = (list: string[]) => list.filter((s) => s !== SHARED_STATUS);
+const withShared = (list: string[], on: boolean) => (on ? [...ownStatuses(list), SHARED_STATUS] : ownStatuses(list));
+
 /** The plan's own part: its watches, items, scenarios, planned statuses and buildings, tonight's statuses. */
 export function ownOf(p: Plan): OwnPart {
   return {
     watch: p.watch, season: p.season, dayWatch: p.dayWatch ?? {}, scenarios: p.scenarios ?? {}, dayStatus: p.dayStatus ?? {},
-    builds: p.builds ?? {}, statuses: Object.fromEntries(p.citizens.map((c) => [c.id, c.statuses])),
+    builds: p.builds ?? {}, statuses: Object.fromEntries(p.citizens.map((c) => [c.id, ownStatuses(c.statuses)])),
   };
 }
 
-/** The shared part: the plan without its own choices (citizens keep their default statuses). */
+/** The shared part: the plan without its own choices (citizens keep their default statuses, and Goule as in the plan). */
 function baseOf(p: Plan, defaults?: Plan['citizens']): Plan {
   const prev = new Map((defaults ?? []).map((c) => [c.id, c.statuses]));
-  const base: Plan = { ...p, watch: [], season: {}, citizens: p.citizens.map((c) => ({ ...c, statuses: prev.get(c.id) ?? c.statuses })) };
+  const base: Plan = {
+    ...p, watch: [], season: {},
+    citizens: p.citizens.map((c) => ({ ...c, statuses: withShared(prev.get(c.id) ?? c.statuses, c.statuses.includes(SHARED_STATUS)) })),
+  };
   for (const k of OWN_KEYS) if (k !== 'watch' && k !== 'season') delete base[k];
   return base;
 }
@@ -299,7 +310,7 @@ export function composePlan(file: TownFile, index = file.active): Plan {
   const { base } = file;
   const own = file.plans[index].own;
   const ids = new Set(base.citizens.map((c) => c.id));
-  const citizens = base.citizens.map((c) => ({ ...c, statuses: own.statuses[c.id] ?? c.statuses }));
+  const citizens = base.citizens.map((c) => ({ ...c, statuses: withShared(own.statuses[c.id] ?? c.statuses, c.statuses.includes(SHARED_STATUS)) }));
   const p: Plan = {
     ...base, citizens, season: Object.fromEntries(Object.entries(own.season).filter(([id]) => ids.has(id))),
     dayWatch: own.dayWatch, scenarios: own.scenarios, dayStatus: own.dayStatus, builds: own.builds, watch: [],
@@ -432,12 +443,17 @@ export function normalizeFile(o: unknown): TownFile | null {
   if (f.version !== 2) { const p = normalize(o); return p ? fileOf(p) : null; }
   const raw = normalize(f.base);
   if (!raw) return null;
+  const rawPlans = Array.isArray(f.plans) ? f.plans : [];
+  const ownOfRaw = (pv: (typeof rawPlans)[number]) => (pv?.own ?? {}) as Partial<OwnPart>;
+  // a ghoul in the base or in any plan (files saved while Goule was kept per plan) is one for the whole town
+  const ghoul = (id: string) => raw.citizens.find((c) => c.id === id)!.statuses.includes(SHARED_STATUS)
+    || rawPlans.some((pv) => { const l = ownOfRaw(pv).statuses?.[id]; return Array.isArray(l) && l.includes(SHARED_STATUS); });
+  raw.citizens = raw.citizens.map((c) => ({ ...c, statuses: withShared(c.statuses, ghoul(c.id)) }));
   const base = baseOf(raw, raw.citizens);
-  const plans = (Array.isArray(f.plans) ? f.plans : []).flatMap((pv, i) => {
-    const own = (pv?.own ?? {}) as Partial<OwnPart>;
+  const plans = rawPlans.flatMap((pv, i) => {
+    const own = ownOfRaw(pv);
     const statuses = own.statuses ?? {};
-    const raws = new Map((Array.isArray(f.base?.citizens) ? f.base.citizens : []).map((c) => [c?.id, c]));
-    const p = normalize({ ...base, ...own, citizens: base.citizens.map((c) => ({ ...c, statuses: Array.isArray(statuses[c.id]) ? withGhoul(raws.get(c.id) ?? {}, statuses[c.id]) : c.statuses })) });
+    const p = normalize({ ...base, ...own, citizens: base.citizens.map((c) => ({ ...c, statuses: withShared(Array.isArray(statuses[c.id]) ? statuses[c.id] : c.statuses, c.statuses.includes(SHARED_STATUS)) })) });
     return p ? [{ name: String(pv?.name ?? `Plan ${i + 1}`), own: ownOf(p) }] : [];
   });
   if (!plans.length) return fileOf(base);
