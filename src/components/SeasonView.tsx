@@ -193,7 +193,8 @@ function SurvivalBlock({ plan }: { plan: Plan }) {
     return null;
   });
   const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
-  const alcohol = RESOURCES.get('alcohol');
+  // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
+  const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
   return (
     <div className={`survival ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props}>
       <div className="survival-h">
@@ -204,7 +205,11 @@ function SurvivalBlock({ plan }: { plan: Plan }) {
         {SURVIVAL_STATUSES.map((s) => (
           <span key={s} className="surv-st">
             <StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />
-            {s === 'drunk' && alcohol && <small title={L(alcohol.label)}>{t('survivalStock', { n: plan.stock?.[alcohol.id] ?? 0 })}</small>}
+            {stockOf(s) && (
+              <small className="surv-stock" title={L(stockOf(s)!.label)}>
+                <img src={img.item(stockOf(s)!)} alt={L(stockOf(s)!.label)} />×{plan.stock?.[stockOf(s)!.id] ?? 0}
+              </small>
+            )}
           </span>
         ))}
         {items.map((it) => <SurvivalItem key={it.id} id={it.id} n={plan.bank[it.id] ?? 0} label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%${it.stack ? '/u' : ''})`} />)}

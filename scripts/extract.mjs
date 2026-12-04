@@ -170,8 +170,12 @@ resources.push(
   pool('alcohol', { de: 'Alkohol', fr: 'Alcool', en: 'Alcohol' }, isAlcohol, 'vodka_#00', 'drunk'),
   pool('drugs', { de: 'Drogen (ohne Sucht)', fr: 'Drogues sans dépendance', en: 'Drugs (no addiction)' }, isSafeDrug, 'drug_#00', 'drugged'),
 );
-console.log('alcohol:', resources.at(-2).members.map((m) => m.id).join(' '));
-console.log('drugs:', resources.at(-1).members.map((m) => m.id).join(' '));
+// doped guard dog: the tamer feeds the dog a steak ('consume_steak'), one per night it guards doped
+const steak = effConsume['consume_steak'];
+if (!steak || !items.has(steak)) fail('steak (consume_steak) not found');
+resources.push(pool('steak', t(items.get(steak).label), (id) => id === steak, steak, 'tamer_guard_2'));
+console.log('alcohol:', resources.at(-3).members.map((m) => m.id).join(' '));
+console.log('drugs:', resources.at(-2).members.map((m) => m.id).join(' '));
 
 for (const it of watchItems) if (it.reload) {
   const e = items.get(it.reload.empty);

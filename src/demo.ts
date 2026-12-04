@@ -41,6 +41,6 @@ export function demoPlan(): Plan {
       'coffee_#00': 4, 'shield_#00': 1, 'watergun_3_#00': 2,
     },
     season: { lila: [10, 12], gribouille: [10], fifou: [11] },
-    stock: { 'pile_#00': 2, 'water_#00': 6, alcohol: 3, drugs: 2 },
+    stock: { 'pile_#00': 2, 'water_#00': 6, alcohol: 3, drugs: 2, steak: 1 },
   };
 }

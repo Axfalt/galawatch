@@ -267,6 +267,10 @@ describe('alcohol and drugs', () => {
     const [d5, d6] = dayStates(plan, 6);
     expect(d5.used).toMatchObject({ alcohol: 1, drugs: 1 }); // c is drunk but not on the watch
     expect(d6.stock).toMatchObject({ alcohol: 1, drugs: 0 });
+    // doped guard dog: the tamer feeds it a steak each night
+    expect(RESOURCES.get('steak')?.members?.map((m) => m.id)).toEqual(['meat_#00']);
+    const dog = { ...plan, stock: { steak: 2 }, citizens: [cit({ id: 'a', statuses: ['tamer_guard_2'] })], watch: [{ citizenId: 'a', items: {} }] } as Plan;
+    expect(dayStates(dog, 6)[1].stock).toMatchObject({ steak: 1 });
   });
 });
 

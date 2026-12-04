@@ -2493,6 +2493,27 @@
      }
     }
    ]
+  },
+  {
+   "id": "steak",
+   "kind": "boost",
+   "status": "tamer_guard_2",
+   "icon": "meat",
+   "label": {
+    "de": "Leckeres Steak",
+    "fr": "Steak appétissant",
+    "en": "Tasty-looking Steak"
+   },
+   "members": [
+    {
+     "id": "meat_#00",
+     "label": {
+      "de": "Leckeres Steak",
+      "fr": "Steak appétissant",
+      "en": "Tasty-looking Steak"
+     }
+    }
+   ]
   }
  ],
  "statuses": [
