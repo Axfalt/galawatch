@@ -42,17 +42,6 @@ export function TownView({ plan, dispatch, onReset, onDemo }: { plan: Plan; disp
           </fieldset>
         </section>
 
-        <section className="gw-cell" aria-labelledby="atk-h">
-          <h2 id="atk-h" className="gw-h"><img className="icon" src={img.building('small_round_path_#00')} alt="" />{t('attackTitle')}</h2>
-          <div className="grid2">
-            <label className="field">{t('attackMin')}<input type="number" min={0} value={town.attackMin} onChange={(e) => set({ attackMin: num(e.target.value) })} /></label>
-            <label className="field">{t('attackMax')}<input type="number" min={0} value={town.attackMax} onChange={(e) => set({ attackMax: num(e.target.value) })} /></label>
-            <label className="field">{t('townDefLabel')}<input type="number" min={0} value={town.townDef} onChange={(e) => set({ townDef: num(e.target.value) })} /></label>
-            <label className="field" title={t('dumpHint')}>{t('dumpTonight')}<input type="number" min={0} value={town.dump ?? 0} onChange={(e) => set({ dump: num(e.target.value) })} /></label>
-          </div>
-          <p className="muted" style={{ marginBottom: 0 }}>{t('attackHint')}</p>
-        </section>
-
         <UnknownAttackBlock town={town} set={set} />
 
         <section className="gw-cell" aria-labelledby="range-h">

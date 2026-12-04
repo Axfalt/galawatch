@@ -239,7 +239,10 @@ export function reducer(plan: Plan, a: Action): Plan {
       const clean = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? v : Math.max(0, Math.round(v)));
       if (a.day <= plan.town.day) {
         const patch = Object.fromEntries(Object.entries(a.patch).map(([k, v]) => [k, clean(v)]).filter(([, v]) => typeof v === 'number'));
-        return { ...plan, town: { ...plan.town, ...patch } };
+        const town = { ...plan.town, ...patch };
+        // tonight's attack is typed as one value (the maximum): the minimum never goes above it
+        if (town.attackMin > town.attackMax) town.attackMin = town.attackMax;
+        return { ...plan, town };
       }
       const cur: DayTown = { ...plan.dayTown?.[a.day] };
       for (const [k, v] of Object.entries(a.patch) as [keyof DayTown, number | null][]) {
