@@ -1,3 +1,7 @@
 node_modules
 dist
 *.local
+.terraform/
+*.tfstate
+*.tfstate.*
+infra/terraform.tfvars
