@@ -23,3 +23,12 @@ output "distribution_domain_name" {
   description = "Point a CNAME for the site's host name at this."
   value       = aws_cloudfront_distribution.site.domain_name
 }
+
+output "api_function_url" {
+  description = "The Lambda's own URL (refuses calls that do not come through CloudFront)."
+  value       = aws_lambda_function_url.api.function_url
+}
+
+output "api_table" {
+  value = aws_dynamodb_table.api.name
+}
