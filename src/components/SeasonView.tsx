@@ -488,16 +488,15 @@ export function SeasonRange({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
   );
 }
 
-/** Expected deaths, watches and uncovered nights of a plan over the shown days. */
+/** A plan over the shown days: the watch defense it provides and its death chance, both summed over every watch. */
 function planFigures(p: Plan, days: number[]) {
-  let deaths = 0, watches = 0, uncovered = 0;
+  let def = 0, death = 0;
   for (const d of days) {
     const tot = computeWatch(planForDay(p, d));
-    deaths += tot.expectedDeaths;
-    watches += tot.count;
-    if (tot.need > tot.total) uncovered++;
+    def += tot.total;
+    death += tot.expectedDeaths * 100;
   }
-  return { deaths, watches, uncovered };
+  return { def, death };
 }
 
 /**
@@ -512,7 +511,6 @@ function PlanBar({ file, days, dispatch }: { file: TownFile; days: number[]; dis
     const used = new Set(file.plans.map((p) => p.name));
     for (let i = file.plans.length + 1; ; i++) { const n = t('planName', { n: i }); if (!used.has(n)) return n; }
   };
-  const num = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="scenbar planbar" role="tablist" aria-label={t('plans')}>
       <span className="lbl" title={t('plansHint')}>{t('plans')}</span>
@@ -535,8 +533,7 @@ function PlanBar({ file, days, dispatch }: { file: TownFile; days: number[]; dis
               </button>
             )}
             <span className="st" title={t('planFigures')}>
-              {num(f.deaths)}<Icon name="death" alt={t('sumDeaths')} /> · {f.watches}<Icon name="small_human" alt={t('plannedWatches')} />
-              {' · '}<span style={{ color: f.uncovered ? 'var(--bad)' : 'var(--ok)' }}>{f.uncovered ? t('planUncovered', { n: f.uncovered }) : '✓'}</span>
+              {f.def.toLocaleString(lang)}<Icon name="small_def" alt={t('defense')} /> · {fmtPct(lang, Math.round(f.death * 10) / 10)}<Icon name="death" alt={t('death')} />
             </span>
             {file.plans.length > 1 && (
               <button type="button" className="gw-x" aria-label={`${t('planDelete')} : ${p.name}`} title={t('planDelete')}
