@@ -52,7 +52,7 @@ function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang 
 }) {
   const { t } = useI18n();
   const { picked, end } = useDnd();
-  const [tab, setTab] = useState<Tab>('watch');
+  const [tab, setTab] = useState<Tab>('season');
   const [details, setDetails] = useState<string | null>(null);
   const [editCitizen, setEditCitizen] = useState<string | null | undefined>(undefined);
   const [bankEdit, setBankEdit] = useState(false);
@@ -78,7 +78,8 @@ function Shell({ plan, dispatch, view, viewDispatch, day, setDay, lang, setLang 
   }, [plan, t]);
 
   const future = day > plan.town.day;
-  const tabs: [Tab, string][] = [['watch', future ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['season', t('tabSeason')], ['town', t('tabTown')]];
+  // the watch plan comes first: it is the home page
+  const tabs: [Tab, string][] = [['season', t('tabSeason')], ['watch', future ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
   const openDay = (d: number) => { setDay(d > plan.town.day ? d : null); setTab('watch'); window.scrollTo({ top: 0 }); };
   return (
     <div className="gw-page" onClick={() => picked && end()}>
