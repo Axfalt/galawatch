@@ -138,6 +138,15 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   .layout .cons { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
 }
 .cons-total { font-weight: 800; color: var(--warn); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+/* foldable consumables block and sub-sections */
+.fold-h { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fold-h:hover, .fold-h:focus-visible { color: #fff; }
+.fold-h:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
+.caret { display: inline-block; width: 10px; font-variant: normal; }
+.cons-short { color: var(--bad) !important; font-weight: 800; font-variant: normal; }
+.cons-total.folded { margin: 0; }
+.reloads button.sub-h.fold { width: 100%; border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.reloads button.sub-h.fold:hover { color: #fff; }
 
 /* roster drawer */
 .drawer-btn {

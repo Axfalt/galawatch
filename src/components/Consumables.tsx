@@ -1,10 +1,30 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BOOSTS, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n } from '../i18n';
 import { consumption, dayStates, reloadNeeds } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { Icon } from './common';
+
+/** Open / folded state of a part of the block, remembered in the browser. */
+function useFold(key: string, open: boolean): [boolean, () => void] {
+  const k = `galawatch.fold.${key}`;
+  const [v, setV] = useState(() => { const s = localStorage.getItem(k); return s === null ? open : s === '1'; });
+  return [v, () => setV((o) => { try { localStorage.setItem(k, o ? '0' : '1'); } catch { /* storage disabled */ } return !o; })];
+}
+
+/** A sub-section header that folds its rows. */
+function Sub({ id, icon, title, note, children, first }: { id: string; icon: ReactNode; title: string; note: string; children: ReactNode; first?: boolean }) {
+  const [open, toggle] = useFold(`cons.${id}`, true);
+  return (
+    <div className="reloads" style={first ? undefined : { marginTop: 8 }}>
+      <button type="button" className="sub-h fold" aria-expanded={open} onClick={toggle}>
+        <span aria-hidden className="caret">{open ? '▾' : '▸'}</span>{icon}{title}<span className="note">{note}</span>
+      </button>
+      {open && children}
+    </div>
+  );
+}
 
 /** One stock line: icon, name, −/count/+, what tonight takes and what is left. */
 function StockRow({ icon, name, stock, onSet, need, title, foot }: {
@@ -35,6 +55,7 @@ function StockRow({ icon, name, stock, onSet, need, title, foot }: {
  */
 export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
   const { t, L } = useI18n();
+  const [open, toggle] = useFold('cons', false);
   const reloads = reloadNeeds(plan);
   // alcohol / drugs taken tonight: one per drunk / drugged watcher
   const boostUse = dayStates(plan, plan.town.day)[0].used;
@@ -59,9 +80,28 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
     );
   };
 
+  // what runs short tonight, shown even when the block is folded
+  const short = reloads.filter((n) => n.need > n.stock).length
+    + BOOSTS.filter((b) => (boostUse[b.id] ?? 0) > (plan.stock?.[b.id] ?? 0)).length
+    + rows.filter((r) => r.tonight > r.stock).length;
+
   return (
-    <section className="gw-cell" aria-labelledby="cons-h">
-      <h2 id="cons-h" className="gw-h"><Icon name="small_def_broken" />{t('consTitle')}</h2>
+    <section className="gw-cell cons-block" aria-labelledby="cons-h">
+      <h2 id="cons-h" className="gw-h">
+        <button type="button" className="fold-h" aria-expanded={open} onClick={toggle}>
+          <span aria-hidden className="caret">{open ? '▾' : '▸'}</span><Icon name="small_def_broken" />{t('consTitle')}
+        </button>
+        {short > 0 && <span className="hint cons-short">{t('consShort', { n: short })}</span>}
+      </h2>
+      {!open && plan.town.armory && (
+        <div className="cons-total folded">
+          {t('consTotal', { used: sum(used), broken: sum(broken) })}
+          {reloads.filter((n) => n.need > 0).map((n) => (
+            <span key={n.resource}> · {n.need}<img className="icon" src={img.item(RESOURCES.get(n.resource)!)} alt={L(RESOURCES.get(n.resource)!.label)} /></span>
+          ))}
+        </div>
+      )}
+      {open && <>
       <p className="muted" style={{ margin: '0 0 6px' }}>{t('consNote')}</p>
       {!plan.town.armory && <div className="warn" style={{ marginBottom: 6 }}><Icon name="small_warning" />{t('consNoArmory')}</div>}
       {plan.town.armory && (
@@ -73,8 +113,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
         </div>
       )}
 
-      <div className="reloads">
-        <div className="sub-h"><img className="icon" src={img.item(RESOURCES.get('pile_#00') ?? [...RESOURCES.values()][0])} alt="" />{t('reloadTitle')}<span className="note">{t('consReloadNote')}</span></div>
+      <Sub id="reload" first icon={<img className="icon" src={img.item(RESOURCES.get('pile_#00') ?? [...RESOURCES.values()][0])} alt="" />} title={t('reloadTitle')} note={t('consReloadNote')}>
         {reloads.map((n) => {
           const r = RESOURCES.get(n.resource)!;
           return (
@@ -86,10 +125,9 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
             />
           );
         })}
-      </div>
+      </Sub>
 
-      <div className="reloads" style={{ marginTop: 8 }}>
-        <div className="sub-h"><img className="icon" src={img.item(BOOSTS[0])} alt="" />{t('boostTitle')}<span className="note">{t('boostNote')}</span></div>
+      <Sub id="boost" icon={<img className="icon" src={img.item(BOOSTS[0])} alt="" />} title={t('boostTitle')} note={t('boostNote')}>
         {BOOSTS.map((b) => {
           const stock = plan.stock?.[b.id] ?? 0;
           return (
@@ -101,18 +139,17 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
             />
           );
         })}
-      </div>
+      </Sub>
 
       {[['used', used], ['broken', broken]].map(([fate, list]) => (
-        <div key={fate as string} className="reloads" style={{ marginTop: 8 }}>
-          <div className="sub-h">
-            <Icon name={fate === 'used' ? 'small_x' : 'Small_broken'} />{t(fate === 'used' ? 'sub_used' : 'sub_broken')}
-            <span className="note">{t(fate === 'used' ? 'sub_used_note' : 'sub_broken_note')}</span>
-          </div>
+        <Sub key={fate as string} id={fate as string}
+          icon={<Icon name={fate === 'used' ? 'small_x' : 'Small_broken'} />}
+          title={t(fate === 'used' ? 'sub_used' : 'sub_broken')} note={t(fate === 'used' ? 'sub_used_note' : 'sub_broken_note')}>
           {(list as typeof rows).length === 0 && <div className="muted" style={{ padding: '2px 4px' }}>{t('consEmpty')}</div>}
           {(list as typeof rows).map(itemRow)}
-        </div>
+        </Sub>
       ))}
+      </>}
     </section>
   );
 }
