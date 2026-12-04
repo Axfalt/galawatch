@@ -4,7 +4,7 @@ import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, canCarry, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
-import { reducer, type Action } from '../state';
+import { reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
 import { Bank } from './Bank';
 import { Consumables } from './Consumables';
@@ -234,10 +234,13 @@ function RosterToken({ plan, c, onEdit }: { plan: Plan; c: Citizen; onEdit: () =
   );
 }
 
+/** A status dropped on a citizen: from the palette / survival block, or passed on from another citizen. */
 function statusDrop(p: Payload, c: Citizen): Resolution {
-  if (p.kind !== 'status' || p.from !== 'palette') return null;
+  if (p.kind !== 'status') return null;
+  if (p.from !== 'palette' && p.from.citizenId === c.id) return null;
   const why = statusRefusal(c.statuses, p.status);
-  return why ? { refuse: why } : { type: 'addStatus', citizenId: c.id, status: p.status };
+  if (why) return { refuse: why };
+  return p.from === 'palette' ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(p.from.citizenId, c.id, p.status);
 }
 
 // ---------- status palette ----------
@@ -278,7 +281,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
   let badge: { text: string; no?: boolean } | null = null;
   if (drop.isOver && drop.res) {
     if ('refuse' in drop.res) badge = { text: t(drop.res.refuse), no: true };
-    else if (drop.res.type === 'moveItem' || drop.res.type === 'addStatus') {
+    else if (drop.res.type === 'moveItem' || drop.res.type === 'addStatus' || drop.res.type === 'batch') {
       const next = reducer(plan, drop.res);
       const nc = next.citizens.find((x) => x.id === c.id)!;
       const nw = next.watch.find((x) => x.citizenId === c.id)!;

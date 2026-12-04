@@ -6,7 +6,7 @@ import {
   seasonDays, statusRefusal, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan } from '../engine/types';
-import { reducer, type Action } from '../state';
+import { reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg } from './common';
 import { SurvivalBlock, onDay } from './Survival';
@@ -189,18 +189,19 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
   const d = cell.day;
   const drop = useDrop(`cell:${c.id}:${d}`, (p): Resolution => {
     if (p.kind === 'citizen') return null;
+    // from another watcher (a cell icon): to someone else, the same day
+    const fromWho = p.kind === 'status' ? (p.from === 'palette' ? null : p.from.citizenId) : p.from.kind === 'watcher' ? p.from.citizenId : null;
+    if (fromWho !== null && p.day === d && fromWho === c.id) return null;
     if (!cell.watching) return { refuse: 'refuse_rest' };
+    if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
-      if (p.from !== 'palette') return null;
       const why = statusRefusal(cell.statuses, p.status);
-      return why ? { refuse: why } : onDay(d, { type: 'addStatus', citizenId: c.id, status: p.status });
+      if (why) return { refuse: why };
+      return onDay(d, fromWho === null ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(fromWho, c.id, p.status));
     }
     const it = ITEMS.get(p.itemId);
     if (!it) return null;
-    if (p.from.kind === 'watcher') {
-      // moving between watchers only within the same day
-      if (p.day !== d || p.from.citizenId === c.id) return null;
-    } else if ((bankLeft(viewOf(d))[p.itemId] ?? 0) <= 0) return { refuse: 'refuse_none' };
+    if (p.from.kind === 'bank' && (bankLeft(viewOf(d))[p.itemId] ?? 0) <= 0) return { refuse: 'refuse_none' };
     const v = viewOf(d);
     const why = canCarry(cell.items, it, (v.citizens.find((x) => x.id === c.id) ?? c).slots);
     if (why) return { refuse: why };

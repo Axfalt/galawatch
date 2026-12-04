@@ -23,6 +23,8 @@ export type Action =
   | { type: 'setStock'; resource: string; count: number }
   /** an action made while looking at a later day's watch (see onDay below) */
   | { type: 'onDay'; day: number; action: Action }
+  /** several changes as one (e.g. a status passed from one citizen to another) */
+  | { type: 'batch'; actions: Action[] }
   // scenarios: other versions of a day's watch. `firstName` names the current watch if the day had none yet.
   | { type: 'scenarioNew'; day: number; copy: boolean; name: string; firstName: string }
   | { type: 'scenarioSwitch'; day: number; index: number }
@@ -39,9 +41,15 @@ function onDay(plan: Plan, day: number, a: Action): Plan {
   // statuses of a later day are projected from tonight's; only survival statuses (drunk, guard dog…) are planned
   if (a.type === 'addStatus' || a.type === 'removeStatus') return planStatus(plan, day, a);
   if (a.type === 'onDay') return plan;
+  if (a.type === 'batch') return a.actions.reduce((p, x) => onDay(p, day, x), plan);
   if (!DAY_ACTIONS.has(a.type)) return reducer(plan, a); // bank, stock, citizens: shared by every day
   return writeDay(plan, day, reducer(planForDay(plan, day), a).watch);
 }
+
+/** Passes a status from one citizen to another. */
+export const transferStatus = (from: string, to: string, status: string): Action => ({
+  type: 'batch', actions: [{ type: 'removeStatus', citizenId: from, status }, { type: 'addStatus', citizenId: to, status }],
+});
 
 /** Plans (or unplans) a survival status for a citizen on a later day. */
 function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStatus' | 'removeStatus' }>): Plan {
@@ -215,6 +223,8 @@ export function reducer(plan: Plan, a: Action): Plan {
     }
     case 'setStock':
       return { ...plan, stock: { ...plan.stock, [a.resource]: Math.max(0, Math.floor(a.count) || 0) } };
+    case 'batch':
+      return a.actions.reduce(reducer, plan);
     case 'onDay':
       return onDay(plan, a.day, a.action);
     case 'dayTown': {

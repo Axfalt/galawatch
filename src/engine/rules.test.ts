@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addStatus, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
-import { reducer } from '../state';
+import { reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -294,5 +294,19 @@ describe('survival statuses planned on later days', () => {
     expect(dayStates(plan, 7)[2].stock).toMatchObject({ alcohol: 2 });
     plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'removeStatus', citizenId: 'a', status: 'drunk' } });
     expect(plan.dayStatus).toEqual({});
+  });
+});
+
+describe('passing a status to another citizen', () => {
+  it('moves it tonight and on a planned later day', () => {
+    let plan = {
+      version: 1, town: town({ day: 5 }), bank: {}, season: { a: [6], b: [6] }, stock: {},
+      citizens: [cit({ id: 'a', statuses: ['drunk'] }), cit({ id: 'b' })], watch: [],
+    } as unknown as Plan;
+    plan = reducer(plan, transferStatus('a', 'b', 'drunk'));
+    expect(plan.citizens.map((c) => c.statuses)).toEqual([[], ['drunk']]);
+    plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 'a', status: 'tamer_guard_1' } });
+    plan = reducer(plan, { type: 'onDay', day: 6, action: transferStatus('a', 'b', 'tamer_guard_1') });
+    expect(plan.dayStatus).toEqual({ 6: { b: ['tamer_guard_1'] } });
   });
 });
