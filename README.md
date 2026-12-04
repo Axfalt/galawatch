@@ -62,27 +62,27 @@ The API (`api/`, plain Node ESM, no build step) is a Lambda Function URL handler
 
 The site is hosted on AWS: a private S3 bucket in Paris (`eu-west-3`) behind CloudFront, at
 https://gala.watch, and `/api/*` goes to a Lambda (Node, arm64) that stores towns in DynamoDB.
-The infrastructure is in `infra/` (Terraform); the HTTPS certificate is in
+The infrastructure is in `infra/` (OpenTofu); the HTTPS certificate is in
 `us-east-1` because CloudFront requires it there. A $1/month AWS budget emails an alert if costs ever appear.
 
 The domain is registered at OVH but its DNS is on Route 53 (`infra/dns.tf`, about $0.50/month): the apex
 `gala.watch` cannot be a CNAME, and a Route 53 alias record can point it at CloudFront. `www.gala.watch` and the
 old `galawatch.chaton.ninja` are served too and redirect to `https://gala.watch` (variable `redirect_domain_names`).
 
-Once, to create the infrastructure (needs Terraform and the AWS CLI):
+Once, to create the infrastructure (needs OpenTofu and the AWS CLI):
 
 ```sh
 aws login                                          # sign in to the AWS account
 cd infra
 cp terraform.tfvars.example terraform.tfvars       # fill in budget_email
-terraform init
-terraform apply '-target=aws_route53_zone.site'    # quoted for PowerShell; prints name_servers
+tofu init
+tofu apply '-target=aws_route53_zone.site'         # quoted for PowerShell; prints name_servers
 # at OVH: gala.watch > DNS servers > Modify DNS servers, replace them with the 4 name_servers
 # (turn DNSSEC off first if it is on); wait until `dig NS gala.watch +short` shows them, then:
-terraform apply                                    # DNS records, certificate, bucket, CloudFront, budget
+tofu apply                                         # DNS records, certificate, bucket, CloudFront, budget
 ```
 
-`terraform apply` waits until the certificate is issued. Names outside the Route 53 zone (here
+`tofu apply` waits until the certificate is issued. Names outside the Route 53 zone (here
 `galawatch.chaton.ninja`) are listed in the `cert_validation_records` output: their validation CNAME, and a CNAME
 to `distribution_domain_name`, are added by hand at their own DNS provider.
 
@@ -100,11 +100,12 @@ Then, for every release:
 
 ```sh
 npm run deploy     # build, upload dist/ to S3, refresh index.html in CloudFront
-cd infra && terraform apply   # only when api/ or infra/ changed: the Lambda is redeployed when its code changes
+cd infra && tofu apply        # only when api/ or infra/ changed: the Lambda is redeployed when its code changes
 ```
 
 Hashed files in `assets/` are cached for a year, game images for a day, and `index.html` is always revalidated.
-Terraform state is local (`infra/terraform.tfstate`, not committed): keep it, it is how Terraform knows what it created.
+The OpenTofu state is in the S3 bucket `galawatch-tfstate-619296196814` (Paris, versioned, created by hand), key
+`galawatch/terraform.tfstate`, locked during an apply by a lock file next to it: it is how OpenTofu knows what it created.
 
 ## Game data
 
