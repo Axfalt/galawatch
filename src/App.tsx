@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Label, Lang } from './data/game';
 import { LangContext, makeT, useI18n, type Key } from './i18n';
-import { DndProvider, useDnd } from './dnd';
+import { DndProvider, lockable, useDnd } from './dnd';
 import type { TownFile } from './engine/types';
 import { emptyPlan, encodeFile, fileOf, loadLocal, saveLocal, usePlan, type Action } from './state';
 import { SEASON_MAX_DAYS, planForDay } from './engine/rules';
@@ -216,7 +216,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   notice?: ReactNode;
 }) {
   const { t } = useI18n();
-  const { picked, end } = useDnd();
+  const { payload, picked, locked, end } = useDnd();
   const [tab, setTab] = useState<Tab>('season');
   const [details, setDetails] = useState<string | null>(null);
   const [editCitizen, setEditCitizen] = useState<string | null | undefined>(undefined);
@@ -247,7 +247,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   const tabs: [Tab, string][] = [['season', t('tabSeason')], ['watch', future ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
   const openDay = (d: number) => { setDay(d > plan.town.day ? d : null); setTab('watch'); window.scrollTo({ top: 0 }); };
   return (
-    <div className="gw-page" onClick={() => picked && end()}>
+    <div className="gw-page" onClick={() => picked && !locked && end()}>
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
         <header className="gw-header">
           <div className="gw-head-right">
@@ -293,7 +293,11 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
       {details && <Breakdown plan={view} citizenId={details} onClose={() => setDetails(null)} />}
       {editCitizen !== undefined && <CitizenEditor key={editCitizen ?? 'new'} plan={plan} citizenId={editCitizen} dispatch={dispatch} onClose={() => setEditCitizen(undefined)} />}
       {bankEdit && <BankEditor plan={plan} dispatch={dispatch} onClose={() => setBankEdit(false)} />}
-      {picked && <div className="pickbar" role="status">{t('picked')} · Échap / Esc</div>}
+      {picked && (
+        <div className={`pickbar ${locked ? 'locked' : ''}`} role="status">
+          {locked ? t('pickedLocked') : <>{t('picked')}{payload && lockable(payload) && <> · {t('pickedLockHint')}</>}</>} · Échap / Esc
+        </div>
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

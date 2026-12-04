@@ -272,6 +272,8 @@ const fr = {
   // misc
   langSwitch: 'Langue',
   picked: 'Sélectionné : cliquez sur une cible',
+  pickedLockHint: 'double-clic pour en donner à plusieurs',
+  pickedLocked: 'Verrouillé : chaque clic sur une cible en donne un · clic droit pour arrêter',
   // account
   login: 'Connexion MyHordes',
   loginTitle: 'Se connecter avec MyHordes',
@@ -566,6 +568,8 @@ const en: Record<Key, string> = {
   rest: 'rest',
   langSwitch: 'Language',
   picked: 'Selected: click a target',
+  pickedLockHint: 'double click to give it to several',
+  pickedLocked: 'Locked: each click on a target gives one · right click to stop',
   // account
   login: 'MyHordes login',
   loginTitle: 'Log in with MyHordes',

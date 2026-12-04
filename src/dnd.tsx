@@ -1,5 +1,7 @@
 // Drag and drop (HTML5) with a click-to-pick fallback for touch screens and keyboards:
 // click/Enter on a draggable picks it, then click/Enter on a target drops it. Escape cancels.
+// Double click on a bank item or a palette status locks it: every click on a target then gives one more, until a right
+// click (or Escape) ends it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Action, Where } from './state';
 import type { Key } from './i18n';
@@ -16,11 +18,16 @@ type Resolver = (p: Payload) => Resolution;
 
 interface Over { target: string; res: Resolution }
 
+/** Payloads that can be locked for giving out again and again: they come from a stock, not from a citizen. */
+export const lockable = (p: Payload) => (p.kind === 'item' && p.from.kind === 'bank') || (p.kind === 'status' && p.from === 'palette');
+
 interface Ctx {
   payload: Payload | null;
   picked: boolean;
+  /** picked and locked: a drop keeps it picked */
+  locked: boolean;
   over: Over | null;
-  start: (p: Payload, picked: boolean) => void;
+  start: (p: Payload, picked: boolean, locked?: boolean) => void;
   end: () => void;
   setOver: (o: Over | null) => void;
   dispatch: (a: Action) => void;
@@ -31,15 +38,23 @@ const DndContext = createContext<Ctx | null>(null);
 export function DndProvider({ dispatch, children }: { dispatch: (a: Action) => void; children: ReactNode }) {
   const [payload, setPayload] = useState<Payload | null>(null);
   const [picked, setPicked] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [over, setOver] = useState<Over | null>(null);
-  const start = useCallback((p: Payload, pick: boolean) => { setPayload(p); setPicked(pick); setOver(null); }, []);
-  const end = useCallback(() => { setPayload(null); setPicked(false); setOver(null); }, []);
+  const start = useCallback((p: Payload, pick: boolean, lock = false) => { setPayload(p); setPicked(pick); setLocked(pick && lock); setOver(null); }, []);
+  const end = useCallback(() => { setPayload(null); setPicked(false); setLocked(false); setOver(null); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') end(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [end]);
-  const value = useMemo(() => ({ payload, picked, over, start, end, setOver, dispatch }), [payload, picked, over, start, end, dispatch]);
+  useEffect(() => {
+    if (!locked) return;
+    // locked: a right click anywhere only ends the mode (before the element's own right click, e.g. removing an item)
+    const onMenu = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); end(); };
+    window.addEventListener('contextmenu', onMenu, true);
+    return () => window.removeEventListener('contextmenu', onMenu, true);
+  }, [locked, end]);
+  const value = useMemo(() => ({ payload, picked, locked, over, start, end, setOver, dispatch }), [payload, picked, locked, over, start, end, dispatch]);
   return <DndContext.Provider value={value}>{children}</DndContext.Provider>;
 }
 
@@ -53,7 +68,7 @@ const samePayload = (a: Payload | null, b: Payload) => !!a && JSON.stringify(a) 
 
 /** Props to spread on a draggable element. */
 export function useDrag(p: Payload, enabled = true) {
-  const { payload, picked, start, end } = useDnd();
+  const { payload, picked, locked, start, end } = useDnd();
   const active = samePayload(payload, p);
   return {
     active,
@@ -61,6 +76,7 @@ export function useDrag(p: Payload, enabled = true) {
       draggable: true,
       tabIndex: 0,
       'aria-pressed': active && picked,
+      'data-locked': active && locked ? '' : undefined,
       onDragStart: (e: React.DragEvent) => {
         e.stopPropagation();
         e.dataTransfer.effectAllowed = 'move';
@@ -73,6 +89,8 @@ export function useDrag(p: Payload, enabled = true) {
         e.stopPropagation();
         if (active && picked) end(); else start(p, true);
       },
+      // the two clicks before it picked then dropped it: lock it
+      onDoubleClick: lockable(p) ? (e: React.MouseEvent) => { e.stopPropagation(); start(p, true, true); } : undefined,
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault(); e.stopPropagation();
@@ -85,13 +103,14 @@ export function useDrag(p: Payload, enabled = true) {
 
 /** Props to spread on a drop target. `resolve` says what dropping the current payload would do. */
 export function useDrop(id: string, resolve: Resolver) {
-  const { payload, picked, over, setOver, dispatch, end } = useDnd();
+  const { payload, picked, locked, over, setOver, dispatch, end } = useDnd();
   const res = payload ? resolve(payload) : null;
   const isOver = over?.target === id;
   const accept = !!res && !('refuse' in res);
-  const drop = () => {
+  const drop = (click: boolean) => {
     if (res && !('refuse' in res)) dispatch(res);
-    end();
+    // locked: stays picked for the next target (the hover preview is redone on the next mouse move)
+    if (click && locked) setOver(null); else end();
   };
   return {
     isOver,
@@ -109,10 +128,11 @@ export function useDrop(id: string, resolve: Resolver) {
       },
       onDrop: (e: React.DragEvent) => {
         e.preventDefault(); e.stopPropagation();
-        drop();
+        drop(false);
       },
-      onClick: picked && res ? (e: React.MouseEvent) => { e.stopPropagation(); drop(); } : undefined,
+      onClick: picked && res ? (e: React.MouseEvent) => { e.stopPropagation(); drop(true); } : undefined,
       onMouseEnter: picked && res ? () => setOver({ target: id, res }) : undefined,
+      onMouseMove: locked && res && !isOver ? () => setOver({ target: id, res }) : undefined,
       onMouseLeave: picked && isOver ? () => setOver(null) : undefined,
     },
   };

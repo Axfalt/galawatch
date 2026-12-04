@@ -173,6 +173,8 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 }
 .token.away { opacity: .75; }
 .token[aria-pressed='true'], .is-dragged { outline: 2px solid #fff; opacity: .6; }
+/* locked for giving out to several targets (double click) */
+[data-locked] { outline: 2px solid var(--ok) !important; outline-offset: 1px; opacity: 1 !important; box-shadow: 0 0 6px var(--ok); }
 .token .risk { font-size: 12px; }
 
 .palette { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 8px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
@@ -400,6 +402,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--strip); border: 1px solid var(--strip-text); padding: 8px 14px; z-index: 60; font-weight: 800; }
 .pickbar { position: fixed; bottom: 0; left: 0; right: 0; background: #a5381b; text-align: center; padding: 6px; font-weight: 800; z-index: 40; }
+.pickbar.locked { background: #2f6b5e; }
 
 @media (max-width: 700px) {
   .gw-page { padding: 0 0 40px; }
