@@ -72,6 +72,11 @@ export interface Plan {
   season: Record<string, number[]>;
   /** days shown in the season plan (absolute day numbers); defaults to the next 7 days */
   seasonRange?: { from: number; to: number };
+  /**
+   * The day the town is at (MyHordes, or typed without the API). `town.day` is the day the plan starts from (its bank,
+   * citizens… were filled in for it); the days between are past, still projected from it. Missing: the start day.
+   */
+  currentDay?: number;
   /** reload resources in the bank (battery, water…): resource id -> count */
   stock?: Record<string, number>;
   /**

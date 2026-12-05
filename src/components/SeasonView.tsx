@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
@@ -13,10 +13,37 @@ import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
 import { readSeasonSort, writeSeasonSort, type CitizenSort } from '../settings';
 
-export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void }) {
+export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
+  plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void;
+  /** synced from MyHordes: the game gives the current day, no box to type it */
+  api: boolean;
+}) {
   const { t } = useI18n();
   const today = plan.town.day;
+  const cur = currentDay(plan);
   const days = seasonDays(plan);
+  // the table opens on the current day: first column after the names, the days before it a scroll to the left
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const table = wrap?.querySelector<HTMLElement>('table.season');
+    const th = wrap?.querySelector<HTMLElement>(`tr.days th[data-day="${cur}"]`);
+    const names = wrap?.querySelector<HTMLElement>('tr.days th:first-child');
+    if (!wrap || !table) return;
+    table.style.borderRight = '';
+    table.style.width = '';
+    if (!th || !names) return;
+    // from where things are on screen (the corner is sticky: its offsetLeft moves with the scroll); 3: border-spacing
+    const left = wrap.scrollLeft + th.getBoundingClientRect().left - names.getBoundingClientRect().right - 3;
+    // a table too narrow for that: empty room after its last day (its columns keep their width), so the current day
+    // can still come first
+    const short = left - (wrap.scrollWidth - wrap.clientWidth);
+    if (short > 0) {
+      table.style.width = `${table.offsetWidth + short}px`;
+      table.style.borderRight = `${short}px solid transparent`;
+    }
+    wrap.scrollLeft = left;
+  }, [cur, days[0], days.length]);
   // paint mode: press on a cell, then drag across the row to set or clear several days
   const paint = useRef<{ on: boolean } | null>(null);
   const [, force] = useState(0);
@@ -64,20 +91,21 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
     <div>
       <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
-        <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
+        {!api && <CurrentDay plan={plan} dispatch={dispatch} />}
         <PlanBar file={file} days={days} dispatch={dispatch} />
         {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
         <div className="season-pin" ref={pinRef}><SurvivalBlock plan={plan} /></div>
         <SortBar sort={sort} setSort={setSort} />
-        <div className="season-wrap">
+        <div className="season-wrap" ref={wrapRef}>
           <table className="season">
             <thead>
               <tr className="days">
-                <th />
+                <th className="corner" />
                 {days.map((d) => (
-                  <th key={d} scope="col" className={(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : undefined}>
+                  <th key={d} scope="col" data-day={d}
+                    className={[(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : '', d < cur ? 'past' : ''].filter(Boolean).join(' ') || undefined}>
                     <button type="button" className="day-link" title={t('openDay', { n: d })} onClick={() => onOpenDay(d)}>
-                      {t('day')} {d}{d === today ? <><br />{t('today')}</> : null}
+                      {t('day')} {d}{d === cur ? <><br />{t('today')}</> : null}
                       {(plan.scenarios?.[d]?.list.length ?? 0) > 1 && (
                         <><br /><small className="sc">{t('scenariosN', { n: plan.scenarios![d].list.length })}</small></>
                       )}
@@ -112,6 +140,17 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
         </div>
       </section>
     </div>
+  );
+}
+
+/** Without the API: the day the town is at, typed (the plan's start day at the earliest). */
+function CurrentDay({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
+  const { t } = useI18n();
+  return (
+    <label className="current-day">{t('currentDay')}
+      <input className="input" type="number" min={plan.town.day} value={currentDay(plan)}
+        onChange={(e) => e.target.value !== '' && dispatch({ type: 'currentDay', day: Number(e.target.value) })} />
+    </label>
   );
 }
 
@@ -440,11 +479,12 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
     return () => { window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
   // while picking, each column says whether it can be handed out, and the hovered one lights up
+  const hovered = hover === null ? undefined : data.cols.find((c) => c.s.day === hover);
   const cols: ArmsCol[] = data.cols.map((c) => ({ ...c, pick: !picking ? undefined : c.undealt === 0 ? 'none' : hover === c.s.day ? 'hl' : 'can' }));
   return (
     <>
     <tbody ref={armsRef} className={`stock ${picking ? 'picking' : ''}`} onClickCapture={pickDay} onContextMenuCapture={pickCancel}
-      onMouseOver={(e) => picking && setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
+      onMouseOver={(e) => setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
       <tr className="band arms-h">
         <th colSpan={days.length + 2}>
           <span className="cat">
@@ -454,7 +494,19 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
               ⇩ {picking ? t('dealCancel') : t('dealTitle')}
             </button>
             {picking && <span className="note">{t('dealPick')}</span>}
-            {!picking && !plan.town.armory && <span className="note">{t('consNoArmory')}</span>}
+            {!picking && hovered && (
+              // the hovered day's room: items drawn / bag slots, bulky items / bulky slots
+              <span className="room-now" title={t('roomTip', hovered.room)}>
+                {t('day')} {hovered.s.day}
+                <span className={hovered.room.used > hovered.room.slots ? 'over' : ''}>
+                  <img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" />{hovered.room.used}/{hovered.room.slots}
+                </span>
+                <span className={hovered.room.heavy > hovered.room.heavyMax ? 'over' : ''}>
+                  <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{hovered.room.heavy}/{hovered.room.heavyMax}
+                </span>
+              </span>
+            )}
+            {!picking && !hovered && !plan.town.armory && <span className="note">{t('consNoArmory')}</span>}
           </span>
         </th>
       </tr>

@@ -103,3 +103,30 @@ describe('town stock set by hand', () => {
     expect(composePlan(f).bank).toEqual({ 'cutcut_#00': 3 });
   });
 });
+
+describe('a plan that starts before the game\'s day', () => {
+  // synced on day 7, then the game moves to day 9: day 7's bank and town stay, the days since are projected from them
+  const first = applyLive(fileOf(start()), live());
+  const before = composePlan(first);
+  const f = applyLive(first, live({
+    day: 9, estimations: { min: 1, max: 2, maxed: false }, bank: [{ id: 'water_#00', count: 1, broken: false }],
+    citizens: [{ id: 42, name: 'Zed II', job: 'dig', out: true, hero: true }],
+  }));
+  const p = composePlan(f);
+
+  it('only moves the current day', () => {
+    expect(p.currentDay).toBe(9);
+    expect(p.town).toEqual(before.town);
+    expect(p.bank).toEqual(before.bank);
+    expect(p.stock).toEqual(before.stock);
+    expect(p.dayTown).toEqual(before.dayTown);
+  });
+
+  it('follows who lives in town, under which name and job, but not who is out (that is the start day\'s)', () => {
+    expect(p.citizens.map((c) => [c.id, c.name, c.profession, c.away])).toEqual([['u42', 'Zed II', 'collec', false]]);
+  });
+
+  it('a first sync takes the game\'s day as the current day', () => {
+    expect(before.currentDay).toBe(7);
+  });
+});

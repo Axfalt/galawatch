@@ -313,6 +313,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   all: unset; cursor: pointer; display: block; text-align: center; padding: 2px 4px; border: 1px solid transparent; color: var(--strip-text);
 }
 .season th button.day-link:hover, .season th button.day-link:focus-visible { color: #fff; border-color: var(--warn); background: rgba(0, 0, 0, .25); text-decoration: underline; }
+/* the corner above the names stays put like them, hiding the day headers scrolled under it (its shadow covers the gap) */
+.season tr.days th.corner { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 3px 0 0 var(--panel); }
+/* days before the current one: still editable, their header dimmed */
+.season tr.days th.past button.day-link { opacity: .55; }
+.current-day { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); }
+.current-day .input { width: 52px; min-height: 22px; padding: 0 4px; font-size: 13px; }
 .sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .sortbar .lbl { font-weight: 800; font-variant: small-caps; color: var(--strip-text); cursor: help; }
 .sortbar .gw-btn:not(.on) { filter: grayscale(.6); opacity: .75; }
@@ -376,6 +382,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock tr.arms-h.pinned th { box-shadow: inset 0 0 4px #a84e3a, 0 3px 5px rgba(0, 0, 0, .6); }
 .season tbody.stock tr.arms-h .gw-btn { font-size: 13px; margin-left: 6px; }
 .season tbody.stock tr.arms-h .gw-btn.on { outline: 1px solid var(--warn); color: #fff; }
+.season tbody.stock tr.arms-h .room-now { display: inline-flex; align-items: center; gap: 10px; margin-left: 6px; font-size: 13px; font-weight: 700; font-variant: normal; color: var(--strip-text); }
+.season tbody.stock tr.arms-h .room-now > span { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: 3px; }
+.season tbody.stock tr.arms-h .room-now .icon { width: 18px; height: 18px; }
+.season tbody.stock tr.arms-h .room-now .over { background: var(--bad); color: #fff; }
 /* picking the day to hand out: the columns that can be, the hovered one lit up, the others greyed */
 .season tbody.stock.picking td[data-day] { cursor: pointer; }
 .season tbody.stock td.pick-can { box-shadow: inset 0 0 0 1px rgba(253, 203, 112, .45); }

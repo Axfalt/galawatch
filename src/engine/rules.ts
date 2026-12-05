@@ -587,11 +587,17 @@ export function dealOut(plan: Plan): Watcher[] {
 // ---------- season projection ----------
 export const SEASON_MAX_DAYS = 60;
 
-/** Days shown in the season plan: never before tonight (past watches are an input), at most SEASON_MAX_DAYS. */
+/** The day the town is at: the marker set by the API or by hand, never before the plan's start day. */
+export const currentDay = (plan: Plan) => Math.max(plan.town.day, plan.currentDay ?? plan.town.day);
+
+/**
+ * Days shown in the season plan: never before the plan's start day (past watches are an input), at most
+ * SEASON_MAX_DAYS. Without a period: the start day to a week after the current day.
+ */
 export function seasonDays(plan: Plan): number[] {
   const today = plan.town.day;
   const from = Math.max(today, plan.seasonRange?.from ?? today);
-  const to = Math.min(from + SEASON_MAX_DAYS - 1, Math.max(from, plan.seasonRange?.to ?? today + 6));
+  const to = Math.min(from + SEASON_MAX_DAYS - 1, Math.max(from, plan.seasonRange?.to ?? currentDay(plan) + 6));
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 export interface SeasonCell {
