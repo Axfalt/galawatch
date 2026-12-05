@@ -63,13 +63,12 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
 }
 
 function SurvivalItem({ id, n, spare = 0, own, label }: { id: string; n: number; spare?: number; own?: boolean; label: string }) {
-  const { t } = useI18n();
   const it = ITEMS.get(id)!;
   // a personal item (guardian's shield) is not counted in the bank: it can always be given back to its owner
   const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, own || n + spare > 0);
   return (
     <span className={`surv-it ${own || n > 0 ? '' : spare > 0 ? 'spare' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
-      <img src={img.item(it)} alt={label} /><small>{own ? t('ownItem') : <>×{n}{spare > 0 && <i>+{spare}</i>}</>}</small>
+      <img src={img.item(it)} alt={label} />{!own && <small>×{n}{spare > 0 && <i>+{spare}</i>}</small>}
     </span>
   );
 }
