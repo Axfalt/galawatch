@@ -440,11 +440,12 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
     return () => { window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
   // while picking, each column says whether it can be handed out, and the hovered one lights up
+  const hovered = hover === null ? undefined : data.cols.find((c) => c.s.day === hover);
   const cols: ArmsCol[] = data.cols.map((c) => ({ ...c, pick: !picking ? undefined : c.undealt === 0 ? 'none' : hover === c.s.day ? 'hl' : 'can' }));
   return (
     <>
     <tbody ref={armsRef} className={`stock ${picking ? 'picking' : ''}`} onClickCapture={pickDay} onContextMenuCapture={pickCancel}
-      onMouseOver={(e) => picking && setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
+      onMouseOver={(e) => setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
       <tr className="band arms-h">
         <th colSpan={days.length + 2}>
           <span className="cat">
@@ -454,7 +455,19 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
               ⇩ {picking ? t('dealCancel') : t('dealTitle')}
             </button>
             {picking && <span className="note">{t('dealPick')}</span>}
-            {!picking && !plan.town.armory && <span className="note">{t('consNoArmory')}</span>}
+            {!picking && hovered && (
+              // the hovered day's room: items drawn / bag slots, bulky items / bulky slots
+              <span className="room-now" title={t('roomTip', hovered.room)}>
+                {t('day')} {hovered.s.day}
+                <span className={hovered.room.used > hovered.room.slots ? 'over' : ''}>
+                  <img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" />{hovered.room.used}/{hovered.room.slots}
+                </span>
+                <span className={hovered.room.heavy > hovered.room.heavyMax ? 'over' : ''}>
+                  <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{hovered.room.heavy}/{hovered.room.heavyMax}
+                </span>
+              </span>
+            )}
+            {!picking && !hovered && !plan.town.armory && <span className="note">{t('consNoArmory')}</span>}
           </span>
         </th>
       </tr>

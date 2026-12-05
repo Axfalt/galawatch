@@ -376,6 +376,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock tr.arms-h.pinned th { box-shadow: inset 0 0 4px #a84e3a, 0 3px 5px rgba(0, 0, 0, .6); }
 .season tbody.stock tr.arms-h .gw-btn { font-size: 13px; margin-left: 6px; }
 .season tbody.stock tr.arms-h .gw-btn.on { outline: 1px solid var(--warn); color: #fff; }
+.season tbody.stock tr.arms-h .room-now { display: inline-flex; align-items: center; gap: 10px; margin-left: 6px; font-size: 13px; font-weight: 700; font-variant: normal; color: var(--strip-text); }
+.season tbody.stock tr.arms-h .room-now > span { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: 3px; }
+.season tbody.stock tr.arms-h .room-now .icon { width: 18px; height: 18px; }
+.season tbody.stock tr.arms-h .room-now .over { background: var(--bad); color: #fff; }
 /* picking the day to hand out: the columns that can be, the hovered one lit up, the others greyed */
 .season tbody.stock.picking td[data-day] { cursor: pointer; }
 .season tbody.stock td.pick-can { box-shadow: inset 0 0 0 1px rgba(253, 203, 112, .45); }
