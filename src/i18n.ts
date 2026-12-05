@@ -73,6 +73,7 @@ const fr = {
   shareFailed: 'Copie impossible : lien affiché dans la barre d’adresse',
   clearWatch: 'Vider la veille',
   // summary
+  totalsTitle: 'Bilan de la veille',
   sumAttack: 'Attaque estimée',
   sumTownDef: 'Défense de la ville',
   sumNeed: 'Zombies à arrêter',
@@ -430,6 +431,7 @@ const en: Record<Key, string> = {
   shareCopied: 'Link copied!',
   shareFailed: 'Could not copy: the link is in the address bar',
   clearWatch: 'Clear the watch',
+  totalsTitle: 'Watch summary',
   sumAttack: 'Estimated attack',
   sumTownDef: 'Town defense',
   sumNeed: 'Zombies to stop',

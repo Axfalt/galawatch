@@ -38,13 +38,36 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
     const cache = new Map<number, Plan>();
     return (d: number) => cache.get(d) ?? cache.set(d, planForDay(plan, d)).get(d)!;
   }, [plan]);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLTableSectionElement>(null);
+  // the pinned survival block leaves with the last citizen row: once that row reaches its bottom edge, it slides up
+  useEffect(() => {
+    const pin = pinRef.current, rows = rowsRef.current;
+    if (!pin || !rows) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const top = parseFloat(getComputedStyle(pin).top) || 0;
+      const shift = Math.min(0, rows.getBoundingClientRect().bottom - (top + pin.offsetHeight));
+      pin.style.transform = shift ? `translateY(${shift}px)` : '';
+    };
+    const later = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    const ro = new ResizeObserver(later);
+    ro.observe(rows);
+    ro.observe(pin);
+    return () => { window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }, []);
   return (
     <div>
       <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{t('seasonHint')}</p>
         <PlanBar file={file} days={days} dispatch={dispatch} />
-        <SurvivalBlock plan={plan} />
+        {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
+        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={plan} /></div>
         <SortBar sort={sort} setSort={setSort} />
         <div className="season-wrap">
           <table className="season">
@@ -66,7 +89,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
               </tr>
               <BuildRow plan={plan} days={days} dispatch={dispatch} />
             </thead>
-            <tbody className="citizens">
+            <tbody className="citizens" ref={rowsRef}>
               {citizens.map((c) => {
                 const cells = projectSeason(plan, c, days);
                 const planned = cells.filter((x) => x.watching).length;
@@ -169,6 +192,9 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
   );
   return (
     <tbody className="totals">
+      <tr className="band">
+        <th colSpan={days.length + 2}><span className="cat"><Icon name="small_zombie" />{t('totalsTitle')}</span></th>
+      </tr>
       {row(t('sumAttack'), 'small_zombie', (p) => {
         const s = attackRange(p.d);
         const typed = p.d <= today || p.own?.attackMax !== undefined;
@@ -388,13 +414,38 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
     setHover(null);
   };
   const pickCancel = (e: React.MouseEvent) => { if (picking) { e.preventDefault(); e.stopPropagation(); setPicking(false); setHover(null); } };
+  // the band stays under the menu bar while its rows scroll by, and leaves with the last one (the table scrolls
+  // sideways in its own box, so CSS sticky cannot hold it vertically: its cell is shifted down instead)
+  const armsRef = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    const body = armsRef.current;
+    const row = body?.querySelector<HTMLTableRowElement>('tr.arms-h');
+    const cell = row?.querySelector<HTMLTableCellElement>('th');
+    if (!body || !row || !cell) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const top = document.querySelector('.gw-bar')?.getBoundingClientRect().bottom ?? 0;
+      const r = row.getBoundingClientRect();
+      const shift = Math.max(0, Math.min(top - r.top, body.getBoundingClientRect().bottom - r.height - r.top));
+      cell.style.transform = shift ? `translateY(${shift}px)` : '';
+      row.classList.toggle('pinned', shift > 0);
+    };
+    const later = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    const ro = new ResizeObserver(later);
+    ro.observe(body);
+    return () => { window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }, []);
   // while picking, each column says whether it can be handed out, and the hovered one lights up
   const cols: ArmsCol[] = data.cols.map((c) => ({ ...c, pick: !picking ? undefined : c.undealt === 0 ? 'none' : hover === c.s.day ? 'hl' : 'can' }));
   return (
     <>
-    <tbody className={`stock ${picking ? 'picking' : ''}`} onClickCapture={pickDay} onContextMenuCapture={pickCancel}
+    <tbody ref={armsRef} className={`stock ${picking ? 'picking' : ''}`} onClickCapture={pickDay} onContextMenuCapture={pickCancel}
       onMouseOver={(e) => picking && setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
-      <tr className="arms-h">
+      <tr className="band arms-h">
         <th colSpan={days.length + 2}>
           <span className="cat">
             <img className="icon" src={img.item(ITEMS.get('cutcut_#00')!)} alt="" />{t('armsTitle')}

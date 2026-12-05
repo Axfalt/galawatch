@@ -330,7 +330,6 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .scen .st { font-size: 12px; font-weight: 700; color: var(--strip-text); display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .scen .input { width: 150px; min-height: 24px; padding: 0 6px; }
 .season tbody.totals tr.tot td { text-align: center; font-size: 13px; font-weight: 700; padding: 2px 0; }
-.season tbody.totals tr.tot:first-child td, .season tbody.totals tr.tot:first-child th { border-top: 2px solid var(--line); padding-top: 6px; }
 .season tbody.totals tr.tot th.who { font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
 .season tbody.totals .input { width: 100%; min-width: 60px; box-sizing: border-box; min-height: 22px; padding: 0 2px; font-size: 12px; text-align: center; -moz-appearance: textfield; }
 .season tbody.totals .input::-webkit-inner-spin-button, .season tbody.totals .input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -362,15 +361,18 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
 .season tbody.stock th.who small { color: var(--strip-text); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
-/* Gestion des armes: a large band that opens the section, then the row of hand-out buttons (one per day) */
-.season tbody.stock tr.arms-h th {
+/* a large band that opens a section of the plan (Bilan de la veille, Gestion des armes) */
+.season tr.band th {
   text-align: left; padding: 8px 10px; font-size: 20px; font-weight: 900; font-variant: small-caps; color: var(--warn);
   background: var(--strip); border: 1px solid #000; border-left: 5px solid var(--warn); box-shadow: inset 0 0 4px #a84e3a;
 }
-.season tbody.stock tr.arms-h .cat { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 8px; }
-.season tbody.stock tr.arms-h .icon { width: 24px; height: 24px; image-rendering: pixelated; }
-.season tbody.stock tr.arms-h .note { font-size: 12px; font-weight: 700; font-variant: normal; color: var(--strip-text); }
-.season tbody.stock tr.arms-h + tr th, .season tbody.stock tr.arms-h + tr td { padding-top: 6px; }
+.season tr.band .cat { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 8px; }
+.season tr.band .icon { width: 24px; height: 24px; image-rendering: pixelated; }
+.season tr.band .note { font-size: 12px; font-weight: 700; font-variant: normal; color: var(--strip-text); }
+.season tr.band + tr th, .season tr.band + tr td { padding-top: 6px; }
+/* Gestion des armes, pinned under the menu bar while the weapon rows scroll (shifted by SeasonView): above the rows and their sticky names */
+.season tbody.stock tr.arms-h th { position: relative; z-index: 5; }
+.season tbody.stock tr.arms-h.pinned th { box-shadow: inset 0 0 4px #a84e3a, 0 3px 5px rgba(0, 0, 0, .6); }
 .season tbody.stock tr.arms-h .gw-btn { font-size: 13px; margin-left: 6px; }
 .season tbody.stock tr.arms-h .gw-btn.on { outline: 1px solid var(--warn); color: #fff; }
 /* picking the day to hand out: the columns that can be, the hovered one lit up, the others greyed */
@@ -462,12 +464,13 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .survival { border: 1px solid #000; background: rgba(0, 0, 0, .2); border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; }
 .survival.drop-ok { outline: 2px dashed var(--warn); }
 .survival.drop-over { outline: 2px solid #fff; background: rgba(0, 0, 0, .35); }
-/* survival + statuses on the watch tab: stay visible under the menu bar while the watcher cards scroll */
-.watch-pin {
+/* survival + statuses (watch tab, plan de veille): stay visible under the menu bar while the page scrolls, to drag from */
+.watch-pin, .season-pin {
   position: sticky; top: 46px; z-index: 10; display: flex; flex-direction: column; gap: 6px;
   margin: 0 -6px; padding: 6px; background: var(--panel); box-shadow: 0 3px 5px rgba(0, 0, 0, .6);
 }
-.watch-pin .survival { margin-bottom: 0; }
+.watch-pin .survival, .season-pin .survival { margin-bottom: 0; }
+.season-pin { margin-bottom: 10px; }
 .survival-h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); margin-bottom: 4px; }
 .survival-h .note { font-weight: 400; font-variant: normal; font-size: 12px; color: var(--muted, #c9b48a); }
 .survival-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
