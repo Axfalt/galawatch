@@ -4,7 +4,7 @@ import { LangContext, makeT, useI18n, type Key } from './i18n';
 import { DndProvider, lockable, useDnd } from './dnd';
 import type { TownFile } from './engine/types';
 import { emptyPlan, encodeFile, fileOf, loadLocal, saveLocal, usePlan, type Action } from './state';
-import { SEASON_MAX_DAYS, planForDay } from './engine/rules';
+import { SEASON_MAX_DAYS, currentDay, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { WatchView } from './components/WatchView';
 import { BankEditor } from './components/Bank';
@@ -99,7 +99,8 @@ function AccountPlanner({ account, onLogin, onLogout, lang, setLang }: {
     </div>
   );
   return (
-    <Planner key={`${townKey}:${generation}`} init={() => loaded.file} save={town.save} bar={bar} notice={notice} lang={lang} setLang={setLang} />
+    <Planner key={`${townKey}:${generation}`} init={() => loaded.file} save={town.save} bar={bar} notice={notice} lang={lang} setLang={setLang}
+      api={!!account.live && !account.live.error && townKey === String(account.live.mapId)} />
   );
 }
 
@@ -187,24 +188,28 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
 }
 
 /** The planner on one town file; `init`/`save` say where it comes from and goes to. */
-function Planner({ init, save, bar, notice, lang, setLang }: {
+function Planner({ init, save, bar, notice, lang, setLang, api = false }: {
   init: () => TownFile; save: (f: TownFile) => void; bar?: ReactNode; notice?: ReactNode; lang: Lang; setLang: (l: Lang) => void;
+  /** the town is synced from MyHordes: the game gives the current day */
+  api?: boolean;
 }) {
   const [plan, dispatch, file] = usePlan(init, save);
-  // day shown on the watch tab: tonight, or a later day of the season plan
+  // day shown on the watch tab: the current day unless another one is picked (the plan's start day, or a later day
+  // of the season plan, projected)
   const [watchDay, setWatchDay] = useState<number | null>(null);
   const today = plan.town.day;
-  const day = watchDay !== null && watchDay > today ? Math.min(watchDay, today + SEASON_MAX_DAYS - 1) : today;
+  const wanted = watchDay ?? currentDay(plan);
+  const day = wanted > today ? Math.min(wanted, today + SEASON_MAX_DAYS - 1) : today;
   const view = useMemo(() => planForDay(plan, day), [plan, day]);
   const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
     <DndProvider dispatch={viewDispatch}>
-      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} />
+      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} api={api} />
     </DndProvider>
   );
 }
 
-function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice }: {
+function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice, api }: {
   plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
   /** the town and all its plans de veille */
   file: TownFile;
@@ -214,6 +219,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   /** account controls at the top right (login button, or who is logged in and their towns) */
   bar?: ReactNode;
   notice?: ReactNode;
+  api: boolean;
 }) {
   const { t } = useI18n();
   const { payload, picked, locked, end } = useDnd();
@@ -252,10 +258,11 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     }
   }, [file, t]);
 
-  const future = day > plan.town.day;
+  // another day than the current one: the tab says which
+  const other = day !== currentDay(plan);
   // the watch plan comes first: it is the home page
-  const tabs: [Tab, string][] = [['season', t('tabSeason')], ['watch', future ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
-  const openDay = (d: number) => { setDay(d > plan.town.day ? d : null); setTab('watch'); window.scrollTo({ top: 0 }); };
+  const tabs: [Tab, string][] = [['season', t('tabSeason')], ['watch', other ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
+  const openDay = (d: number) => { setDay(d); setTab('watch'); window.scrollTo({ top: 0 }); };
   return (
     <div className="gw-page" onClick={() => picked && !locked && end()}>
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
@@ -264,7 +271,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             <div className="gw-title">
               <div className="big">{t('appTitle')}</div>
               <div className="sub">{t('appSub')}</div>
-              {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {plan.town.day}</div>}
+              {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {currentDay(plan)}</div>}
             </div>
             {bar}
           </div>
@@ -286,9 +293,9 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
         {notice}
         <main className="gw-content">
           {tab === 'watch' && (
-            <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
+            <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} current={currentDay(plan)} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
           )}
-          {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} />}
+          {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} api={api} />}
           {tab === 'town' && (
             <TownView
               plan={plan}

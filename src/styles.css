@@ -313,6 +313,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
   all: unset; cursor: pointer; display: block; text-align: center; padding: 2px 4px; border: 1px solid transparent; color: var(--strip-text);
 }
 .season th button.day-link:hover, .season th button.day-link:focus-visible { color: #fff; border-color: var(--warn); background: rgba(0, 0, 0, .25); text-decoration: underline; }
+/* the corner above the names stays put like them, hiding the day headers scrolled under it (its shadow covers the gap) */
+.season tr.days th.corner { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 3px 0 0 var(--panel); }
+/* days before the current one: still editable, their header dimmed */
+.season tr.days th.past button.day-link { opacity: .55; }
+.current-day { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); }
+.current-day .input { width: 52px; min-height: 22px; padding: 0 4px; font-size: 13px; }
 .sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .sortbar .lbl { font-weight: 800; font-variant: small-caps; color: var(--strip-text); cursor: help; }
 .sortbar .gw-btn:not(.on) { filter: grayscale(.6); opacity: .75; }

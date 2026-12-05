@@ -23,6 +23,8 @@ export type Action =
   | { type: 'clearWatch' }
   | { type: 'toggleSeason'; citizenId: string; day: number; on: boolean }
   | { type: 'seasonRange'; from: number; to: number }
+  /** the day the town is at (without the API): never before the plan's start day */
+  | { type: 'currentDay'; day: number }
   | { type: 'setStock'; resource: string; count: number }
   /** sets how many copies of an item the day draws from the town's stock (a day action: see onDay) */
   | { type: 'draw'; itemId: string; count: number }
@@ -395,6 +397,8 @@ export function reducer(plan: Plan, a: Action): Plan {
       return scenarios(plan, a);
     case 'seasonRange':
       return { ...plan, seasonRange: { from: a.from, to: a.to } };
+    case 'currentDay':
+      return { ...plan, currentDay: Math.max(plan.town.day, Math.floor(a.day) || plan.town.day) };
     case 'planNew':
     case 'planSwitch':
     case 'planRename':
@@ -562,6 +566,7 @@ export function normalize(p: unknown): Plan | null {
     } : {}),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)
       ? { seasonRange: { from: Number(o.seasonRange.from), to: Number(o.seasonRange.to) } } : {}),
+    ...(Number.isFinite(Number(o.currentDay)) && o.currentDay !== undefined && o.currentDay !== null ? { currentDay: Number(o.currentDay) } : {}),
   };
   // older plans had no draws: each day draws what its watchers carry, so the plan stays the same
   out.draw = o.draw && typeof o.draw === 'object'

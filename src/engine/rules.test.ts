@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, currentDay, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { composePlan, fileOf, fileReducer, giveHeavy, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -347,6 +347,18 @@ describe('plan helpers', () => {
     expect(seasonDays(p)).toEqual([9, 10, 11, 12, 13, 14, 15]);
     expect(seasonDays({ ...p, seasonRange: { from: 3, to: 40 } })).toHaveLength(32);
     expect(seasonDays({ ...p, seasonRange: { from: 12, to: 500 } })).toHaveLength(60);
+  });
+  it('current day: never before the plan\'s start day; the days before it stay, a week after it by default', () => {
+    const p = { version: 1, town: town(), citizens: [], bank: {}, season: {}, watch: [] } as Plan;
+    expect(currentDay(p)).toBe(9);
+    expect(currentDay({ ...p, currentDay: 4 })).toBe(9);
+    expect(currentDay(reducer(p, { type: 'currentDay', day: 3 }))).toBe(9);
+    const later = reducer(p, { type: 'currentDay', day: 11 });
+    expect(currentDay(later)).toBe(11);
+    expect(seasonDays(later)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(seasonDays({ ...later, seasonRange: { from: 9, to: 12 } })).toEqual([9, 10, 11, 12]);
+    // kept in the saved file, shared by every plan
+    expect(composePlan(normalizeFile(fileOf(later))!).currentDay).toBe(11);
   });
   it('season projection adds fatigue for each planned watch', () => {
     const c = cit({ id: 'a', pastWatches: 2 });

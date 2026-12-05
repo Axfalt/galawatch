@@ -19,14 +19,16 @@ interface Props {
   onDetails: (id: string) => void;
   onEditCitizen: (id: string | null) => void;
   onEditBank: () => void;
-  /** tonight's day number; plan.town.day is the day shown (later = projection from the season plan) */
+  /** the plan's start day; plan.town.day is the day shown (later = projection from the season plan) */
   today: number;
+  /** the day the town is at (currentDay) */
+  current: number;
   onDay: (day: number) => void;
   /** the plan de veille being edited, when the town has several */
   planName?: string;
 }
 
-export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
+export function WatchView({ plan, planName, dispatch, today, current, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
   const { t } = useI18n();
   const { over } = useDnd();
   const totals = useMemo(() => computeWatch(plan), [plan]);
@@ -40,7 +42,7 @@ export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, o
 
   return (
     <>
-      <DayBar day={plan.town.day} today={today} onDay={onDay} planName={planName} />
+      <DayBar day={plan.town.day} today={today} current={current} onDay={onDay} planName={planName} />
       <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
       <Summary plan={plan} totals={totals} preview={preview} />
       <div className="layout three">
@@ -81,15 +83,16 @@ export function WatchView({ plan, planName, dispatch, today, onDay, onDetails, o
 }
 
 // ---------- day switcher ----------
-function DayBar({ day, today, onDay, planName }: { day: number; today: number; onDay: (d: number) => void; planName?: string }) {
+function DayBar({ day, today, current, onDay, planName }: { day: number; today: number; current: number; onDay: (d: number) => void; planName?: string }) {
   const { t } = useI18n();
+  // projected from the plan's start day (the days after it, past ones included)
   const future = day > today;
   return (
     <div className={`daybar ${future ? 'future' : ''}`}>
       <button type="button" className="gw-btn small" disabled={!future} aria-label={t('dayPrev')} title={t('dayPrev')} onClick={() => onDay(day - 1)}>◀</button>
-      <span className="d">{t('day')} {day}{!future && <small> · {t('today')}</small>}</span>
+      <span className="d">{t('day')} {day}{day === current && <small> · {t('today')}</small>}</span>
       <button type="button" className="gw-btn small" disabled={day >= today + SEASON_MAX_DAYS - 1} aria-label={t('dayNext')} title={t('dayNext')} onClick={() => onDay(day + 1)}>▶</button>
-      {future && <button type="button" className="gw-btn small" onClick={() => onDay(today)}>{t('dayBack')}</button>}
+      {day !== current && <button type="button" className="gw-btn small" onClick={() => onDay(current)}>{t('dayBack')}</button>}
       {future && <span className="muted note">{t('dayProjected')}</span>}
       {planName && <span className="plan-name" title={t('planOf')}>{t('planOf')} : <b>{planName}</b></span>}
     </div>

@@ -52,15 +52,20 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
 
   // citizens: the living ones, in the game's order; what the API doesn't know is kept
   const prev = new Map(base.citizens.map((c) => [c.id, c]));
+  // the plan starts on an earlier day than the game's (and was synced before: a new town takes everything): its bank,
+  // town and statuses are that day's, the days since are projected from them; the game only moves the current day
+  // (and who lives in town, under which name and job)
+  const earlier = !!base.game && base.town.day < live.day;
   const citizens: Citizen[] = live.citizens.map((lc) => {
     const id = citizenId(lc.id);
     const old = prev.get(id);
     return {
       pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false,
       ...old,
-      id, name: lc.name, profession: professionOf(lc.job), away: lc.out,
+      id, name: lc.name, profession: professionOf(lc.job), away: earlier ? !!old?.away : lc.out,
     };
   });
+  if (earlier) return normalizeFile({ ...file, base: { ...base, citizens, currentDay: live.day } }) ?? file;
 
   // bank: intact copies of the items that matter for the watch; stock: what reloads / boosts
   const counts: Record<string, number> = {};
@@ -86,7 +91,7 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
 
   return normalizeFile({
     ...file,
-    base: { ...base, town, citizens, bank, stock, dayTown, game },
+    base: { ...base, town, citizens, bank, stock, dayTown, game, currentDay: live.day },
     plans: file.plans.map((p) => ({
       ...p,
       own: { ...p.own, builds: Object.fromEntries(Object.entries(p.own.builds).filter(([k]) => !isBuilt(k))) },
