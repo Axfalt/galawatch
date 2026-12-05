@@ -54,15 +54,15 @@ export function SubTitle({ sub }: { sub: string }) {
   return <><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></>;
 }
 
-/** Title of a top-level group (Sacs et contenants / Encombrants / Autres objets): icon, name, then a note. */
+/** Title of a top-level group (Sacs et contenants / Encombrants / Autres objets): icon, name, then a note if any. */
 export function GroupTitle({ kind }: { kind: GroupKind }) {
   const { t } = useI18n();
-  const { icon, name, note } = {
+  const { icon, name, note }: { icon: string; name: string; note?: string } = {
     bags: { icon: img.item(ITEMS.get('bag_#00')!), name: t('bags'), note: t('bagsNote') },
     heavy: { icon: img.item(ITEMS.get('bed_#00')!), name: t('heavy'), note: t('heavyNote') },
-    light: { icon: img.item(ITEMS.get('cutcut_#00')!), name: t('light'), note: t('lightNote') },
+    light: { icon: img.item(ITEMS.get('cutcut_#00')!), name: t('light') },
   }[kind];
-  return <><img className="icon" src={icon} alt="" />{name}<span className="note">{note}</span></>;
+  return <><img className="icon" src={icon} alt="" />{name}{note && <span className="note">{note}</span>}</>;
 }
 
 function SubHeader({ sub }: { sub: string }) {
@@ -161,7 +161,7 @@ export function ItemStats({ it, town }: { it: ItemProto; town: Town }) {
     <>
       {it.survival !== 0 && (
         <span className="num" style={{ color: it.survival > 0 ? 'var(--ok)' : 'var(--bad)' }}>
-          {fmtSigned(-it.survival)}{lang === 'fr' ? ' ' : ''}%{it.stack ? '/u' : ''}<Icon name="small_human" />
+          {fmtSigned(-it.survival)}{lang === 'fr' ? ' ' : ''}%<Icon name="small_human" />
         </span>
       )}
       {it.bag && (
