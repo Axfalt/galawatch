@@ -15,8 +15,14 @@ terraform {
       version = "~> 3.7"
     }
   }
-  # State is local (infra/terraform.tfstate, gitignored).
-  # To move it to S3 later: add a backend "s3" block and run `terraform init -migrate-state`.
+  # State lives in S3 (versioned, private, created by hand), locked with a lock file next to it.
+  backend "s3" {
+    bucket       = "galawatch-tfstate-619296196814"
+    key          = "galawatch/terraform.tfstate"
+    region       = "eu-west-3"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 # Everything lives in Paris...

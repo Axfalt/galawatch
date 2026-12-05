@@ -11,11 +11,11 @@ if (!fs.existsSync('dist/index.html')) fail('dist/index.html not found, run `npm
 
 let out;
 try {
-  out = JSON.parse(execFileSync('terraform', ['-chdir=infra', 'output', '-json'], { encoding: 'utf8' }));
+  out = JSON.parse(execFileSync('tofu', ['-chdir=infra', 'output', '-json'], { encoding: 'utf8' }));
 } catch {
-  fail('could not read the Terraform outputs (run `terraform apply` in infra/ first)');
+  fail('could not read the OpenTofu outputs (run `tofu init` and `tofu apply` in infra/ first)');
 }
-const get = (k) => out[k]?.value ?? fail(`Terraform output "${k}" missing, run \`terraform apply\` in infra/`);
+const get = (k) => out[k]?.value ?? fail(`OpenTofu output "${k}" missing, run \`tofu apply\` in infra/`);
 const bucket = `s3://${get('bucket_name')}`;
 const region = get('region');
 const distribution = get('distribution_id');

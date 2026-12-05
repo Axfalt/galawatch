@@ -5,9 +5,15 @@ variable "region" {
 }
 
 variable "domain_name" {
-  description = "Public host name of the site."
+  description = "Canonical host name of the site. Its DNS zone is hosted on Route 53 (dns.tf)."
   type        = string
-  default     = "galawatch.chaton.ninja"
+  default     = "gala.watch"
+}
+
+variable "redirect_domain_names" {
+  description = "Other host names served by CloudFront that redirect to domain_name. Names under domain_name get their DNS records from Terraform; any other one needs its validation CNAME and its CNAME to CloudFront added by hand."
+  type        = list(string)
+  default     = ["www.gala.watch", "galawatch.chaton.ninja"]
 }
 
 variable "budget_email" {
