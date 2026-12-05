@@ -69,9 +69,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .gw-title .town { font-size: 15px; margin-top: 4px; }
 .gw-foot { height: 15px; margin-bottom: -15px; background: url(/game/ui/bg_content_footer.gif) center / 100% 100% no-repeat; }
 
+/* the wood is tiled both ways: on a narrow screen the bar wraps to several lines */
 .gw-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 36px; padding: 4px 14px;
-  background: url(/game/ui/bg_menu.jpg) left center repeat-x; box-shadow: 0 0 5px #000; position: sticky; top: 0; z-index: 20;
+  background: url(/game/ui/bg_menu.jpg) left top repeat #4b331d; box-shadow: 0 0 5px #000; position: sticky; top: 0; z-index: 20;
 }
 .gw-tab {
   padding: 5px 12px; border-radius: 4px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(0, 0, 0, .3);
@@ -131,11 +132,11 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .layout .cons { grid-area: cons; min-width: 0; }
 @media (min-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr) clamp(340px, 24vw, 460px); grid-template-areas: 'main side' 'cons side'; }
-  .layout .side { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
+  .layout .side { position: sticky; top: var(--bar-h, 46px); max-height: calc(100vh - var(--bar-h, 46px) - 10px); overflow: auto; }
 }
 @media (min-width: 1600px) {
   .layout.three { grid-template-columns: minmax(0, 1fr) clamp(340px, 21vw, 420px) clamp(300px, 17vw, 380px); grid-template-areas: 'main side cons'; }
-  .layout .cons { position: sticky; top: 46px; max-height: calc(100vh - 56px); overflow: auto; }
+  .layout .cons { position: sticky; top: var(--bar-h, 46px); max-height: calc(100vh - var(--bar-h, 46px) - 10px); overflow: auto; }
 }
 /* hero skills (Town tab) */
 .skills { border-collapse: collapse; width: 100%; }
@@ -466,7 +467,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .survival.drop-over { outline: 2px solid #fff; background: rgba(0, 0, 0, .35); }
 /* survival + statuses (watch tab, plan de veille): stay visible under the menu bar while the page scrolls, to drag from */
 .watch-pin, .season-pin {
-  position: sticky; top: 46px; z-index: 10; display: flex; flex-direction: column; gap: 6px;
+  position: sticky; top: var(--bar-h, 46px); z-index: 10; display: flex; flex-direction: column; gap: 6px;
   margin: 0 -6px; padding: 6px; background: var(--panel); box-shadow: 0 3px 5px rgba(0, 0, 0, .6);
 }
 .watch-pin .survival, .season-pin .survival { margin-bottom: 0; }
@@ -516,3 +517,17 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .login-links { display: inline-flex; align-items: center; gap: 8px; }
 .login-links .gw-link, .acct .gw-link { text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .login-err { color: var(--warn); font-weight: 800; }
+/* phone: the header grows with the title and the account controls instead of laying them over the menu bar */
+@media (max-width: 700px) {
+  .gw-header { height: auto; min-height: 90px; }
+  .gw-head-right { position: relative; inset: auto; padding: 10px 12px 8px; gap: 4px; }
+  .gw-title .sub { font-size: 14px; }
+  .gw-title .town { font-size: 13px; margin-top: 2px; }
+  .login-links { flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+  .login-links .gw-btn { min-height: 24px; padding: 1px 8px; font-size: 13px; }
+  .acct { gap: 4px 6px; font-size: 12px; padding: 3px 6px; }
+  .acct .avatar { width: 20px; height: 20px; }
+  .acct select { max-width: 150px; }
+  .gw-bar { padding: 4px 8px; gap: 4px 6px; }
+  .gw-tab { padding: 4px 8px; }
+}
