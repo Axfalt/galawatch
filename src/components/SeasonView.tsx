@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carrySlots, carriedOf, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
-import { composePlan, reducer, transferStatus, type Action } from '../state';
+import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg } from './common';
-import { groupItems } from './Bank';
+import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
 import { readSeasonSort, writeSeasonSort, type CitizenSort } from '../settings';
 
@@ -66,17 +66,19 @@ export function SeasonView({ plan, file, dispatch, onOpenDay }: { plan: Plan; fi
               </tr>
               <BuildRow plan={plan} days={days} dispatch={dispatch} />
             </thead>
-            <tbody>
+            <tbody className="citizens">
               {citizens.map((c) => {
                 const cells = projectSeason(plan, c, days);
                 const planned = cells.filter((x) => x.watching).length;
                 return (
                   <tr key={c.id}>
-                    <th scope="row" className="who"><img className="icon" src={img.profession(c.profession)} alt="" /> {c.name}</th>
+                    <th scope="row" className="who">
+                      <span className="who-in"><img className="icon" src={img.profession(c.profession)} alt="" /><span className="nm">{c.name}</span></span>
+                    </th>
                     {cells.map((cell) => (
                       <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} />
                     ))}
-                    <td style={{ textAlign: 'center', fontWeight: 900 }}>{planned}</td>
+                    <td className="planned">{planned}</td>
                   </tr>
                 );
               })}
@@ -192,12 +194,13 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
           onChange={(e) => dispatch({ type: 'dayTown', day: p.d, patch: { dump: num(e.target.value) } })} />
       ), 'edit')}
       {row(t('sumNeed'), 'small_zombie', (p) => <b style={{ color: 'var(--warn)' }}>{p.tot.need}</b>)}
-      {row(t('sumWatch'), 'small_def', (p) => <b>{p.tot.total}</b>)}
+      {row(t('sumWatch'), 'small_def', (p) => <b title={p.tot.undealt ? t('watchUndealt', { n: p.tot.undealt }) : undefined}>{p.tot.total}</b>)}
       {row(t('leftToCover'), null, (p) => {
         const left = p.tot.need - p.tot.total;
         return (
-          <b className="left" style={{ background: left > 0 ? 'var(--bad)' : '#2f6b3a' }} title={left > 0 ? t('leftMissing') : t('leftOk')}>
-            {left > 0 ? left : '✓'}
+          <b className="left" style={{ background: left > 0 ? 'var(--bad)' : '#2f6b3a' }}
+            title={left > 0 ? t('leftMissing') : left < 0 ? t('leftOver', { n: -left }) : t('leftOk')}>
+            {left > 0 ? left : left < 0 ? `✓ +${-left}` : '✓'}
           </b>
         );
       })}
@@ -234,7 +237,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     // a personal item (guardian's shield): its owner only
     if (!bankable(p.itemId)) {
       if (p.from.kind === 'watcher') return { refuse: 'refuse_own' };
-      const own = personalRefusal(c, cell.items, p.itemId) ?? canCarry(cell.items, it, carrySlots(v.citizens.find((x) => x.id === c.id) ?? c));
+      const own = personalRefusal(c, cell.items, p.itemId) ?? canCarry(cell.items, it, v.citizens.find((x) => x.id === c.id) ?? c);
       if (own) return { refuse: own };
       return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } });
     }
@@ -242,7 +245,10 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     const spare = v.view?.reserve[p.itemId] ?? 0;
     if (p.from.kind === 'bank' && (bankLeft(v)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };
     if (p.from.kind === 'city' && spare <= 0) return { refuse: 'refuse_noSpare' };
-    const why = canCarry(cell.items, it, carrySlots(v.citizens.find((x) => x.id === c.id) ?? c));
+    const why = canCarry(cell.items, it, v.citizens.find((x) => x.id === c.id) ?? c);
+    // a heavy survival item: room is made (their heavy item goes to someone else, or the least useful one goes back)
+    const room = why === 'refuse_heavy' && it.survival > 0 ? giveHeavy(v, p.itemId, p.from, c.id) : null;
+    if (room) return onDay(d, room);
     if (why) return { refuse: why };
     return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } });
   });
@@ -278,15 +284,16 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
 }
 
 /**
- * What a watcher has that day, as icons (like the letter codes of a spreadsheet plan): first every status and
- * item that lowers the death chance (all of them, highlighted), then the other items carried, dimmed. Each can be
- * dragged to another watcher that day, or back to the survival block to take it away.
+ * What changes a watcher's death chance that day, as icons (like the letter codes of a spreadsheet plan): the
+ * statuses and items that lower it (framed in green), then the hangover and the items that raise it (framed in red).
+ * Other items carried are left out. Each can be dragged to another watcher that day, or back to the survival block
+ * to take it away.
  */
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
   const { t, L } = useI18n();
   const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
   const hangover = statuses.includes('hungover');
-  const list = Object.entries(items).filter(([id, n]) => n > 0 && ITEMS.has(id))
+  const list = Object.entries(items).filter(([id, n]) => n > 0 && (ITEMS.get(id)?.survival ?? 0) !== 0)
     .map(([id, n]) => ({ it: ITEMS.get(id)!, n }))
     .sort((a, b) => b.it.survival * b.n - a.it.survival * a.n);
   if (!good.length && !list.length && !hangover) return null;
@@ -294,7 +301,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
   const tip = [
     ...good.map((s) => `${L(s.label)} (${pct(s.death)})`),
     ...(hangover ? [`${L(STATUSES.get('hungover')!.label)} (${pct(STATUSES.get('hungover')!.death)})`] : []),
-    ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''}${it.survival > 0 ? ` (${pct(-it.survival * (it.stack ? n : 1))})` : ''}`),
+    ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''} (${pct(-it.survival * (it.stack ? n : 1))})`),
   ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (
     <span className="cell-items" title={tip}>
@@ -305,7 +312,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
       ))}
       {hangover && <Hangover />}
       {list.map(({ it, n }) => (
-        <CellIcon key={it.id} className={it.survival > 0 ? 'surv' : 'other'} payload={{ kind: 'item', itemId: it.id, from: { kind: 'watcher', citizenId }, day }}>
+        <CellIcon key={it.id} className={it.survival > 0 ? 'surv' : 'worse'} payload={{ kind: 'item', itemId: it.id, from: { kind: 'watcher', citizenId }, day }}>
           <img src={img.item(it)} alt={L(it.label)} />{n > 1 && <small>{n}</small>}
         </CellIcon>
       ))}
@@ -323,9 +330,10 @@ function Hangover() {
 
 /**
  * Under the grid, what each day takes from the town's stock (worst case: zombies get past the walls every night), in
- * two sections. Gestion des armes: watch items drawn per day (click: one more, right click: one less); items that
- * behave the same on the watch share a row, which unfolds into one row per item; drawn single-use items are spent
- * that night, the others come back. Consommables: batteries, water, alcohol, drugs and steaks, which go down by what
+ * two sections. Gestion des armes: watch items drawn per day (click: one more, right click: one less, with Shift:
+ * 10), under the bank's categories (Encombrants / Autres objets, then Réparable, Rechargeable per resource…); items
+ * that behave the same on the watch share a row, which unfolds into one row per item; drawn single-use items are
+ * spent that night, the others come back. Consommables: batteries, water, alcohol, drugs and steaks, which go down by what
  * the watch consumes.
  */
 function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
@@ -335,32 +343,102 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
   const data = useMemo(() => {
     const states = dayStates(plan, days[days.length - 1], true);
     const shown = days.map((d) => states[d - today]);
-    const cols = shown.map((s) => ({ s, reserve: reserveAt(states, s.day - today), carried: carriedOf(s.watch, plan.citizens) }));
-    // item groups: what the town holds or a shown day draws, ordered like the bank
+    const cols = shown.map((s) => {
+      const carried = carriedOf(s.watch, plan.citizens);
+      // drawn for the day, nobody carries it yet
+      const undealt = Object.entries(s.drawn).reduce((a, [id, n]) => a + Math.max(0, n - (carried[id] ?? 0)), 0);
+      return {
+        s, reserve: reserveAt(states, s.day - today), carried, undealt,
+        citizens: plan.citizens, room: drawRoom(s.watch, plan.citizens, s.draw),
+      };
+    });
+    // what the town holds or a shown day draws, in the bank's categories; in each, items that behave the same share a
+    // row (the key holds the category, so a row never spans two)
     const ids = [...new Set(shown.flatMap((s) => [...Object.keys(s.bank), ...Object.keys(s.draw)]))].filter((id) => ITEMS.has(id));
-    const groups = new Map<string, ItemProto[]>();
-    for (const g of groupItems(ids, plan)) for (const sub of g.subs) for (const it of sub.items) {
-      const k = watchKey(it);
-      groups.set(k, [...(groups.get(k) ?? []), it]);
-    }
-    return { cols, groups: [...groups.entries()] };
+    const sections = groupItems(ids, plan).map((g) => ({
+      kind: g.kind,
+      subs: g.subs.map((sub) => {
+        const rows = new Map<string, ItemProto[]>();
+        for (const it of sub.items) rows.set(watchKey(it), [...(rows.get(watchKey(it)) ?? []), it]);
+        return { sub: sub.sub, rows: [...rows.entries()] };
+      }),
+    }));
+    return { cols, sections };
   }, [plan, days, today]);
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  // Distribuer: one button, then a click on the column of the day to hand out (Escape or a right click cancels)
+  const [picking, setPicking] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => {
+    if (!picking) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPicking(false); setHover(null); } };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [picking]);
+  const dayOf = (el: EventTarget) => { const d = (el as HTMLElement).closest?.('[data-day]')?.getAttribute('data-day'); return d ? Number(d) : null; };
+  const pickDay = (e: React.MouseEvent) => {
+    if (!picking) return;
+    const d = dayOf(e.target);
+    if (d === null) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (!data.cols.some((c) => c.s.day === d && c.undealt > 0)) return;
+    dispatch(onDay(d, { type: 'dealOut' }));
+    setPicking(false);
+    setHover(null);
+  };
+  const pickCancel = (e: React.MouseEvent) => { if (picking) { e.preventDefault(); e.stopPropagation(); setPicking(false); setHover(null); } };
+  // while picking, each column says whether it can be handed out, and the hovered one lights up
+  const cols: ArmsCol[] = data.cols.map((c) => ({ ...c, pick: !picking ? undefined : c.undealt === 0 ? 'none' : hover === c.s.day ? 'hl' : 'can' }));
   return (
     <>
-    <tbody className="stock">
-      <tr className="stock-h">
-        <th scope="row" className="who">{t('armsTitle')}</th>
-        <td colSpan={days.length + 1} className="muted">{!plan.town.armory && t('consNoArmory')}</td>
+    <tbody className={`stock ${picking ? 'picking' : ''}`} onClickCapture={pickDay} onContextMenuCapture={pickCancel}
+      onMouseOver={(e) => picking && setHover(dayOf(e.target))} onMouseLeave={() => setHover(null)}>
+      <tr className="arms-h">
+        <th colSpan={days.length + 2}>
+          <span className="cat">
+            <img className="icon" src={img.item(ITEMS.get('cutcut_#00')!)} alt="" />{t('armsTitle')}
+            <button type="button" className={`gw-btn small ${picking ? 'on' : ''}`} title={t('dealHint')} aria-pressed={picking}
+              disabled={!picking && !data.cols.some((c) => c.undealt > 0)} onClick={() => { setPicking(!picking); setHover(null); }}>
+              ⇩ {picking ? t('dealCancel') : t('dealTitle')}
+            </button>
+            {picking && <span className="note">{t('dealPick')}</span>}
+            {!picking && !plan.town.armory && <span className="note">{t('consNoArmory')}</span>}
+          </span>
+        </th>
       </tr>
-      {data.groups.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
-      {data.groups.map(([k, items]) => {
-        const unfold = items.length > 1 && open.has(k);
-        return [
-          <ArmsRow key={k} items={items} cols={data.cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
-          ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={data.cols} dispatch={dispatch} member />) : []),
-        ];
-      })}
+      {data.sections.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
+      {data.sections.length > 0 && (
+        <tr className="room">
+          <th scope="row" className="who"><img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" /> <span className="nm">{t('roomTitle')}</span></th>
+          {cols.map(({ s, room, pick }) => {
+            const over = room.used > room.slots || room.heavy > room.heavyMax;
+            return (
+              <td key={s.day} data-day={s.day} className={`st ${over ? 'short' : room.used === 0 ? 'zero' : ''} ${pick ? `pick-${pick}` : ''}`} title={t('roomTip', room)}>
+                {room.used}<small>/{room.slots}</small>
+              </td>
+            );
+          })}
+          <td />
+        </tr>
+      )}
+      {data.sections.flatMap((g) => [
+        <tr key={`h${g.kind}`} className="stock-cat top">
+          <th colSpan={days.length + 2}><span className="cat"><GroupTitle kind={g.kind} /></span></th>
+        </tr>,
+        ...g.subs.flatMap((sub) => [
+          <tr key={`s${g.kind}${sub.sub}`} className="stock-cat">
+            <th colSpan={days.length + 2}><span className="cat"><SubTitle sub={sub.sub} /></span></th>
+          </tr>,
+          ...sub.rows.flatMap(([k, items]) => {
+            const unfold = items.length > 1 && open.has(k);
+            return [
+              <ArmsRow key={k} items={items} cols={cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
+              ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={cols} dispatch={dispatch} member />) : []),
+            ];
+          }),
+        ]),
+      ])}
     </tbody>
     <tbody className="stock">
       <tr className="stock-h">
@@ -392,7 +470,13 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
   );
 }
 
-type ArmsCol = { s: DayState; reserve: Record<string, number>; carried: Record<string, number> };
+type ArmsCol = {
+  s: DayState; reserve: Record<string, number>; carried: Record<string, number>;
+  /** drawn that day, carried by nobody yet; while picking a day to hand out: can be picked, hovered, nothing to do */
+  undealt: number; pick?: 'can' | 'hl' | 'none';
+  /** room left in the watchers' bags that day (drawRoom), and who they are */
+  citizens: Citizen[]; room: ReturnType<typeof drawRoom>;
+};
 
 /** One row of the arms table: an item, or a group of items that behave the same (summed). */
 function ArmsRow({ items, cols, dispatch, fold, member }: {
@@ -409,8 +493,14 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
         {fold
           ? <button type="button" className="fold-btn" aria-expanded={fold.open} aria-label={`${fold.open ? '▾' : '▸'} ${names.join(', ')}`} onClick={fold.toggle}>{fold.open ? '▾' : '▸'}</button>
           : member ? <span className="fold-btn" aria-hidden /> : null}
-        {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
-        <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
+        <span className="who-col">
+          <span className="who-line">
+            {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
+            <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
+          </span>
+          {/* the items of a row behave the same, so the first speaks for all; an unfolded member repeats its row's */}
+          {!member && first && <span className="stats"><ItemStats it={items[0]} town={first.town} /></span>}
+        </span>
       </th>
       {cols.map((c) => <DrawCell key={c.s.day} items={items} col={c} dispatch={dispatch} />)}
       <td className="tot-draw">{total || ''}</td>
@@ -420,30 +510,65 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {
   const { t } = useI18n();
-  const { s, reserve, carried } = col;
+  const { s, reserve, carried, citizens } = col;
   const sum = (m: Record<string, number>) => items.reduce((n, it) => n + (m[it.id] ?? 0), 0);
   const draw = sum(s.draw), city = sum(s.bank), dealt = sum(carried), spare = sum(reserve), over = sum(s.over) + sum(s.short);
-  const set = (id: string, n: number) => dispatch(onDay(s.day, { type: 'draw', itemId: id, count: (s.draw[id] ?? 0) + n }));
-  // one more: the item the town can spare most of; one less: the one drawn but least handed out
-  const more = () => {
-    const it = [...items].sort((a, b) => (reserve[b.id] ?? 0) - (reserve[a.id] ?? 0))[0];
-    if (it && (reserve[it.id] ?? 0) > 0) set(it.id, 1);
+  /** Adds `delta` to the drawn count of each item. */
+  const apply = (delta: Record<string, number>) => {
+    for (const [id, n] of Object.entries(delta)) if (n) dispatch(onDay(s.day, { type: 'draw', itemId: id, count: (s.draw[id] ?? 0) + n }));
   };
-  const less = () => {
-    const free = (id: string) => (s.draw[id] ?? 0) - (carried[id] ?? 0);
-    const it = items.filter((x) => (s.draw[x.id] ?? 0) > 0).sort((a, b) => free(b.id) - free(a.id) || (s.draw[b.id] ?? 0) - (s.draw[a.id] ?? 0))[0];
-    if (it) set(it.id, -1);
+  // room on that day's watch for one more copy of `it` on top of `draw`: slots in the watchers' bags (a bag drawn
+  // adds its own), one heavy item per watcher
+  const fits = (draw: Record<string, number>, it: ItemProto): 'roomFull' | 'roomHeavy' | null => {
+    const r = drawRoom(s.watch, citizens, { ...draw, [it.id]: (draw[it.id] ?? 0) + 1 });
+    return r.heavy > r.heavyMax ? 'roomHeavy' : r.used > r.slots ? 'roomFull' : null;
   };
-  const tip = [t('drawTip', { draw, city, dealt, spare }), over ? t('drawOver', { n: over }) : null, t('drawHint')].filter(Boolean).join(' · ');
+  // one more: the item the town can spare most of, if the watchers have room for it; one less: the one drawn but least
+  // handed out. `n` times (Shift: 10), one copy at a time, as many single clicks would; stops when nothing is left to
+  // draw or to put back, or when the watchers' bags are full.
+  const more = (n: number) => {
+    const left = { ...reserve };
+    const drawn = { ...s.draw };
+    const delta: Record<string, number> = {};
+    for (let i = 0; i < n; i++) {
+      const it = [...items].filter((x) => (left[x.id] ?? 0) > 0 && !fits(drawn, x)).sort((a, b) => (left[b.id] ?? 0) - (left[a.id] ?? 0))[0];
+      if (!it) break;
+      left[it.id] -= 1;
+      drawn[it.id] = (drawn[it.id] ?? 0) + 1;
+      delta[it.id] = (delta[it.id] ?? 0) + 1;
+    }
+    apply(delta);
+  };
+  // why one more cannot be drawn although the town can spare one (shown in the tooltip, the cell greyed)
+  const spareIts = items.filter((x) => (reserve[x.id] ?? 0) > 0);
+  const blocked = spareIts.length > 0 && spareIts.every((x) => fits(s.draw, x)) ? fits(s.draw, spareIts[0]) : null;
+  const less = (n: number) => {
+    const drawn: Record<string, number> = Object.fromEntries(items.map((x) => [x.id, s.draw[x.id] ?? 0]));
+    const free = (id: string) => drawn[id] - (carried[id] ?? 0);
+    const delta: Record<string, number> = {};
+    for (let i = 0; i < n; i++) {
+      const it = items.filter((x) => drawn[x.id] > 0).sort((a, b) => free(b.id) - free(a.id) || drawn[b.id] - drawn[a.id])[0];
+      if (!it) break;
+      drawn[it.id] -= 1;
+      delta[it.id] = (delta[it.id] ?? 0) - 1;
+    }
+    apply(delta);
+  };
+  const step = (e: { shiftKey: boolean }) => (e.shiftKey ? 10 : 1);
+  const tip = [t('drawTip', { draw, city, dealt, spare }), over ? t('drawOver', { n: over }) : null, blocked ? t(blocked) : null, t('drawHint')].filter(Boolean).join(' · ');
   return (
     <td
-      className={`st draw ${over ? 'short' : draw === 0 ? 'zero' : ''} ${spare > 0 ? 'can' : ''}`}
-      title={tip} tabIndex={0} role="button" aria-label={tip}
-      onClick={more}
-      onContextMenu={(e) => { e.preventDefault(); less(); }}
+      className={`st draw ${over ? 'short' : draw === 0 ? 'zero' : ''} ${spare > 0 && !blocked ? 'can' : ''} ${col.pick ? `pick-${col.pick}` : ''}`}
+      data-day={s.day} title={col.pick ? (col.undealt ? t('dealDay', { n: col.undealt, d: s.day }) : t('dealNone')) : tip}
+      tabIndex={0} role="button" aria-label={tip}
+      onClick={(e) => more(step(e))}
+      onContextMenu={(e) => { e.preventDefault(); less(step(e)); }}
       onKeyDown={(e) => {
-        if (e.key === '+' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); more(); }
-        if (e.key === '-' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); less(); }
+        // Shift only with Enter/Space/Delete/Backspace: on some layouts + and - need Shift themselves
+        if (e.key === '+') { e.preventDefault(); more(1); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); more(step(e)); }
+        if (e.key === '-') { e.preventDefault(); less(1); }
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); less(step(e)); }
       }}
     >
       {draw > 0 ? <b>{draw}</b> : <span className="none">·</span>}<small>/{city}</small>

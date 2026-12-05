@@ -3,7 +3,7 @@ import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/ga
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
 import { bankLeft, bankable, itemBonuses, itemDefense } from '../engine/rules';
-import type { Plan } from '../engine/types';
+import type { Plan, Town } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, Modal } from './common';
 import { readFold, writeFold } from '../settings';
@@ -17,32 +17,56 @@ const SUBS: string[] = ['broken', 'used', 'worn', ...RELOADS.map((r) => `emptied
 const CITY_SUBS: string[] = ['broken', ...RELOADS.map((r) => `emptied:${r.id}`), 'used', 'worn', 'emptied', 'intact'];
 const subOf = (it: ItemProto) => (it.fate === 'emptied' && it.reload?.uses ? `emptied:${it.reload.uses}` : it.fate);
 
-/** Encombrants / Autres, then Réparable / Utilisable / Rechargeable (per resource) / Intact, sorted by survival then defense. */
+/** Top-level groups: bags (Caddie included), then Encombrants, then the other items. */
+export type GroupKind = 'bags' | 'heavy' | 'light';
+const kindOf = (it: ItemProto): GroupKind => (it.bag ? 'bags' : it.heavy ? 'heavy' : 'light');
+
+/**
+ * Sacs et contenants / Encombrants / Autres, then Réparable / Utilisable / Rechargeable (per resource) / Intact,
+ * sorted by slots added, survival, then defense.
+ */
 export function groupItems(ids: string[], plan: Plan, subs = SUBS, first?: (it: ItemProto) => boolean) {
   const its = ids.map((id) => ITEMS.get(id)).filter((x): x is ItemProto => !!x);
   const sort = (a: ItemProto, b: ItemProto) => (first ? Number(first(b)) - Number(first(a)) : 0)
-    || b.survival - a.survival || itemDefense(b, plan.town) - itemDefense(a, plan.town) || a.id.localeCompare(b.id);
-  return [true, false].map((heavy) => ({
-    heavy,
-    subs: subs.map((sub) => ({ sub, items: its.filter((i) => i.heavy === heavy && subOf(i) === sub).sort(sort) })).filter((s) => s.items.length),
+    || (b.bag?.slots ?? 0) - (a.bag?.slots ?? 0) || b.survival - a.survival
+    || itemDefense(b, plan.town) - itemDefense(a, plan.town) || a.id.localeCompare(b.id);
+  return (['bags', 'heavy', 'light'] as const).map((kind) => ({
+    kind,
+    subs: subs.map((sub) => ({ sub, items: its.filter((i) => kindOf(i) === kind && subOf(i) === sub).sort(sort) })).filter((s) => s.items.length),
   })).filter((g) => g.subs.length);
 }
 
-function SubHeader({ sub }: { sub: string }) {
+/** Title of a sub-group (a fate, or `emptied:<resource>`): icon, name, then a note. */
+export function SubTitle({ sub }: { sub: string }) {
   const { t, L } = useI18n();
   const [fate, res] = sub.split(':');
   const r = res ? RESOURCES.get(res) : undefined;
   if (r) {
     return (
-      <div className="sub-h">
+      <>
         <img className="icon" src={img.item(r)} alt="" />{t('sub_emptied')} · {L(r.label)}
         <span className="note">{t('sub_emptied_res_note', { res: L(r.label) })}</span>
-      </div>
+      </>
     );
   }
   const icon = { broken: 'Small_broken', used: 'small_x', worn: 'small_def_broken', emptied: 'small_def_broken', intact: 'small_def' }[fate] ?? 'small_def';
   const f = fate as 'broken' | 'used' | 'worn' | 'emptied' | 'intact';
-  return <div className="sub-h"><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></div>;
+  return <><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></>;
+}
+
+/** Title of a top-level group (Sacs et contenants / Encombrants / Autres objets): icon, name, then a note. */
+export function GroupTitle({ kind }: { kind: GroupKind }) {
+  const { t } = useI18n();
+  const { icon, name, note } = {
+    bags: { icon: img.item(ITEMS.get('bag_#00')!), name: t('bags'), note: t('bagsNote') },
+    heavy: { icon: img.item(ITEMS.get('bed_#00')!), name: t('heavy'), note: t('heavyNote') },
+    light: { icon: img.item(ITEMS.get('cutcut_#00')!), name: t('light'), note: t('lightNote') },
+  }[kind];
+  return <><img className="icon" src={icon} alt="" />{name}<span className="note">{note}</span></>;
+}
+
+function SubHeader({ sub }: { sub: string }) {
+  return <div className="sub-h"><SubTitle sub={sub} /></div>;
 }
 
 /**
@@ -64,12 +88,8 @@ export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
       <div className="gw-bank">
         {groups.length === 0 && <div className="muted">{t('dayStockEmpty')}</div>}
         {groups.map((g) => (
-          <div key={String(g.heavy)} className="bank-group">
-            <h3>
-              <img className="icon" src={img.item(ITEMS.get(g.heavy ? 'bed_#00' : 'cutcut_#00')!)} alt="" />
-              {g.heavy ? t('heavy') : t('light')}
-              <span className="note">{g.heavy ? t('heavyNote') : t('lightNote')}</span>
-            </h3>
+          <div key={g.kind} className="bank-group">
+            <h3><GroupTitle kind={g.kind} /></h3>
             {g.subs.map((s) => (
               <div key={s.sub} className="bank-sub">
                 <SubHeader sub={s.sub} />
@@ -117,25 +137,45 @@ function Reserve({ plan }: { plan: Plan }) {
 }
 
 function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: number; city?: boolean }) {
-  const { L, lang } = useI18n();
+  const { L } = useI18n();
   const drag = useDrag({ kind: 'item', itemId: it.id, from: { kind: city ? 'city' : 'bank' } }, left > 0);
-  const d = itemDefense(it, plan.town);
-  const bonus = itemBonuses(it, plan.town);
   return (
     <div className={`bank-row ${left > 0 ? '' : 'none'} ${drag.active ? 'is-dragged' : ''}`} {...drag.props} title={L(it.label)}>
       <span className="slotimg"><img className="icon" src={img.item(it)} alt="" /></span>
       <span className="nm">{L(it.label)}</span>
+      <ItemStats it={it} town={plan.town} />
+      <span className="left">×{left}</span>
+    </div>
+  );
+}
+
+/**
+ * What an item does on the watch, in the town given: the change to the death chance (if any; green when it lowers it)
+ * and the defense, with the buildings that raise it.
+ */
+export function ItemStats({ it, town }: { it: ItemProto; town: Town }) {
+  const { t, lang } = useI18n();
+  const d = itemDefense(it, town);
+  const bonus = itemBonuses(it, town);
+  return (
+    <>
       {it.survival !== 0 && (
         <span className="num" style={{ color: it.survival > 0 ? 'var(--ok)' : 'var(--bad)' }}>
           {fmtSigned(-it.survival)}{lang === 'fr' ? ' ' : ''}%{it.stack ? '/u' : ''}<Icon name="small_human" />
         </span>
       )}
-      <span className="num" style={{ color: 'var(--warn)' }}>
-        {bonus.map((b) => <img key={b.building} className="icon" src={img.building(b.building)} alt="" title={`+${b.pct}%`} />)}
-        {fmtSigned(d)}<Icon name="small_def" />
-      </span>
-      <span className="left">×{left}</span>
-    </div>
+      {it.bag && (
+        <span className="num" style={{ color: 'var(--ok)' }} title={t('bagGain', { n: it.bag.slots - 1, slots: it.bag.slots })}>
+          +{it.bag.slots - 1}<img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" />
+        </span>
+      )}
+      {(!it.bag || it.def !== 0) && (
+        <span className="num" style={{ color: 'var(--warn)' }}>
+          {bonus.map((b) => <img key={b.building} className="icon" src={img.building(b.building)} alt="" title={`+${b.pct}%`} />)}
+          {fmtSigned(d)}<Icon name="small_def" />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -200,13 +240,9 @@ function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) 
       <div className="city-list" style={all ? { maxHeight: '60vh', overflow: 'auto' } : undefined}>
         {ids.length === 0 && <div className="muted">{q ? t('cityStockNoMatch') : t('bankEmpty')}</div>}
         {groups.map((g) => [
-          <h3 key={`h${g.heavy}`} className="city-group">
-            <img className="icon" src={img.item(ITEMS.get(g.heavy ? 'bed_#00' : 'cutcut_#00')!)} alt="" />
-            {g.heavy ? t('heavy') : t('light')}
-            <span className="note">{g.heavy ? t('heavyNote') : t('lightNote')}</span>
-          </h3>,
+          <h3 key={`h${g.kind}`} className="city-group"><GroupTitle kind={g.kind} /></h3>,
           ...g.subs.flatMap((s) => [
-            <div key={`s${g.heavy}${s.sub}`} className="city-subgroup"><SubHeader sub={s.sub} /></div>,
+            <div key={`s${g.kind}${s.sub}`} className="city-subgroup"><SubHeader sub={s.sub} /></div>,
             ...s.items.map((it) => (
               <StockLine key={it.id} icon={img.item(it)} name={L(it.label)} n={plan.bank[it.id] ?? 0} game={plan.game ? plan.game.bank[it.id] ?? 0 : undefined}
                 extra={<span className="num" style={{ color: 'var(--warn)' }}>{fmtSigned(it.def)}<Icon name="small_def" /></span>}

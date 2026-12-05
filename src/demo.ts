@@ -2,7 +2,7 @@ import type { Citizen, Plan } from './engine/types';
 
 const c = (id: string, profession: string, pastWatches: number, statuses: string[] = [], o: Partial<Citizen> = {}): Citizen => ({
   id, name: id[0].toUpperCase() + id.slice(1), profession, pastWatches, baths: 0, statuses, strategy: -1, enduring: -1,
-  proLegacy: false, away: false, slots: 4, ...o,
+  proLegacy: false, away: false, ...o,
 });
 
 /** Example town shown on the first visit. */

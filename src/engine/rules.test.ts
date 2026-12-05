@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, dayStates, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
-import { composePlan, fileOf, fileReducer, normalizeFile, reducer, transferStatus } from '../state';
+import { composePlan, fileOf, fileReducer, giveHeavy, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -11,7 +11,7 @@ const town = (o: Partial<Town> = {}): Town => ({
 });
 const cit = (o: Partial<Citizen> = {}): Citizen => ({
   id: 'a', name: 'A', profession: 'basic', pastWatches: 0, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false,
-  away: false, slots: 4, ...o,
+  away: false, ...o,
 });
 const item = (id: string) => ITEMS.get(id)!;
 
@@ -78,18 +78,172 @@ describe('defense', () => {
   });
 });
 
+describe('bags and containers', () => {
+  const cat = 'angryc_#00';
+  it('a bag adds slots once picked up, and takes one itself (InventoryHandler::getSize)', () => {
+    expect(carrySlots(cit({}), { 'bag_#00': 1 })).toBe(6);
+    expect(carrySlots(cit({}), { 'bagxl_#00': 1 })).toBe(7);
+    expect(carrySlots(cit({}), { 'cart_#00': 1 })).toBe(7);
+    expect(carrySlots(cit({}), { 'bagxl_#00': 1, 'pocket_belt_#00': 1 })).toBe(9);
+    // a Sac supplémentaire: 4 + 2 slots, one for the bag, 5 cats
+    expect(canCarry({ 'bag_#00': 1, [cat]: 4 }, item(cat), cit({}))).toBeNull();
+    expect(canCarry({ 'bag_#00': 1, [cat]: 5 }, item(cat), cit({}))).toBe('refuse_slots');
+    // like the game, a full rucksack cannot pick up a bag either
+    expect(canCarry({ [cat]: 4 }, item('bag_#00'), cit({}))).toBe('refuse_slots');
+  });
+  it('one bag (Sac, Grand sac or Caddie) and one belt per citizen; the Caddie is also bulky', () => {
+    expect(canCarry({ 'bag_#00': 1 }, item('cart_#00'), cit({}))).toBe('refuse_bag');
+    expect(canCarry({ 'bag_#00': 1 }, item('bagxl_#00'), cit({}))).toBe('refuse_bag');
+    expect(canCarry({ 'bag_#00': 1 }, item('pocket_belt_#00'), cit({}))).toBeNull();
+    expect(canCarry({ 'pocket_belt_#00': 1 }, item('pocket_belt_#00'), cit({}))).toBe('refuse_bag');
+    expect(canCarry({ 'cart_#00': 1 }, item('bed_#00'), cit({}))).toBe('refuse_heavy');
+    expect(computeWatcher(cit({}), { 'bag_#00': 1, 'cart_#00': 1 }, town()).warnings).toContain('bags');
+  });
+  it('a guardian who lowers the riot shield can carry a second heavy item', () => {
+    const g = cit({ profession: 'guardian' });
+    // shield raised (carried): one heavy item, like everyone
+    expect(canCarry({ 'shield_#00': 1, 'bed_#00': 1 }, item('cart_#00'), g)).toBe('refuse_heavy');
+    // lowered (not carried on the watch): a second one, not a third
+    expect(canCarry({ 'bed_#00': 1 }, item('cart_#00'), g)).toBeNull();
+    expect(canCarry({ 'bed_#00': 1, 'cart_#00': 1 }, item('bed_#00'), g)).toBe('refuse_heavy');
+    expect(computeWatcher(g, { 'bed_#00': 1, 'cart_#00': 1 }, town()).warnings).not.toContain('heavy');
+    expect(computeWatcher(g, { 'shield_#00': 1, 'bed_#00': 1, 'cart_#00': 1 }, town()).warnings).toContain('heavy');
+    // nobody else gets it
+    expect(canCarry({ 'bed_#00': 1 }, item('cart_#00'), cit({}))).toBe('refuse_heavy');
+    // on a day: the guardian's lowered shield adds a heavy slot to the day's room
+    const citizens = [g, cit({ id: 'b' })];
+    expect(drawRoom([{ citizenId: 'a', items: { 'shield_#00': 1 } }, { citizenId: 'b', items: {} }], citizens, {}).heavyMax).toBe(2);
+    expect(drawRoom([{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }], citizens, {}).heavyMax).toBe(3);
+  });
+  it('the guardian\'s own shield takes no slot', () => {
+    expect(canCarry({ 'shield_#00': 1, [cat]: 3 }, item(cat), cit({ profession: 'guardian' }))).toBeNull();
+  });
+  it('room on a day: 4 + Eifer per watcher, the bags drawn (one of each kind per watcher), one heavy item each', () => {
+    const watch = [{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }];
+    const citizens = [cit({ id: 'a' }), cit({ id: 'b', profession: 'collec', enduring: 1 })];
+    expect(drawRoom(watch, citizens, {})).toEqual({ used: 0, slots: 10, heavy: 0, heavyMax: 2 });
+    // three bags for two watchers: the two biggest count, all three take a slot
+    expect(drawRoom(watch, citizens, { 'bag_#00': 1, 'bagxl_#00': 1, 'cart_#00': 1 })).toEqual({ used: 3, slots: 16, heavy: 1, heavyMax: 2 });
+    expect(drawRoom([], citizens, { [cat]: 1 })).toMatchObject({ used: 1, slots: 0 });
+  });
+  it('auto-fill hands out a bag when the watcher could not carry every defense item otherwise', () => {
+    const plan = {
+      version: 1, town: town({ attackMax: 5000, attackMin: 5000 }), citizens: [cit({ id: 'a' })], stock: {},
+      bank: { 'bagxl_#00': 1, [cat]: 10 }, watch: [],
+    } as unknown as Plan;
+    const [w] = autoFill(plan);
+    expect(w.items['bagxl_#00']).toBe(1);
+    expect(w.items[cat]).toBe(6);
+  });
+});
+
+describe('a heavy survival item given to a watcher who has no heavy slot left', () => {
+  const door = 'car_door_#00'; // heavy, 25 def, -3 % death
+  const plan = (watch: Plan['watch']) => ({
+    version: 1, town: town({ day: 5 }), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], stock: {},
+    bank: { [door]: 1, 'bed_#00': 1, 'chair_#00': 1 }, watch, season: {}, draw: { 5: { [door]: 1, 'bed_#00': 1, 'chair_#00': 1 } },
+  } as unknown as Plan);
+  const give = (p: Plan) => {
+    const a = giveHeavy(planForDay(p, 5), door, { kind: 'bank' }, 'a');
+    expect(a).not.toBeNull();
+    return Object.fromEntries(planForDay(reducer(p, { type: 'onDay', day: 5, action: a! }), 5).watch.map((w) => [w.citizenId, w.items]));
+  };
+  it('their heavy item goes to another watcher who has a free heavy slot', () => {
+    const after = give(plan([{ citizenId: 'a', items: { 'bed_#00': 1 } }, { citizenId: 'b', items: {} }]));
+    expect(after.a).toEqual({ [door]: 1 });
+    expect(after.b).toEqual({ 'bed_#00': 1 });
+  });
+  it('nobody has room: the day\'s least useful heavy item goes back to the stock, theirs takes its place', () => {
+    // bed (20 def) on a, chair (15 def) on b: the chair goes back, the bed moves to b
+    const after = give(plan([{ citizenId: 'a', items: { 'bed_#00': 1 } }, { citizenId: 'b', items: { 'chair_#00': 1 } }]));
+    expect(after.a).toEqual({ [door]: 1 });
+    expect(after.b).toEqual({ 'bed_#00': 1 });
+  });
+  it('their own heavy item is the least useful: it goes back to the stock', () => {
+    const after = give(plan([{ citizenId: 'a', items: { 'chair_#00': 1 } }, { citizenId: 'b', items: { 'bed_#00': 1 } }]));
+    expect(after.a).toEqual({ [door]: 1 });
+    expect(after.b).toEqual({ 'bed_#00': 1 });
+  });
+  it('on a later day of the plan, from the town\'s spare copies (the plan\'s survival block)', () => {
+    const later = {
+      ...plan([]), season: { a: [6], b: [6] }, draw: { 6: { 'bed_#00': 1, 'chair_#00': 1 } },
+      dayWatch: { 6: [{ citizenId: 'a', items: { 'bed_#00': 1 } }, { citizenId: 'b', items: { 'chair_#00': 1 } }] },
+    } as unknown as Plan;
+    const a = giveHeavy(planForDay(later, 6), door, { kind: 'bank' }, 'a');
+    const after = planForDay(reducer(later, { type: 'onDay', day: 6, action: a! }), 6);
+    expect(Object.fromEntries(after.watch.map((w) => [w.citizenId, w.items]))).toEqual({ a: { [door]: 1 }, b: { 'bed_#00': 1 } });
+  });
+  it('taken from another watcher: that watcher\'s freed slot can take the displaced item', () => {
+    const p = plan([{ citizenId: 'a', items: { 'bed_#00': 1 } }, { citizenId: 'b', items: { [door]: 1 } }]);
+    const a = giveHeavy(planForDay(p, 5), door, { kind: 'watcher', citizenId: 'b' }, 'a');
+    const after = Object.fromEntries(planForDay(reducer(p, { type: 'onDay', day: 5, action: a! }), 5).watch.map((w) => [w.citizenId, w.items]));
+    expect(after.a).toEqual({ [door]: 1 });
+    expect(after.b).toEqual({ 'bed_#00': 1 });
+  });
+});
+
+describe('Distribuer: handing out what a day drew and nobody carries', () => {
+  const cat = 'angryc_#00';
+  const plan = (draw: Record<string, number>, watch: Plan['watch'], citizens = [cit({ id: 'a' }), cit({ id: 'b' })]) => ({
+    version: 1, town: town({ day: 5 }), citizens, stock: {}, bank: { ...draw }, watch, season: {}, draw: { 5: draw },
+  } as unknown as Plan);
+  const items = (p: Plan) => Object.fromEntries(planForDay(p, 5).watch.map((w) => [w.citizenId, w.items]));
+  it('spreads the drawn items, a heavy one each, within what each can carry, the rest staying in the stock', () => {
+    const p = plan({ 'bed_#00': 1, 'chair_#00': 1, 'door_#00': 1, [cat]: 10 }, [{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }]);
+    const w = dealOut(planForDay(p, 5));
+    const heavy = (x: Record<string, number>) => ['bed_#00', 'chair_#00', 'door_#00'].reduce((a, id) => a + (x[id] ?? 0), 0);
+    expect(w.map((x) => heavy(x.items))).toEqual([1, 1]); // one heavy each, the third stays
+    expect(w.map((x) => Object.values(x.items).reduce((a, n) => a + n, 0))).toEqual([4, 4]); // full rucksacks
+    expect(w.some((x) => x.items['bed_#00'])).toBe(true); // the best heavy items go first (bed 20 > chair, door 15)
+  });
+  it('a bag first, so its watcher carries more; survival items to the most exposed', () => {
+    const p = plan({ 'bag_#00': 1, [cat]: 9, 'car_door_#00': 1 }, [{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }],
+      [cit({ id: 'a' }), cit({ id: 'b', pastWatches: 5 })]);
+    const after = items(reducer(p, { type: 'onDay', day: 5, action: { type: 'dealOut' } }));
+    expect(Object.values(after).reduce((a, x) => a + (x['bag_#00'] ?? 0), 0)).toBe(1);
+    expect(after.b['car_door_#00']).toBe(1); // b has watched more: the riskier one
+    const total = Object.values(after).reduce((a, x) => a + Object.values(x).reduce((u, n) => u + n, 0), 0);
+    expect(total).toBe(10); // 4 + 4 + 2 from the bag (the bag takes a slot too): one of the 11 stays in the stock
+  });
+  it('heavy items before survival items fill the rucksacks', () => {
+    const five = Array.from({ length: 5 }, (_, i) => cit({ id: 'c' + i, pastWatches: i }));
+    const heavy = { 'bed_#00': 1, 'chair_#00': 1, 'door_#00': 1, 'car_door_#00': 1, 'chair_basic_#00': 1 };
+    const p = plan({ ...heavy, 'coffee_#00': 16 }, five.map((c) => ({ citizenId: c.id, items: {} })), five);
+    const left = bankLeft(planForDay(reducer(p, { type: 'onDay', day: 5, action: { type: 'dealOut' } }), 5));
+    expect(Object.keys(heavy).map((id) => left[id] ?? 0)).toEqual([0, 0, 0, 0, 0]);
+    expect(left['coffee_#00']).toBe(1); // 21 items for 20 slots: a coffee stays
+  });
+  it('a full rucksack with a free heavy slot hands a light item to someone with room', () => {
+    const five = Array.from({ length: 5 }, (_, i) => cit({ id: 'c' + i }));
+    const heavy = { 'bed_#00': 1, 'chair_#00': 1, 'door_#00': 1, 'car_door_#00': 1, 'chair_basic_#00': 1 };
+    const p = plan({ ...heavy, [cat]: 8 }, five.map((c, i) => ({ citizenId: c.id, items: (i === 0 ? { [cat]: 4 } : {}) as Record<string, number> })), five);
+    const v = planForDay(reducer(p, { type: 'onDay', day: 5, action: { type: 'dealOut' } }), 5);
+    expect(Object.values(bankLeft(v)).every((n) => n === 0)).toBe(true);
+    expect(v.watch[0].items[cat]).toBe(3);
+  });
+  it('keeps what watchers already carry', () => {
+    const p = plan({ [cat]: 2 }, [{ citizenId: 'a', items: { [cat]: 1 } }, { citizenId: 'b', items: {} }]);
+    const after = items(reducer(p, { type: 'onDay', day: 5, action: { type: 'dealOut' } }));
+    expect(after.a[cat] + (after.b[cat] ?? 0)).toBe(2);
+    expect(after.b[cat]).toBe(1);
+  });
+});
+
 describe('Eifer skill', () => {
   it('adds rucksack slots: E1 +1, E2 and E3 +2, E4 +3', () => {
-    expect([-1, 0, 1, 2, 3].map((enduring) => carrySlots(cit({ slots: 5, enduring })))).toEqual([5, 6, 7, 7, 8]);
+    expect([-1, 0, 1, 2, 3].map((enduring) => carrySlots(cit({ profession: 'collec', enduring })))).toEqual([4, 5, 6, 6, 7]);
+  });
+  it('does nothing for a plain citizen: no hero skills without a hero job', () => {
+    expect(carrySlots(cit({ profession: 'basic', enduring: 3 }))).toBe(4);
   });
   it('lets the citizen carry more on the watch', () => {
     const it = ITEMS.get('angryc_#00')!;
     const full = { 'angryc_#00': 4 };
-    expect(canCarry(full, it, carrySlots(cit({})))).toBe('refuse_slots');
-    expect(canCarry(full, it, carrySlots(cit({ enduring: 0 })))).toBeNull();
+    expect(canCarry(full, it, cit({}))).toBe('refuse_slots');
+    expect(canCarry(full, it, cit({ profession: 'collec', enduring: 0 }))).toBeNull();
     const five = { 'angryc_#00': 5 };
     expect(computeWatcher(cit({}), five, town()).warnings).toContain('slots');
-    expect(computeWatcher(cit({ enduring: 0 }), five, town()).warnings).not.toContain('slots');
+    expect(computeWatcher(cit({ profession: 'collec', enduring: 0 }), five, town()).warnings).not.toContain('slots');
   });
 });
 
@@ -474,6 +628,34 @@ describe('two-step watch: each day draws from the town, then shares it out', () 
     expect(v.bank).toEqual(d5.drawn);
     expect(bankLeft(v)).toMatchObject({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 0 });
     expect(v.view?.reserve).toEqual({ 'coffee_#00': 1 });
+  });
+
+  it('items drawn for the day count in the watch defense before they are handed out', () => {
+    const watch = [{ citizenId: 'a', items: {} }];
+    const none = computeWatch(planForDay({ ...base(), watch }, 5));
+    const drawn = { ...base(), watch, draw: { 5: { 'cutcut_#00': 1 } } };
+    const tot = computeWatch(planForDay(drawn, 5));
+    const def = itemDefense(item('cutcut_#00'), town({ day: 5 }));
+    expect(def).toBeGreaterThan(0);
+    expect(tot.undealt).toBe(def);
+    expect(tot.raw).toBe(none.raw + def);
+    // handed out: the same defense, now carried
+    const given = reducer(drawn, { type: 'moveItem', itemId: 'cutcut_#00', from: { kind: 'bank' }, to: { kind: 'watcher', citizenId: 'a' } });
+    const after = computeWatch(planForDay(given, 5));
+    expect(after.undealt).toBe(0);
+    expect(after.raw).toBe(tot.raw);
+    // nobody on the watch to carry it: nothing
+    expect(computeWatch(planForDay({ ...drawn, watch: [] }, 5)).total).toBe(0);
+    // auto-fill only counts what its watchers carry: with an attack one loaded watcher does not cover (but would with
+    // the items drawn and left over), it still takes a second watcher
+    const big = { ...base(), bank: { 'cutcut_#00': 20 }, draw: { 5: { 'cutcut_#00': 20 } } };
+    const v = planForDay(big, 5);
+    const first = autoFill(v).slice(0, 1);
+    const carried = computeWatch({ ...v, watch: first, view: undefined }).total;
+    expect(computeWatch({ ...v, watch: first }).total).toBeGreaterThan(carried + 1);
+    const attack = v.town.attackMax - computeWatch(v).need + carried + 1;
+    const hard = { ...big, town: town({ day: 5, attackMin: attack, attackMax: attack }) };
+    expect(autoFill(planForDay(hard, 5)).map((w) => w.citizenId)).toEqual(['a', 'b']);
   });
 
   it('a later day drawing a single-use item keeps it out of the reserve of the days before', () => {

@@ -23,7 +23,7 @@ French by default, English available.
 - **Connexion MyHordes** (top right): goes to GalaWatch's page on MyHordes (app 45); its Ok button brings you back
   logged in. You can also open GalaWatch from MyHordes' external apps menu, or paste your external ID (*par ID externe*). Your town is read from the game once: name, day, town type, estimated attack, town defense (without the watch)
   and dump, watch buildings and their levels, living citizens (profession, outside town) and the intact watch items of
-  the bank. Statuses, past watches, bag slots and hero skills are not given by the MyHordes API: they stay typed by
+  the bank. Statuses, past watches and hero skills are not given by the MyHordes API: they stay typed by
   hand. Your towns and plans, the language and the folded blocks are then kept on your account, one saved town per
   MyHordes town plus a "free town". To refresh the game data, open GalaWatch from MyHordes again.
   Without logging in, everything stays in the browser (local storage) as before.

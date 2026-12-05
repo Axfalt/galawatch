@@ -342,6 +342,11 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock tr.stock-h th { color: var(--warn); font-variant: small-caps; font-size: 13px; }
 .season tbody.stock th.who { font-size: 12px; font-weight: 700; max-width: 170px; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
 .season tbody.stock th.who .nm { overflow: hidden; text-overflow: ellipsis; }
+/* arms rows: the item's name, and under it its survival change and defense (first day shown) */
+.season tbody.stock th.who .who-col { display: flex; flex-direction: column; min-width: 0; }
+.season tbody.stock th.who .who-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.season tbody.stock th.who .stats { display: flex; align-items: center; gap: 8px; font-variant: normal; }
+.season tbody.stock th.who .stats .num { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .season tbody.stock td.st { text-align: center; font-size: 12px; font-weight: 800; background: rgba(60, 30, 15, .55); border: 1px solid #000; }
 .season tbody.stock td.st small { color: var(--warn); font-weight: 800; }
 .season tbody.stock td.st.zero { opacity: .5; }
@@ -357,6 +362,29 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
 .season tbody.stock th.who small { color: var(--strip-text); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
+/* Gestion des armes: a large band that opens the section, then the row of hand-out buttons (one per day) */
+.season tbody.stock tr.arms-h th {
+  text-align: left; padding: 8px 10px; font-size: 20px; font-weight: 900; font-variant: small-caps; color: var(--warn);
+  background: var(--strip); border: 1px solid #000; border-left: 5px solid var(--warn); box-shadow: inset 0 0 4px #a84e3a;
+}
+.season tbody.stock tr.arms-h .cat { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 8px; }
+.season tbody.stock tr.arms-h .icon { width: 24px; height: 24px; image-rendering: pixelated; }
+.season tbody.stock tr.arms-h .note { font-size: 12px; font-weight: 700; font-variant: normal; color: var(--strip-text); }
+.season tbody.stock tr.arms-h + tr th, .season tbody.stock tr.arms-h + tr td { padding-top: 6px; }
+.season tbody.stock tr.arms-h .gw-btn { font-size: 13px; margin-left: 6px; }
+.season tbody.stock tr.arms-h .gw-btn.on { outline: 1px solid var(--warn); color: #fff; }
+/* picking the day to hand out: the columns that can be, the hovered one lit up, the others greyed */
+.season tbody.stock.picking td[data-day] { cursor: pointer; }
+.season tbody.stock td.pick-can { box-shadow: inset 0 0 0 1px rgba(253, 203, 112, .45); }
+.season tbody.stock td.pick-hl { box-shadow: inset 0 0 0 2px var(--warn); background: rgba(253, 203, 112, .25); }
+.season tbody.stock td.pick-none { opacity: .35; cursor: not-allowed; }
+/* categories of the arms rows (as in the bank): the title stays in view when the table scrolls sideways */
+.season tbody.stock tr.stock-cat th { text-align: left; font-weight: 800; }
+/* Encombrants / Autres objets: a dark band; their sub-categories sit indented under it */
+.season tbody.stock tr.stock-cat.top th { background: var(--strip); color: var(--warn); font-size: 14px; padding: 4px 6px; border-top: 2px solid var(--warn); border-bottom: 1px solid #000; }
+.season tbody.stock tr.stock-cat:not(.top) th { background: var(--row); color: #fff; font-size: 12px; padding: 1px 4px 1px 18px; }
+.season tbody.stock tr.stock-cat .cat { position: sticky; left: 4px; display: inline-flex; align-items: center; gap: 5px; }
+.season tbody.stock tr.stock-cat .note { margin-left: 6px; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
 .season th.has-scen { position: relative; }
 .season th .scen-pop {
   display: none; position: absolute; z-index: 5; top: calc(100% - 2px); left: 50%; transform: translateX(-50%);
@@ -382,14 +410,21 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season td.cell .cell-items { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; margin-top: 3px; line-height: 1; }
 .season td.cell .cell-items span { display: inline-flex; align-items: flex-end; }
 .season td.cell .cell-items img { width: 16px; height: 16px; image-rendering: pixelated; }
-/* lowers the death chance: framed in green; other items carried: smaller and dimmed */
+/* only what changes the death chance: lowers it, framed in green; raises it, framed in red (the hangover is not
+   draggable, the items are) */
 .season td.cell .cell-items .surv { background: rgba(0, 0, 0, .35); border: 1px solid #6fbf6a; border-radius: 3px; padding: 1px; }
-.season td.cell .cell-items .other { opacity: .7; }
-.season td.cell .cell-items .bad { background: rgba(0, 0, 0, .35); border: 1px solid #d9534f; border-radius: 3px; padding: 1px; cursor: default; }
-.season td.cell .cell-items .other img { width: 14px; height: 14px; }
+.season td.cell .cell-items .bad, .season td.cell .cell-items .worse { background: rgba(0, 0, 0, .35); border: 1px solid #d9534f; border-radius: 3px; padding: 1px; }
+.season td.cell .cell-items .bad { cursor: default; }
 .season td.cell .cell-items small { font-size: 10px; font-weight: 800; }
 .season td.cell.on { outline: 2px solid var(--warn); outline-offset: -3px; }
 .season td.cell { position: relative; }
+/* citizens' rows: striped name boxes and the row under the pointer lit up, so the eye stays on the right line (backgrounds opaque: the name column is sticky) */
+.season tbody.citizens th.who { padding: 0 6px; border: 1px solid rgba(0, 0, 0, .45); }
+.season tbody.citizens .who-in { display: flex; align-items: center; gap: 5px; }
+.season tbody.citizens td.planned { text-align: center; font-weight: 900; border: 1px solid rgba(0, 0, 0, .45); }
+.season tbody.citizens tr:nth-child(even) th.who, .season tbody.citizens tr:nth-child(even) td.planned { background: #6c3f21; }
+.season tbody.citizens tr:hover th.who, .season tbody.citizens tr:hover td.planned { background: var(--strip); color: var(--warn); }
+.season tbody.citizens tr:hover td.cell { box-shadow: inset 0 0 0 1px var(--warn); }
 
 /* buildings row (top of the plan) */
 /* day headers and buildings row: bands set apart from the citizens' rows */

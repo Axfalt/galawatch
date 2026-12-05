@@ -69,6 +69,50 @@
    "hasIcon": true
   },
   {
+   "id": "bag_#00",
+   "icon": "bag",
+   "label": {
+    "de": "Extra Tasche",
+    "fr": "Sac supplémentaire",
+    "en": "Manbag"
+   },
+   "def": 0,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "intact",
+   "category": "Box",
+   "bag": {
+    "type": 1,
+    "slots": 2
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "bagxl_#00",
+   "icon": "bagxl",
+   "label": {
+    "de": "Superpraktischer Rucksack",
+    "fr": "Sac super-pratique",
+    "en": "Ultra-Rucksack"
+   },
+   "def": 0,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "intact",
+   "category": "Box",
+   "bag": {
+    "type": 1,
+    "slots": 3
+   },
+   "hasIcon": true
+  },
+  {
    "id": "bed_#00",
    "icon": "bed",
    "label": {
@@ -330,6 +374,10 @@
    "essential": false,
    "fate": "used",
    "category": "Box",
+   "bag": {
+    "type": 1,
+    "slots": 3
+   },
    "hasIcon": true
   },
   {
@@ -387,7 +435,7 @@
    "icon": "chair",
    "label": {
     "de": "Schaukelstuhl",
-    "fr": "Rocking Chair",
+    "fr": "Rocking-chair",
     "en": "Rocking Chair"
    },
    "def": 15,
@@ -659,7 +707,7 @@
    "icon": "dish",
    "label": {
     "de": "Verdächtige Speise",
-    "fr": "Plat fait-maison douteux",
+    "fr": "Plat fait maison douteux",
     "en": "Dodgy Homemade Dish"
    },
    "def": 4,
@@ -677,7 +725,7 @@
    "icon": "dish_tasty",
    "label": {
     "de": "Leckere Speise",
-    "fr": "Bon plat fait-maison",
+    "fr": "Bon plat fait maison",
     "en": "Tasty Homemade Dish"
    },
    "def": 6,
@@ -771,7 +819,7 @@
    "icon": "flash",
    "label": {
     "de": "Schießpulverbombe",
-    "fr": "Bombe Pulvérine",
+    "fr": "Bombe pulvérine",
     "en": "Flash Grenade"
    },
    "def": 5,
@@ -965,7 +1013,7 @@
    "icon": "kalach",
    "label": {
     "de": "Kalaschni-Splash",
-    "fr": "Kalachnik'eau",
+    "fr": "Kalachnik’eau",
     "en": "Kalashni-Splash"
    },
    "def": 24,
@@ -984,7 +1032,7 @@
     "into": "kalach_#00",
     "emptyLabel": {
      "de": "Kalaschni-Splash (leer)",
-     "fr": "Kalachnik'eau (vide)",
+     "fr": "Kalachnik’eau (vide)",
      "en": "Kalashni-Splash (empty)"
     }
    },
@@ -1102,7 +1150,7 @@
     "into": "lpoint4_#00",
     "emptyLabel": {
      "de": "Starker Laserpointer (Leer)",
-     "fr": "Pointeur laser brûlant déchargé",
+     "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
     }
    },
@@ -1130,7 +1178,7 @@
     "into": "lpoint4_#00",
     "emptyLabel": {
      "de": "Starker Laserpointer (Leer)",
-     "fr": "Pointeur laser brûlant déchargé",
+     "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
     }
    },
@@ -1158,7 +1206,7 @@
     "into": "lpoint4_#00",
     "emptyLabel": {
      "de": "Starker Laserpointer (Leer)",
-     "fr": "Pointeur laser brûlant déchargé",
+     "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
     }
    },
@@ -1186,7 +1234,7 @@
     "into": "lpoint4_#00",
     "emptyLabel": {
      "de": "Starker Laserpointer (Leer)",
-     "fr": "Pointeur laser brûlant déchargé",
+     "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
     }
    },
@@ -1237,7 +1285,7 @@
    "icon": "machine_3",
    "label": {
     "de": "Minibar",
-    "fr": "Réfrigérateur d'étudiant",
+    "fr": "Réfrigérateur d’étudiant",
     "en": "Beer Fridge"
    },
    "def": 15,
@@ -1351,7 +1399,7 @@
    "icon": "paques",
    "label": {
     "de": "Osterei",
-    "fr": "Oeuf de Pâques",
+    "fr": "Œuf de Pâques",
     "en": "Easter Egg"
    },
    "def": 18,
@@ -1429,7 +1477,7 @@
    "icon": "pet_dog",
    "label": {
     "de": "Bissiger Hund",
-    "fr": "Chien hargneux (alias Pepette)",
+    "fr": "Chien hargneux (alias Pépette)",
     "en": "Guard Dog"
    },
    "def": 25,
@@ -1529,7 +1577,7 @@
    "icon": "pilegun",
    "label": {
     "de": "Batteriewerfer 1-PDTG (geladen)",
-    "fr": "Lance-Pile 1-PDTG (chargé)",
+    "fr": "Lance-pile 1-PDTG (chargé)",
     "en": "Battery Launcher 1-ITF (loaded)"
    },
    "def": 8,
@@ -1546,7 +1594,7 @@
     "into": "pilegun_#00",
     "emptyLabel": {
      "de": "Batteriewerfer 1-PDTG (entladen)",
-     "fr": "Lance-Pile 1-PDTG (vide)",
+     "fr": "Lance-pile 1-PDTG (vide)",
      "en": "Battery Launcher 1-ITF (empty)"
     }
    },
@@ -1577,6 +1625,28 @@
      "fr": "Lance-pile Mark II (vide)",
      "en": "Battery Launcher Mk. II (empty)"
     }
+   },
+   "hasIcon": true
+  },
+  {
+   "id": "pocket_belt_#00",
+   "icon": "pocket_belt",
+   "label": {
+    "de": "Gürtel mit Tasche",
+    "fr": "Ceinture à poches",
+    "en": "Utility Belt"
+   },
+   "def": 0,
+   "survival": 0,
+   "heavy": false,
+   "cats": [],
+   "stack": false,
+   "essential": false,
+   "fate": "intact",
+   "category": "Box",
+   "bag": {
+    "type": 2,
+    "slots": 2
    },
    "hasIcon": true
   },
@@ -1622,7 +1692,7 @@
     "into": "radio_on_#00",
     "emptyLabel": {
      "de": "Kassettenradio (ohne Strom)",
-     "fr": "Radio K7 (éteint)",
+     "fr": "Radio K7 (éteinte)",
      "en": "Radio Cassette Player (no battery)"
     }
    },
@@ -1633,7 +1703,7 @@
    "icon": "renne",
    "label": {
     "de": "Santas Rentier",
-    "fr": "Renne du papa noyel",
+    "fr": "Renne du papa Noyel",
     "en": "Santa's Reindeer"
    },
    "def": 25,
@@ -1711,7 +1781,7 @@
    "icon": "shield",
    "label": {
     "de": "Schutzschild",
-    "fr": "Bouclier Anti-émeutes",
+    "fr": "Bouclier antiémeute",
     "en": "Riot Shield"
    },
    "def": 15,
@@ -1777,7 +1847,7 @@
    "icon": "staff",
    "label": {
     "de": "Großer trockener Stock",
-    "fr": "Grand Bâton Sec",
+    "fr": "Grand bâton sec",
     "en": "Staff"
    },
    "def": 5,
@@ -1845,7 +1915,7 @@
    "icon": "taser",
    "label": {
     "de": "Taser",
-    "fr": "Taser d'auto-défense",
+    "fr": "Taser d’autodéfense",
     "en": "Taser"
    },
    "def": 5,
@@ -1862,7 +1932,7 @@
     "into": "taser_#00",
     "emptyLabel": {
      "de": "Taser (ohne Strom)",
-     "fr": "Taser d'auto-défense (éteint)",
+     "fr": "Taser d’autodéfense (éteint)",
      "en": "Taser (incomplete)"
     }
    },
@@ -1873,7 +1943,7 @@
    "icon": "teddy",
    "label": {
     "de": "Teddybär",
-    "fr": "Teddy n'Ours",
+    "fr": "Teddy n’Ours",
     "en": "Teddy Bear"
    },
    "def": -15,
@@ -2021,7 +2091,7 @@
    "icon": "water_can_1",
    "label": {
     "de": "Wasserspender (1 Ration)",
-    "fr": "Bonbonne d'eau (1 ration)",
+    "fr": "Bonbonne d’eau (1 ration)",
     "en": "Water Cooler Bottle (1 Ration)"
    },
    "def": 8,
@@ -2041,7 +2111,7 @@
    "icon": "water_can_2",
    "label": {
     "de": "Wasserspender (2 Rationen)",
-    "fr": "Bonbonne d'eau (2 rations)",
+    "fr": "Bonbonne d’eau (2 rations)",
     "en": "Water Cooler Bottle (2 Rations)"
    },
    "def": 16,
@@ -2061,7 +2131,7 @@
    "icon": "water_can_3",
    "label": {
     "de": "Wasserspender (3 Rationen)",
-    "fr": "Bonbonne d'eau (3 rations)",
+    "fr": "Bonbonne d’eau (3 rations)",
     "en": "Water Cooler Bottle (3 Rations)"
    },
    "def": 24,
@@ -2351,7 +2421,7 @@
    "icon": "water",
    "label": {
     "de": "Ration Wasser",
-    "fr": "Ration d'eau",
+    "fr": "Ration d’eau",
     "en": "Water Ration"
    },
    "kind": "reload"
@@ -2456,7 +2526,7 @@
      "id": "drug_hero_#00",
      "label": {
       "de": "Twinoid 500mg",
-      "fr": "Twinoïde 500mg",
+      "fr": "Twinoïde 500 mg",
       "en": "Twinoid 500mg"
      }
     },
@@ -2464,7 +2534,7 @@
      "id": "drug_water_#00",
      "label": {
       "de": "Hydraton 100mg",
-      "fr": "Hydratone 100mg",
+      "fr": "Hydratone 100 mg",
       "en": "Hydratone 100mg"
      }
     },
@@ -2472,7 +2542,7 @@
      "id": "disinfect_#00",
      "label": {
       "de": "Paracetoid 7g",
-      "fr": "Paracétoïde 7g",
+      "fr": "Paracétoïde 7 g",
       "en": "Paracetoid 7g"
      }
     },
@@ -2480,7 +2550,7 @@
      "id": "beta_drug_bad_#00",
      "label": {
       "de": "Abgelaufene Betapropin-Tablette 5mg",
-      "fr": "Betapropine 5mg périmée",
+      "fr": "Betapropine 5 mg périmée",
       "en": "Betapropine 5mg (expired)"
      }
     },

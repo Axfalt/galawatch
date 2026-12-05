@@ -27,6 +27,8 @@ export interface ItemProto {
   hasIcon: boolean;
   /** emptied / worn items: the empty (worn) version and what reloads it (one unit per reload; none for worn items) */
   reload?: { empty: string; emptyLabel?: Label; uses?: string; into?: string };
+  /** extends the rucksack: kind (1 bag, 2 belt; one of each per citizen) and slots added (the item takes one) */
+  bag?: { type: number; slots: number };
 }
 
 /**

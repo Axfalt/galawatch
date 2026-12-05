@@ -28,8 +28,8 @@ const live = (over: Partial<LiveTown> = {}): LiveTown => ({
 const start = (): Plan => ({
   ...emptyPlan(),
   citizens: [
-    { id: 'u42', name: 'old name', profession: 'basic', pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, enduring: -1, proLegacy: false, away: false, slots: 6 },
-    { id: 'u99', name: 'dead one', profession: 'basic', pastWatches: 1, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, away: false, slots: 4 },
+    { id: 'u42', name: 'old name', profession: 'basic', pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, enduring: -1, proLegacy: false, away: false },
+    { id: 'u99', name: 'dead one', profession: 'basic', pastWatches: 1, baths: 0, statuses: [], strategy: -1, enduring: -1, proLegacy: false, away: false },
   ],
   watch: [{ citizenId: 'u99', items: {} }, { citizenId: 'u42', items: {} }],
   dayTown: { 6: { attackMax: 300 }, 7: { attackMax: 999 }, 9: { attackMax: 800 } },
@@ -52,8 +52,8 @@ describe('applyLive', () => {
 
   it('follows the living citizens and keeps what the game does not tell', () => {
     expect(p.citizens.map((c) => [c.id, c.name, c.profession, c.away])).toEqual([['u42', 'Zed', 'guardian', false], ['u43', 'Ana', 'collec', true]]);
-    expect(p.citizens[0]).toMatchObject({ pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2, slots: 6 });
-    expect(p.citizens[1]).toMatchObject({ pastWatches: 0, statuses: [], strategy: -1, slots: 4 });
+    expect(p.citizens[0]).toMatchObject({ pastWatches: 3, baths: 1, statuses: ['wound1'], strategy: 2 });
+    expect(p.citizens[1]).toMatchObject({ pastWatches: 0, statuses: [], strategy: -1 });
     expect(p.watch.map((w) => w.citizenId)).toEqual(['u42']);
   });
 

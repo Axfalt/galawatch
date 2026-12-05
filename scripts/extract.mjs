@@ -56,7 +56,7 @@ for (const raw of itemSrc.split('->commit()')) {
   if (!stmt.startsWith('$container')) continue;
   const fields = {};
   for (const k of ['label', 'icon', 'category']) { const v = strArg(stmt, k); if (v !== undefined) fields[k] = v; }
-  for (const k of ['watchpoint', 'watchimpact', 'deco']) { const v = numArg(stmt, k); if (v !== undefined) fields[k] = v; }
+  for (const k of ['watchpoint', 'watchimpact', 'deco', 'bagExtensionType']) { const v = numArg(stmt, k); if (v !== undefined) fields[k] = v; }
   const heavy = boolArg(stmt, 'heavy'); if (heavy !== undefined) fields.heavy = heavy;
   let m;
   if (/->add\(\)/.test(stmt)) {
@@ -125,11 +125,26 @@ for (const m of profSrc.matchAll(/'([a-z]+)'\s*=>\s*\['hero'\s*=>\s*(true|false)
 if (professions.length < 8) fail('professions not parsed');
 const essential = new Set(professions.flatMap((p) => p.items));
 
+// Items that extend the rucksack (bagExtensionType: 1 = bag, 2 = belt; a citizen holds one of each kind,
+// TransferItemListener). The slots each adds are in InventoryHandler::getSize: "if (<items>) $base += N".
+const sizeSrc = read(path.join(ROOT, 'src/Service/InventoryHandler.php'));
+const sizeFn = sizeSrc.slice(sizeSrc.indexOf('public function getSize('), sizeSrc.indexOf('public function getHeavyItemSize('));
+const bagSlots = {};
+let prev = sizeFn.indexOf('$base = 4');
+for (const m of sizeFn.matchAll(/\$base \+= (\d+);/g)) {
+  for (const x of sizeFn.slice(prev, m.index).matchAll(/'([a-z0-9_]+_#\d\d)'/g)) bagSlots[x[1]] = Number(m[1]);
+  prev = m.index + m[0].length;
+}
+const carriers = [...items].filter(([, it]) => it.bagExtensionType > 0).map(([id]) => id);
+if (carriers.length < 3) fail('bag items (bagExtensionType) not found');
+for (const id of carriers) if (!bagSlots[id]) fail(`slots of bag item ${id} not found in InventoryHandler::getSize`);
+console.log('bags:', carriers.map((id) => `${id} +${bagSlots[id]}`).join(' '));
+
 const CAT_PROPS = ['nw_ikea', 'nw_armory', 'nw_trebuchet', 'nw_shooting'];
 const watchItems = [];
 for (const [id, it] of items) {
   // chkspk = Psychedelic Spiritual Counsel: worth nothing itself, +15 per watcher (engine rule)
-  if (!it.watchpoint && !it.watchimpact && id !== 'chkspk_#00') continue;
+  if (!it.watchpoint && !it.watchimpact && id !== 'chkspk_#00' && !it.bagExtensionType) continue;
   const p = props[id] || [];
   watchItems.push({
     id, icon: it.icon, label: t(it.label), def: it.watchpoint, survival: it.watchimpact, heavy: !!it.heavy,
@@ -137,6 +152,7 @@ for (const [id, it] of items) {
     // emptied with nothing that reloads it (torch, os charnu…): it comes back as its worn version, for good
     essential: essential.has(id), fate: fateOf(id) === 'emptied' && !reloadOf(id)?.uses ? 'worn' : fateOf(id), category: it.category,
     ...(reloadOf(id) ? { reload: reloadOf(id) } : {}),
+    ...(it.bagExtensionType ? { bag: { type: it.bagExtensionType, slots: bagSlots[id] } } : {}),
   });
 }
 // resources used to reload weapons (batteries, water…), with their own labels and icons

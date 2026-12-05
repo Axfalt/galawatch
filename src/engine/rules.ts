@@ -4,7 +4,7 @@
 //   watch total:            src/Service/TownHandler.php (calculate_watch_def) + NightlyHandler.php (scale)
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
-import { BOOSTS, COUNSEL_ID, GAME, ITEMS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
+import { BOOSTS, COUNSEL_ID, GAME, ITEMS, PROFESSIONS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
 import type { Citizen, DayView, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
@@ -106,8 +106,9 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
     defLines.push({ k: 'item', ref: id, count: n, value: itemDefense(it, town) * n });
   }
   const def = defLines.reduce((a, l) => a + l.value, 0);
-  if (heavyCount > 1) warnings.push('heavy');
-  if (itemCount > carrySlots(c)) warnings.push('slots');
+  if (heavyCount > heavySlots(c, items)) warnings.push('heavy');
+  if (doubleBags(items)) warnings.push('bags');
+  if (usedSlots(items) > carrySlots(c, items)) warnings.push('slots');
 
   // ---- death, wound, terror (same order as the PHP code)
   const deathLines: Line[] = [{ k: 'base', value: BASE_DEATH }];
@@ -170,8 +171,10 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
 export interface WatchTotals {
   cap: number;
   count: number;
-  /** raw sum of the watchers' defense (+ counsel), before the Defensive Adjustment */
+  /** raw sum of the watchers' defense (+ counsel, + `undealt`), before the Defensive Adjustment */
   raw: number;
+  /** defense of the items drawn for the day but not handed out yet (counted in `raw`) */
+  undealt: number;
   counsel: boolean;
   scale: number;
   /** watch defense as used in the attack */
@@ -199,13 +202,24 @@ export function computeWatch(plan: Plan): WatchTotals {
     if ((w.items[COUNSEL_ID] ?? 0) > 0) counsel = true;
   }
   if (counsel) raw += COUNSEL_DEF * calcs.size;
+  // a day's view (its bank is what the day draws): the items drawn but not handed out yet count as if a watcher
+  // carried them, so drawing one raises the watch defense at once. Only with someone on the watch to carry them; the
+  // Counsel is left out, its defense depends on who carries it.
+  let undealt = 0;
+  if (plan.view && calcs.size > 0) {
+    for (const [id, n] of Object.entries(bankLeft(plan))) {
+      const it = ITEMS.get(id);
+      if (it && n > 0 && id !== COUNSEL_ID) undealt += itemDefense(it, town) * n;
+    }
+  }
+  raw += undealt;
   raw = Math.max(0, raw);
   const scale = defenseScale(town);
   const total = Math.floor(raw * scale);
   const need = Math.max(0, town.attackMax - fullTownDef(town));
   const needMin = Math.max(0, town.attackMin - fullTownDef(town));
   return {
-    cap: watcherCap(town), count: calcs.size, raw, counsel, scale, total, need, needMin,
+    cap: watcherCap(town), count: calcs.size, raw, undealt, counsel, scale, total, need, needMin,
     coverage: need > 0 ? total / need : 1, expectedDeaths, calcs,
   };
 }
@@ -327,14 +341,118 @@ export function addStatus(list: string[], s: string): string[] | null {
 
 /** Rucksack slots given by each Eifer level (E1..E4). */
 export const ENDURING_SLOTS = [1, 2, 2, 3];
-/** What a citizen can carry: their bag (slots) plus their Eifer skill. */
-export const carrySlots = (c: Citizen) => c.slots + (ENDURING_SLOTS[c.enduring] ?? 0);
+/** A citizen's rucksack before any bag: 4 slots (InventoryHandler::getSize). */
+export const BASE_SLOTS = 4;
+/** Slots from the Eifer skill: hero skills only apply to a hero profession (a plain citizen keeps the default bag). */
+export const eiferSlots = (c: Citizen) => (PROFESSIONS.get(c.profession)?.hero ? ENDURING_SLOTS[c.enduring] ?? 0 : 0);
 
-/** Why a watcher cannot take one more of this item (null = fine). */
-export function canCarry(items: Record<string, number>, it: ItemProto, slots: number): 'refuse_heavy' | 'refuse_slots' | null {
-  if (it.heavy && Object.entries(items).some(([id, n]) => n > 0 && ITEMS.get(id)?.heavy)) return 'refuse_heavy';
-  if (Object.values(items).reduce((a, n) => a + n, 0) >= slots) return 'refuse_slots';
+/**
+ * Slots added by the bags among `items`: per kind (bag, belt) the best one, as the game counts them
+ * (InventoryHandler::getSize). A citizen can only pick up one of each kind (TransferItemListener).
+ */
+export function bagSlots(items: Record<string, number>): number {
+  const best = new Map<number, number>();
+  for (const [id, n] of Object.entries(items)) {
+    const bag = n > 0 ? ITEMS.get(id)?.bag : undefined;
+    if (bag) best.set(bag.type, Math.max(best.get(bag.type) ?? 0, bag.slots));
+  }
+  return [...best.values()].reduce((a, n) => a + n, 0);
+}
+
+/** What a citizen can carry: 4 slots, their Eifer skill, and the bags among `items` (a bag takes a slot itself). */
+export const carrySlots = (c: Citizen, items: Record<string, number> = {}) =>
+  BASE_SLOTS + eiferSlots(c) + bagSlots(items);
+
+/** Slots the items take: profession items (the guardian's shield) are free, as essential items in the game. */
+export const usedSlots = (items: Record<string, number>) =>
+  Object.entries(items).reduce((a, [id, n]) => a + (bankable(id) ? Math.max(0, n) : 0), 0);
+
+/** The guardian's riot shield: raised by default (it counts on the watch); lowered, it frees a heavy slot. */
+export const RIOT_SHIELD = 'shield_#00';
+/**
+ * Heavy items a citizen can carry: one, two with the riot shield lowered (InventoryHandler::getHeavyItemSize: the
+ * lowered shield, shield_off, adds a slot; it is worth nothing on the watch and is raised again every night). In the
+ * plan, a guardian whose own shield is not among `items` has lowered it.
+ */
+export const heavySlots = (c: Citizen, items: Record<string, number>) =>
+  1 + ((ownItems(c)[RIOT_SHIELD] ?? 0) > 0 && !((items[RIOT_SHIELD] ?? 0) > 0) ? 1 : 0);
+
+/** Kinds of bag held more than once among `items` (impossible in game). */
+const doubleBags = (items: Record<string, number>) => {
+  const kinds = new Map<number, number>();
+  for (const [id, n] of Object.entries(items)) {
+    const bag = n > 0 ? ITEMS.get(id)?.bag : undefined;
+    if (bag) kinds.set(bag.type, (kinds.get(bag.type) ?? 0) + n);
+  }
+  return [...kinds.values()].some((n) => n > 1);
+};
+
+/** Why a watcher cannot take one more of this item (null = fine). Like the game: a bag only helps once picked up. */
+export function canCarry(items: Record<string, number>, it: ItemProto, c: Citizen): 'refuse_heavy' | 'refuse_bag' | 'refuse_slots' | null {
+  const heavy = Object.entries(items).reduce((a, [id, n]) => a + (n > 0 && ITEMS.get(id)?.heavy ? n : 0), 0);
+  if (it.heavy && heavy >= heavySlots(c, items)) return 'refuse_heavy';
+  if (it.bag && Object.entries(items).some(([id, n]) => n > 0 && ITEMS.get(id)?.bag?.type === it.bag!.type)) return 'refuse_bag';
+  if (bankable(it.id) && usedSlots(items) >= carrySlots(c, items)) return 'refuse_slots';
   return null;
+}
+
+/**
+ * Room on a day's watch for what the day draws: each watcher's rucksack (4 + Eifer), plus the bags drawn (one of
+ * each kind per watcher, the biggest first); every item drawn takes a slot, bags included. One heavy item per watcher,
+ * two for a guardian who lowered the riot shield.
+ */
+export function drawRoom(watch: Watcher[], citizens: Citizen[], draw: Record<string, number>) {
+  const byId = new Map(citizens.map((c) => [c.id, c]));
+  const people = watch.map((w) => byId.get(w.citizenId)).filter((c): c is Citizen => !!c);
+  let slots = people.reduce((a, c) => a + BASE_SLOTS + eiferSlots(c), 0);
+  const bags = new Map<number, number[]>();
+  let used = 0, heavy = 0;
+  for (const [id, n] of Object.entries(draw)) {
+    const it = ITEMS.get(id);
+    if (!it || n <= 0) continue;
+    used += n;
+    if (it.heavy) heavy += n;
+    if (it.bag) bags.set(it.bag.type, [...(bags.get(it.bag.type) ?? []), ...Array<number>(n).fill(it.bag.slots)]);
+  }
+  for (const list of bags.values()) slots += list.sort((a, b) => b - a).slice(0, people.length).reduce((a, n) => a + n, 0);
+  const heavyMax = watch.reduce((a, w) => { const c = byId.get(w.citizenId); return a + (c ? heavySlots(c, w.items) : 0); }, 0);
+  return { used, slots, heavy, heavyMax };
+}
+
+/** A move to make room for a heavy item: from a watcher to another one, or back to the day's stock (`to` null). */
+export type HeavyMove = { itemId: string; from: string; to: string | null };
+
+/**
+ * Makes a heavy slot for `it` on the watcher `citizenId` of a day's view who has none left. Their least useful heavy
+ * item goes to another watcher of the day who can carry it; if nobody can, the day's least useful heavy item (theirs
+ * or another watcher's) goes back to the day's stock, and if it was another watcher's, theirs takes its place.
+ * Least useful: the smallest survival bonus, then the smallest defense. [] when there is room already, null when it
+ * cannot work (e.g. the rucksack would still be too full). `without`: an item that leaves a watcher first (the one
+ * being moved), so its slot counts as free.
+ */
+export function heavyRoom(plan: Plan, citizenId: string, it: ItemProto, without?: { citizenId: string; itemId: string }): HeavyMove[] | null {
+  const { town } = plan;
+  const byId = new Map(plan.citizens.map((c) => [c.id, c]));
+  const minus = (items: Record<string, number>, id: string) => ({ ...items, [id]: Math.max(0, (items[id] ?? 0) - 1) });
+  const watch = plan.watch.filter((w) => byId.has(w.citizenId))
+    .map((w) => ({ id: w.citizenId, c: byId.get(w.citizenId)!, items: w.citizenId === without?.citizenId ? minus(w.items, without.itemId) : { ...w.items } }));
+  const target = watch.find((w) => w.id === citizenId);
+  if (!target) return null;
+  const why = canCarry(target.items, it, target.c);
+  if (why !== 'refuse_heavy') return why ? null : [];
+  const worse = (a: ItemProto, b: ItemProto) => a.survival - b.survival || itemDefense(a, town) - itemDefense(b, town);
+  const heavies = (items: Record<string, number>) => Object.entries(items)
+    .filter(([id, n]) => n > 0 && bankable(id) && ITEMS.get(id)?.heavy).map(([id]) => ITEMS.get(id)!).sort(worse);
+  const x = heavies(target.items)[0];
+  if (!x || canCarry(minus(target.items, x.id), it, target.c)) return null;
+  // someone else on the watch that day takes it
+  const other = watch.find((w) => w !== target && canCarry(w.items, x, w.c) === null);
+  if (other) return [{ itemId: x.id, from: target.id, to: other.id }];
+  // nobody can: the day's least useful heavy item goes back to the stock
+  let worst = { w: target, it: x };
+  for (const w of watch) if (w !== target) for (const h of heavies(w.items)) if (worse(h, worst.it) < 0) worst = { w, it: h };
+  if (worst.w === target || canCarry(minus(worst.w.items, worst.it.id), x, worst.w.c)) return [{ itemId: x.id, from: target.id, to: null }];
+  return [{ itemId: worst.it.id, from: worst.w.id, to: null }, { itemId: x.id, from: target.id, to: worst.w.id }];
 }
 
 // ---------- auto-fill ----------
@@ -359,20 +477,28 @@ export function autoFill(plan: Plan): Watcher[] {
   const survItems = items.filter((x) => x.it.survival > 0).sort((a, b) => b.it.survival - a.it.survival);
 
   const watch: Watcher[] = [];
+  // only what the watchers carry: the items not handed out yet would count otherwise, and stop the fill too early
   const total = () => {
-    const tmp: Plan = { ...plan, watch };
+    const tmp: Plan = { ...plan, watch, view: undefined };
     return computeWatch(tmp).total;
   };
   const take = (id: string) => { pool[id] = (pool[id] ?? 0) - 1; };
-  const slots = new Map(plan.citizens.map((c) => [c.id, carrySlots(c)]));
-  const carry = (w: Watcher, it: ItemProto) => canCarry(w.items, it, slots.get(w.citizenId) ?? 4) === null;
+  const byId = new Map(plan.citizens.map((c) => [c.id, c]));
+  const carry = (w: Watcher, it: ItemProto) => canCarry(w.items, it, byId.get(w.citizenId)!) === null;
   const give = (w: Watcher, it: ItemProto) => { w.items[it.id] = (w.items[it.id] ?? 0) + 1; take(it.id); };
+  // bags without defense, biggest first (light ones before the Caddie, which takes the heavy slot): taken when the
+  // defense items left are more than the watcher has room for
+  const bags = items.filter((x) => x.it.bag && x.d <= 0).sort((a, b) => b.it.bag!.slots - a.it.bag!.slots || Number(a.it.heavy) - Number(b.it.heavy));
+  const defLeft = () => defItems.reduce((a, { it }) => a + Math.max(0, pool[it.id] ?? 0), 0);
 
   for (const { c } of candidates) {
     if (need > 0 && total() >= need) break;
     if (watch.length >= cap) break;
     const w: Watcher = { citizenId: c.id, items: ownItems(c) };
     watch.push(w);
+    for (const { it } of bags) {
+      if ((pool[it.id] ?? 0) > 0 && defLeft() > carrySlots(c, w.items) - usedSlots(w.items) && carry(w, it)) give(w, it);
+    }
     // best defense items this watcher can carry
     for (const { it } of defItems) {
       while ((pool[it.id] ?? 0) > 0 && carry(w, it)) give(w, it);
@@ -390,6 +516,71 @@ export function autoFill(plan: Plan): Watcher[] {
       give(target.w, it);
     }
   }
+  return watch;
+}
+
+/**
+ * Hands out what a day's view drew but nobody carries yet, to that day's watchers, within what each can carry. Light
+ * bags first (to whoever has the least room: a bag gives more than it takes), then heavy items before light ones can
+ * fill the rucksacks (survival ones to the riskiest watcher, the others by defense to whoever has the most room; a
+ * watcher with a free heavy slot but a full rucksack gives back a weaker light item for it), then light survival items
+ * (the riskiest first, one each unless they add up), then the rest by defense to whoever has the most room. What fits
+ * nowhere stays in the day's stock.
+ */
+export function dealOut(plan: Plan): Watcher[] {
+  const { town } = plan;
+  const byId = new Map(plan.citizens.map((c) => [c.id, c]));
+  const watch = plan.watch.filter((w) => byId.has(w.citizenId)).map((w) => ({ citizenId: w.citizenId, items: { ...w.items } }));
+  const pool: Record<string, number> = {};
+  for (const [id, n] of Object.entries(bankLeft({ ...plan, watch }))) if (n > 0 && ITEMS.has(id)) pool[id] = n;
+  const its = Object.keys(pool).map((id) => ITEMS.get(id)!);
+  const of = (w: Watcher) => byId.get(w.citizenId)!;
+  const room = (w: Watcher) => carrySlots(of(w), w.items) - usedSlots(w.items);
+  const death = (w: Watcher) => computeWatcher(of(w), w.items, town).death;
+  const fits = (w: Watcher, it: ItemProto) => canCarry(w.items, it, of(w)) === null;
+  const place = (it: ItemProto, pick: (ws: Watcher[]) => Watcher | undefined, ok: (w: Watcher) => boolean = () => true) => {
+    while ((pool[it.id] ?? 0) > 0) {
+      const w = pick(watch.filter((x) => ok(x) && fits(x, it)));
+      if (!w) return;
+      w.items[it.id] = (w.items[it.id] ?? 0) + 1;
+      pool[it.id] -= 1;
+    }
+  };
+  const def = (it: ItemProto) => itemDefense(it, town);
+  const most = (f: (w: Watcher) => number) => (ws: Watcher[]) => [...ws].sort((a, b) => f(b) - f(a))[0];
+  // bags first: they make room for the rest
+  for (const it of its.filter((x) => x.bag && !x.heavy).sort((a, b) => b.bag!.slots - a.bag!.slots)) place(it, most((w) => -room(w)));
+  // then heavy items, before light ones fill the rucksacks: survival ones to the most exposed, then by defense
+  const heavies = its.filter((x) => x.heavy).sort((a, b) => b.survival - a.survival || def(b) - def(a));
+  for (const it of heavies) {
+    const pick = it.survival > 0 ? most(death) : most(room);
+    place(it, pick);
+    // a free heavy slot behind a full rucksack: a light item (no bag, no survival) goes back to the pool, to another
+    // watcher's free slot later on, or to the stock if it is weaker than the heavy item
+    while ((pool[it.id] ?? 0) > 0) {
+      const spare = (w: Watcher) => watch.some((x) => x !== w && room(x) > 0);
+      const weakest = (w: Watcher) => Object.keys(w.items).map((id) => ITEMS.get(id)!)
+        .filter((x) => x && bankable(x.id) && !x.heavy && !x.bag && x.survival <= 0 && w.items[x.id] > 0 && (spare(w) || def(x) < def(it)))
+        .sort((a, b) => def(a) - def(b))[0];
+      const w = pick(watch.filter((x) => weakest(x) && canCarry(x.items, it, of(x)) === 'refuse_slots'));
+      if (!w) break;
+      const out = weakest(w)!;
+      w.items[out.id] -= 1;
+      if (!w.items[out.id]) delete w.items[out.id];
+      pool[out.id] = (pool[out.id] ?? 0) + 1;
+      if (!its.includes(out)) its.push(out);
+      const before = pool[it.id];
+      place(it, (ws) => ws.find((x) => x === w));
+      if (pool[it.id] === before) break; // cannot happen (a slot was freed), but never loop
+    }
+  }
+  // light survival items to the most exposed, one each unless they stack
+  for (const it of its.filter((x) => !x.heavy && x.survival > 0).sort((a, b) => b.survival - a.survival)) {
+    place(it, most(death), (w) => it.stack || !w.items[it.id]);
+  }
+  // the rest by defense, to whoever has the most room
+  const rest = its.filter((x) => !x.heavy && !x.bag && x.survival <= 0).sort((a, b) => def(b) - def(a));
+  for (const it of rest) place(it, most(room));
   return watch;
 }
 
@@ -661,7 +852,7 @@ export const spentOnWatch = (it: ItemProto) => it.fate === 'used' || it.fate ===
 
 /** Key of how an item behaves on the watch: items with the same key (cat, rat…) are interchangeable. */
 export function watchKey(it: ItemProto): string {
-  return JSON.stringify([it.def, it.survival, it.heavy, it.stack, it.essential, it.fate, it.reload?.uses ?? '', [...it.cats].sort()]);
+  return JSON.stringify([it.def, it.survival, it.heavy, it.stack, it.essential, it.fate, it.reload?.uses ?? '', [...it.cats].sort(), it.bag?.type ?? 0, it.bag?.slots ?? 0]);
 }
 
 /**

@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, carrySlots, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
-import { reducer, transferStatus, type Action } from '../state';
+import { giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
 import { Bank } from './Bank';
 import { Consumables } from './Consumables';
@@ -173,7 +173,8 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
       </div>
       <div className="tile">
         <div className="lbl"><Icon name="small_def" />{t('sumWatch')}</div>
-        <div className="val">{totals.total}{ghost(totals.total, preview?.total)}{totals.scale > 1 && <small>({totals.raw} ×{String(totals.scale).replace('.', lang === 'fr' ? ',' : '.')})</small>}</div>
+        <div className="val">{totals.total}{ghost(totals.total, preview?.total)}{totals.scale > 1 && <small>({totals.raw} ×{String(totals.scale).replace('.', lang === 'fr' ? ',' : '.')})</small>}
+          {totals.undealt > 0 && <small>{t('watchUndealt', { n: totals.undealt })}</small>}</div>
       </div>
       <div className="tile">
         <div className="lbl">{t('sumCoverage')}</div>
@@ -287,14 +288,17 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       if (p.from.kind === 'watcher') return { refuse: 'refuse_own' };
       const own = personalRefusal(c, w.items, p.itemId);
       if (own) return { refuse: own };
-      const why = canCarry(w.items, it, carrySlots(c));
+      const why = canCarry(w.items, it, c);
       return why ? { refuse: why } : { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } };
     }
     // from the day's stock, or (none left there) from what the bank can spare that day
     const spare = plan.view?.reserve[p.itemId] ?? 0;
     if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };
     if (p.from.kind === 'city' && spare <= 0) return { refuse: 'refuse_noSpare' };
-    const why = canCarry(w.items, it, carrySlots(c));
+    const why = canCarry(w.items, it, c);
+    // a heavy survival item: room is made (their heavy item goes to someone else, or the least useful one goes back)
+    const room = why === 'refuse_heavy' && it.survival > 0 ? giveHeavy(plan, p.itemId, p.from, c.id) : null;
+    if (room) return room;
     if (why) return { refuse: why };
     return { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'watcher', citizenId: c.id } };
   });

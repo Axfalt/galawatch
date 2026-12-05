@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
+import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -18,6 +18,8 @@ export type Action =
   | { type: 'removeStatus'; citizenId: string; status: string }
   | { type: 'setBank'; itemId: string; count: number }
   | { type: 'autoFill' }
+  /** hands out what the day drew but nobody carries yet (a day action) */
+  | { type: 'dealOut' }
   | { type: 'clearWatch' }
   | { type: 'toggleSeason'; citizenId: string; day: number; on: boolean }
   | { type: 'seasonRange'; from: number; to: number }
@@ -48,7 +50,7 @@ export type Action =
  * Actions that change a day's watch or stock (tonight included): they are played on the day's view (planForDay:
  * `bank` = the day's stock) and written back.
  */
-const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'clearWatch', 'draw']);
+const DAY_ACTIONS = new Set<Action['type']>(['addWatcher', 'removeWatcher', 'moveItem', 'autoFill', 'dealOut', 'clearWatch', 'draw']);
 
 function onDay(plan: Plan, day: number, a: Action): Plan {
   if (plan.view) return reducer(plan, a); // already a day's view (e.g. a drop preview)
@@ -64,6 +66,26 @@ function onDay(plan: Plan, day: number, a: Action): Plan {
   // statuses of a later day are projected from tonight's; only survival statuses (drunk, guard dog…) are planned
   if (a.type === 'addStatus' || a.type === 'removeStatus') return planStatus(plan, day, a);
   return reducer(plan, a); // bank, stock, citizens: shared by every day
+}
+
+/**
+ * Gives a heavy item to a watcher of a day's view who has no heavy slot left, making room first (heavyRoom): their
+ * heavy item goes to another watcher, or the day's least useful one goes back to the stock. null if it cannot work.
+ * An item taken from another watcher goes back to the day's stock first, so that watcher's slot is free too.
+ */
+export function giveHeavy(view: Plan, itemId: string, from: Where, citizenId: string): Action | null {
+  const it = ITEMS.get(itemId);
+  if (!it) return null;
+  const moves = heavyRoom(view, citizenId, it, from.kind === 'watcher' ? { citizenId: from.citizenId, itemId } : undefined);
+  if (!moves) return null;
+  const to: Where = { kind: 'watcher', citizenId };
+  const make = moves.map((m): Action => ({
+    type: 'moveItem', itemId: m.itemId, from: { kind: 'watcher', citizenId: m.from }, to: m.to ? { kind: 'watcher', citizenId: m.to } : { kind: 'bank' },
+  }));
+  const actions: Action[] = from.kind === 'watcher'
+    ? [{ type: 'moveItem', itemId, from, to: { kind: 'bank' } }, ...make, { type: 'moveItem', itemId, from: { kind: 'bank' }, to }]
+    : [...make, { type: 'moveItem', itemId, from, to }];
+  return { type: 'batch', actions };
 }
 
 /** Passes a status from one citizen to another. */
@@ -316,6 +338,8 @@ export function reducer(plan: Plan, a: Action): Plan {
       if (!bank[a.itemId]) delete bank[a.itemId];
       return { ...plan, bank };
     }
+    case 'dealOut':
+      return plan.view ? { ...plan, watch: dealOut(plan) } : plan;
     case 'autoFill': {
       // the day's stock first, then what the town can spare (drawn for the day)
       const pool = { ...plan.bank };
@@ -501,7 +525,7 @@ export function normalize(p: unknown): Plan | null {
     pastWatches: Number(c.pastWatches) || 0, baths: Number(c.baths) || 0,
     statuses: withGhoul(c, Array.isArray(c.statuses) ? c.statuses.map(String) : []), strategy: Number.isFinite(c.strategy) ? Number(c.strategy) : -1,
     enduring: Number.isFinite(c.enduring) ? Number(c.enduring) : -1,
-    proLegacy: !!c.proLegacy, away: !!c.away, slots: Number.isFinite(c.slots) ? Number(c.slots) : 4,
+    proLegacy: !!c.proLegacy, away: !!c.away,
   }));
   const ids = new Set(citizens.map((c) => c.id));
   const bank: Record<string, number> = {};
