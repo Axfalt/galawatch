@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Label, Lang } from './data/game';
 import { LangContext, makeT, useI18n, type Key } from './i18n';
 import { DndProvider, lockable, useDnd } from './dnd';
@@ -222,6 +222,16 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   const [editCitizen, setEditCitizen] = useState<string | null | undefined>(undefined);
   const [bankEdit, setBankEdit] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const barRef = useRef<HTMLElement>(null);
+  // the blocks pinned under the menu bar sit at its real height (it wraps to several lines on a phone)
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--bar-h', `${bar.offsetHeight}px`));
+    ro.observe(bar);
+    return () => { ro.disconnect(); root.style.removeProperty('--bar-h'); };
+  }, []);
   useEffect(() => {
     document.title = `${t('appTitle')} — ${plan.town.name || t('appSub')}`;
   }, [plan.town.name, t]);
@@ -259,7 +269,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             {bar}
           </div>
         </header>
-        <nav className="gw-bar" aria-label="Sections">
+        <nav ref={barRef} className="gw-bar" aria-label="Sections">
           {tabs.map(([id, label]) => (
             <button key={id} type="button" className="gw-tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
           ))}
