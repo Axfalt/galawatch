@@ -6,6 +6,7 @@ import type { TownFile } from './engine/types';
 import { emptyPlan, encodeFile, fileOf, loadLocal, saveLocal, usePlan, type Action } from './state';
 import { SEASON_MAX_DAYS, currentDay, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
+import { applyLive, type LiveTown } from './live';
 import { WatchView } from './components/WatchView';
 import { BankEditor } from './components/Bank';
 import { Breakdown } from './components/Breakdown';
@@ -100,7 +101,7 @@ function AccountPlanner({ account, onLogin, onLogout, lang, setLang }: {
   );
   return (
     <Planner key={`${townKey}:${generation}`} init={() => loaded.file} save={town.save} bar={bar} notice={notice} lang={lang} setLang={setLang}
-      api={!!account.live && !account.live.error && townKey === String(account.live.mapId)} />
+      live={account.live && !account.live.error && townKey === String(account.live.mapId) ? account.live : undefined} />
   );
 }
 
@@ -188,10 +189,10 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
 }
 
 /** The planner on one town file; `init`/`save` say where it comes from and goes to. */
-function Planner({ init, save, bar, notice, lang, setLang, api = false }: {
+function Planner({ init, save, bar, notice, lang, setLang, live }: {
   init: () => TownFile; save: (f: TownFile) => void; bar?: ReactNode; notice?: ReactNode; lang: Lang; setLang: (l: Lang) => void;
-  /** the town is synced from MyHordes: the game gives the current day */
-  api?: boolean;
+  /** the town is synced from MyHordes (the game gives the current day): what the game said at the last login */
+  live?: LiveTown;
 }) {
   const [plan, dispatch, file] = usePlan(init, save);
   // day shown on the watch tab: the current day unless another one is picked (the plan's start day, or a later day
@@ -204,12 +205,12 @@ function Planner({ init, save, bar, notice, lang, setLang, api = false }: {
   const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
     <DndProvider dispatch={viewDispatch}>
-      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} api={api} />
+      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} live={live} />
     </DndProvider>
   );
 }
 
-function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice, api }: {
+function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice, live }: {
   plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
   /** the town and all its plans de veille */
   file: TownFile;
@@ -219,7 +220,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   /** account controls at the top right (login button, or who is logged in and their towns) */
   bar?: ReactNode;
   notice?: ReactNode;
-  api: boolean;
+  live?: LiveTown;
 }) {
   const { t } = useI18n();
   const { payload, picked, locked, end } = useDnd();
@@ -258,6 +259,15 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     }
   }, [file, t]);
 
+  // start over: everything erased (all the plans de veille too); synced with MyHordes, the town is then rebuilt from
+  // the game's data at the last login, as a town never saved starts
+  const startOver = () => {
+    if (!confirm(live ? t('startOverLiveConfirm', { day: live.day }) : t('resetConfirm'))) return;
+    const blank = fileOf(emptyPlan());
+    dispatch({ type: 'loadFile', file: live ? applyLive(blank, live) : blank });
+    setDay(null);
+  };
+
   // another day than the current one: the tab says which
   const other = day !== currentDay(plan);
   // the watch plan comes first: it is the home page
@@ -285,6 +295,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => viewDispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
           )}
           <button type="button" className="gw-btn" onClick={share}>{t('share')}</button>
+          <button type="button" className="gw-btn danger" title={live ? t('startOverLiveTitle') : t('startOverTitle')} onClick={startOver}>{t('startOver')}</button>
           <span className="lang" role="group" aria-label={t('langSwitch')}>
             <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
@@ -295,12 +306,12 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
           {tab === 'watch' && (
             <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} current={currentDay(plan)} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
           )}
-          {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} api={api} />}
+          {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} api={!!live} />}
           {tab === 'town' && (
             <TownView
               plan={plan}
               dispatch={dispatch}
-              onReset={() => { if (confirm(t('resetConfirm'))) dispatch({ type: 'load', plan: emptyPlan() }); }}
+              onReset={startOver}
               onDemo={() => { if (confirm(t('resetConfirm'))) dispatch({ type: 'load', plan: demoPlan() }); }}
             />
           )}
