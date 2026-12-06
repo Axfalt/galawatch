@@ -3,7 +3,7 @@ import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
   BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
-  reserveAt, seasonDays, statusRefusal, watchKey, type DayState, type SeasonCell,
+  reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
@@ -94,7 +94,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
         {!api && <CurrentDay plan={plan} dispatch={dispatch} />}
         <PlanBar file={file} days={days} dispatch={dispatch} />
         {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
-        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={plan} /></div>
+        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={plan} states /></div>
         <SortBar sort={sort} setSort={setSort} />
         <div className="season-wrap" ref={wrapRef}>
           <table className="season">
@@ -289,7 +289,8 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     // from another watcher (a cell icon): to someone else, the same day
     const fromWho = p.kind === 'status' ? (p.from === 'palette' ? null : p.from.citizenId) : p.from.kind === 'watcher' ? p.from.citizenId : null;
     if (fromWho !== null && p.day === d && fromWho === c.id) return null;
-    if (!cell.watching) return { refuse: 'refuse_rest' };
+    // a state (hooked, hangover, ghoul) is not taken for the watch: a resting citizen can get it too
+    if (!cell.watching && !(p.kind === 'status' && STATE_STATUSES.includes(p.status))) return { refuse: 'refuse_rest' };
     if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
       const why = statusRefusal(cell.statuses, p.status, c.profession);
@@ -343,39 +344,39 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
       {cell.watching
         ? <>{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}{cell.statuses.includes('hungover') && <span className="cell-items"><Hangover /></span>}</>}
+        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s))} /></>}
     </td>
   );
 }
 
 /**
  * What changes a watcher's death chance that day, as icons (like the letter codes of a spreadsheet plan): the
- * statuses and items that lower it (framed in green), then the hangover and the items that raise it (framed in red).
+ * statuses and items that lower it (framed in green), then the hangover / hooked state and the items that raise it
+ * (framed in red). On a resting citizen's cell, only the states (hooked, hangover, ghoul).
  * Other items carried are left out. Each can be dragged to another watcher that day, or back to the survival block
  * to take it away.
  */
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
   const { t, L } = useI18n();
   const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
-  const hangover = statuses.includes('hungover');
+  // the states that raise it (hangover, hooked)
+  const bad = STATE_STATUSES.filter((id) => statuses.includes(id)).map((id) => STATUSES.get(id)!).filter((s) => s.death > 0);
   const list = Object.entries(items).filter(([id, n]) => n > 0 && (ITEMS.get(id)?.survival ?? 0) !== 0)
     .map(([id, n]) => ({ it: ITEMS.get(id)!, n }))
     .sort((a, b) => b.it.survival * b.n - a.it.survival * a.n);
-  if (!good.length && !list.length && !hangover) return null;
+  if (!good.length && !list.length && !bad.length) return null;
   const pct = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`;
   const tip = [
-    ...good.map((s) => `${L(s.label)} (${pct(s.death)})`),
-    ...(hangover ? [`${L(STATUSES.get('hungover')!.label)} (${pct(STATUSES.get('hungover')!.death)})`] : []),
+    ...[...good, ...bad].map((s) => `${L(s.label)} (${pct(s.death)})`),
     ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''} (${pct(-it.survival * (it.stack ? n : 1))})`),
   ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (
     <span className="cell-items" title={tip}>
-      {good.map((s) => (
-        <CellIcon key={s.id} className="surv" payload={{ kind: 'status', status: s.id, from: { citizenId }, day }}>
+      {[...good, ...bad].map((s) => (
+        <CellIcon key={s.id} className={s.death < 0 ? 'surv' : 'bad'} payload={{ kind: 'status', status: s.id, from: { citizenId }, day }}>
           <img src={img.status(s.id)} alt={L(s.label)} />
         </CellIcon>
       ))}
-      {hangover && <Hangover />}
       {list.map(({ it, n }) => (
         <CellIcon key={it.id} className={it.survival > 0 ? 'surv' : 'worse'} payload={{ kind: 'item', itemId: it.id, from: { kind: 'watcher', citizenId }, day }}>
           <img src={img.item(it)} alt={L(it.label)} />{n > 1 && <small>{n}</small>}
@@ -383,14 +384,6 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
       ))}
     </span>
   );
-}
-
-/** The hangover the day after being drunk: no alcohol that day, a higher death chance. */
-function Hangover() {
-  const { L } = useI18n();
-  const s = STATUSES.get('hungover')!;
-  const label = `${L(s.label)} (+${s.death} %)`;
-  return <span className="bad" title={label}><img src={img.status(s.id)} alt={label} /></span>;
 }
 
 /**

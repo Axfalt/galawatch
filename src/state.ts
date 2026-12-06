@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
+import { ITEMS, RESOURCES, STATUSES } from './data/game';
+import { BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -95,20 +95,37 @@ export const transferStatus = (from: string, to: string, status: string): Action
   type: 'batch', actions: [{ type: 'removeStatus', citizenId: from, status }, { type: 'addStatus', citizenId: to, status }],
 });
 
-/** Plans (or unplans) a survival status for a citizen on a later day. */
+/**
+ * Gives or takes away a status on a later day (dayStatus): a survival status or a state (PLAN_STATUSES) is given that
+ * day; any status the day has (planned or projected: the hangover after a drunk night…) can be taken away ("-" + id).
+ */
 function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStatus' | 'removeStatus' }>): Plan {
+  const c = plan.citizens.find((x) => x.id === a.citizenId);
+  if (!c) return plan;
   const cur = plan.dayStatus?.[day]?.[a.citizenId] ?? [];
-  let next: string[];
+  const has = (p: Plan) => projectCitizen(p, c, day).statuses.includes(a.status);
+  const write = (list: string[]) => withDayStatus(plan, day, a.citizenId, list);
   if (a.type === 'removeStatus') {
-    if (!cur.includes(a.status)) return plan;
-    next = cur.filter((s) => s !== a.status);
-  } else {
-    const c = plan.citizens.find((x) => x.id === a.citizenId);
-    if (!c || !SURVIVAL_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status, c.profession)) return plan;
-    next = addStatus(cur, a.status) ?? cur;
+    if (!cur.includes(a.status) && !has(plan)) return plan;
+    const next = cur.filter((s) => s !== a.status);
+    // still there without what was planned (projected from the day before): taken away that day
+    return has(write(next)) ? write([...next.filter((s) => s !== `-${a.status}`), `-${a.status}`]) : write(next);
   }
-  const forDay = { ...plan.dayStatus?.[day], [a.citizenId]: next };
-  if (!next.length) delete forDay[a.citizenId];
+  // given back after being taken away that day
+  if (cur.includes(`-${a.status}`)) {
+    const back = write(cur.filter((s) => s !== `-${a.status}`));
+    if (has(back)) return back;
+    plan = back;
+  }
+  if (!PLAN_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status, c.profession)) return plan;
+  const now = plan.dayStatus?.[day]?.[a.citizenId] ?? [];
+  // a status that cannot coexist with the new one goes (the hangover replaces drunk, the doped dog the other one)
+  return withDayStatus(plan, day, a.citizenId, addStatus(now, a.status) ?? now);
+}
+
+function withDayStatus(plan: Plan, day: number, citizenId: string, next: string[]): Plan {
+  const forDay = { ...plan.dayStatus?.[day], [citizenId]: next };
+  if (!next.length) delete forDay[citizenId];
   const dayStatus: Record<string, Record<string, string[]>> = { ...plan.dayStatus, [day]: forDay };
   if (!Object.keys(forDay).length) delete dayStatus[day];
   return { ...plan, dayStatus };
@@ -554,7 +571,8 @@ export function normalize(p: unknown): Plan | null {
       })),
     dayStatus: Object.fromEntries(Object.entries(o.dayStatus ?? {}).filter(([d]) => Number.isFinite(Number(d))).map(([d, m]) => [d,
       Object.fromEntries(Object.entries(m ?? {}).filter(([id, l]) => ids.has(id) && Array.isArray(l))
-        .map(([id, l]) => [id, (l as unknown[]).filter((s): s is string => typeof s === 'string' && SURVIVAL_STATUSES.includes(s))]))])),
+        .map(([id, l]) => [id, (l as unknown[]).filter((s): s is string => typeof s === 'string'
+          && (PLAN_STATUSES.includes(s) || (s.startsWith('-') && STATUSES.has(s.slice(1)))))]))])),
     builds: Object.fromEntries(Object.entries(o.builds ?? {}).filter(([k, d]) => BUILD_STEP.has(k) && Number.isFinite(Number(d))).map(([k, d]) => [k, Number(d)])),
     season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
     stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),

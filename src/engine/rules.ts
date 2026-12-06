@@ -319,6 +319,13 @@ const EXCLUSIVE: string[][] = [['drunk', 'hungover'], ['thirst1', 'thirst2'], ['
 /** Statuses that lower the death chance on the watch: they can be planned on later days. */
 // (a ghoul is born, not given: Goule stays with the other statuses)
 export const SURVIVAL_STATUSES = [...STATUSES.values()].filter((s) => s.death < 0 && s.id !== 'ghoul').map((s) => s.id);
+/**
+ * States the plan can give on a later day whether the citizen watches or not (hooked, hangover, ghoul): from that day
+ * on for the lasting ones, that day only for the hangover.
+ */
+export const STATE_STATUSES = ['hungover', 'addict', 'ghoul'];
+/** What a later day of the plan can give (dayStatus); any status can be taken away there ("-" + id). */
+export const PLAN_STATUSES = [...SURVIVAL_STATUSES, ...STATE_STATUSES];
 
 /** The guard dog (and its doped version): only a tamer has one. */
 export const tamerOnly = (s: string) => s === 'tamer_guard_1' || s === 'tamer_guard_2';
@@ -626,15 +633,27 @@ function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, 
   let past = c.pastWatches;
   let statuses = c.statuses;
   for (let d = today; d <= last; d++) {
-    // baths and being outside are only known for tonight
-    // later days: projected statuses plus the survival statuses planned that day
-    if (d > today) for (const s of plan.dayStatus?.[d]?.[c.id] ?? []) if (!statusRefusal(statuses, s, c.profession)) statuses = addStatus(statuses, s)!;
-    const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
     const watching = planned.has(d);
+    // baths and being outside are only known for tonight
+    // later days: projected statuses, less the ones taken away that day, plus the ones given that day (the survival
+    // statuses are taken for the watch: only on a day the citizen watches)
+    if (d > today) statuses = applyPlanned(statuses, plan.dayStatus?.[d]?.[c.id] ?? [], c.profession, watching);
+    const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
     visit(d, cc, watching);
     if (watching) past++;
-    statuses = nextDayStatuses(cc);
+    // drinking is for the watch: a citizen who does not watch that night wakes up without the hangover
+    statuses = nextDayStatuses(watching ? cc : { ...cc, statuses: cc.statuses.filter((s) => s !== 'drunk') });
   }
+}
+
+/** A day's planned changes (dayStatus) on the statuses projected for it: removals ("-x") first, then additions. */
+function applyPlanned(statuses: string[], planned: string[], profession: string, watching: boolean): string[] {
+  let out = statuses.filter((s) => !planned.includes(`-${s}`));
+  for (const s of planned) {
+    if (s.startsWith('-') || (!watching && !STATE_STATUSES.includes(s))) continue;
+    if (!statusRefusal(out, s, profession)) out = addStatus(out, s)!;
+  }
+  return out;
 }
 
 export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCell[] {
