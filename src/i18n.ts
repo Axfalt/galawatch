@@ -337,6 +337,8 @@ const fr = {
   rest: 'repos',
   // misc
   langSwitch: 'Langue',
+  tonightTown: 'La ville ce soir',
+  tonightSynced: 'Le jour donné par MyHordes à la dernière connexion',
   modeSwitch: 'Mode',
   modeSimple: 'Simple',
   modeAdvanced: 'Avancé',
@@ -703,6 +705,8 @@ const en: Record<Key, string> = {
   plannedWatches: 'Planned watches',
   rest: 'rest',
   langSwitch: 'Language',
+  tonightTown: 'Tonight’s town',
+  tonightSynced: 'The day MyHordes gave at the last login',
   modeSwitch: 'Mode',
   modeSimple: 'Simple',
   modeAdvanced: 'Advanced',

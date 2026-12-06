@@ -210,7 +210,8 @@ function Planner({ init, save, bar, notice, lang, setLang, mode, setMode, live }
   // of the season plan, projected)
   const [watchDay, setWatchDay] = useState<number | null>(null);
   const today = plan.town.day;
-  const wanted = watchDay ?? currentDay(plan);
+  // simple mode: tonight only
+  const wanted = mode === 'simple' ? today : watchDay ?? currentDay(plan);
   const day = wanted > today ? Math.min(wanted, today + SEASON_MAX_DAYS - 1) : today;
   const view = useMemo(() => planForDay(plan, day), [plan, day]);
   const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
@@ -248,7 +249,10 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
 }) {
   const { t } = useI18n();
   const { payload, picked, locked, end } = useDnd();
-  const [tab, setTab] = useState<Tab>('season');
+  const simple = mode === 'simple';
+  const [chosen, setTab] = useState<Tab>('season');
+  // simple mode: tonight's watch only
+  const tab: Tab = simple ? 'watch' : chosen;
   const [details, setDetails] = useState<string | null>(null);
   const [editCitizen, setEditCitizen] = useState<string | null | undefined>(undefined);
   const [bankEdit, setBankEdit] = useState(false);
@@ -295,7 +299,9 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   // another day than the current one: the tab says which
   const other = day !== currentDay(plan);
   // the watch plan comes first: it is the home page
-  const tabs: [Tab, string][] = [['season', t('tabSeason')], ['watch', other ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
+  const tabs: [Tab, string][] = simple
+    ? [['watch', t('tabWatch')]]
+    : [['season', t('tabSeason')], ['watch', other ? t('tabWatchDay', { n: day }) : t('tabWatch')], ['town', t('tabTown')]];
   const openDay = (d: number) => { setDay(d); setTab('watch'); window.scrollTo({ top: 0 }); };
   return (
     <div className="gw-page" onClick={() => picked && !locked && end()}>
@@ -329,7 +335,8 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
         {notice}
         <main className="gw-content">
           {tab === 'watch' && (
-            <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} dispatch={viewDispatch} today={plan.town.day} current={currentDay(plan)} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
+            <WatchView plan={view} planName={file.plans.length > 1 ? file.plans[file.active].name : undefined} simple={simple ? { synced: !!live } : undefined}
+              dispatch={viewDispatch} today={plan.town.day} current={currentDay(plan)} onDay={openDay} onDetails={setDetails} onEditCitizen={setEditCitizen} onEditBank={() => setBankEdit(true)} />
           )}
           {tab === 'season' && <SeasonView plan={plan} file={file} dispatch={dispatch} onOpenDay={openDay} api={!!live} />}
           {tab === 'town' && (

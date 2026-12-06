@@ -9,6 +9,7 @@ import { Icon, StatusChip, riskColor } from './common';
 import { Bank } from './Bank';
 import { Consumables } from './Consumables';
 import { SurvivalBlock } from './Survival';
+import { TonightTown } from './TonightTown';
 
 /** Statuses offered in the palette, in a useful order (wounds are all the same: wound1 stands for them). */
 const PALETTE = ['drunk', 'drugged', 'tamer_guard_1', 'tamer_guard_2', 'immune', 'good_smell', 'hungover', 'addict', 'terror', 'wound1', 'healed', 'infection', 'thirst1', 'thirst2', 'ghoul'];
@@ -26,9 +27,11 @@ interface Props {
   onDay: (day: number) => void;
   /** the plan de veille being edited, when the town has several */
   planName?: string;
+  /** simple mode: tonight only (no day switcher, no scenarios), tonight's town edited here; `synced`: from MyHordes */
+  simple?: { synced: boolean };
 }
 
-export function WatchView({ plan, planName, dispatch, today, current, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
+export function WatchView({ plan, planName, simple, dispatch, today, current, onDay, onDetails, onEditCitizen, onEditBank }: Props) {
   const { t } = useI18n();
   const { over } = useDnd();
   const totals = useMemo(() => computeWatch(plan), [plan]);
@@ -42,8 +45,12 @@ export function WatchView({ plan, planName, dispatch, today, current, onDay, onD
 
   return (
     <>
-      <DayBar day={plan.town.day} today={today} current={current} onDay={onDay} planName={planName} />
-      <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
+      {simple ? <TonightTown plan={plan} dispatch={dispatch} synced={simple.synced} /> : (
+        <>
+          <DayBar day={plan.town.day} today={today} current={current} onDay={onDay} planName={planName} />
+          <ScenarioBar plan={plan} totals={totals} dispatch={dispatch} />
+        </>
+      )}
       <Summary plan={plan} totals={totals} preview={preview} />
       <div className="layout three">
         <div className="main">
