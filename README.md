@@ -33,6 +33,16 @@ not in a cookie, not in the browser.
 
 ## Develop
 
+With [mise](https://mise.jdx.dev) (it installs Node and the npm dependencies first):
+
+```sh
+mise run dev       # the site, http://localhost:5173
+mise run dev:api   # the local API, http://localhost:8787 (see below)
+mise run dev:all   # both together
+```
+
+Or with npm:
+
 ```sh
 npm install
 npm run dev        # http://localhost:5173

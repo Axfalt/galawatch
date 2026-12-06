@@ -13,3 +13,17 @@ outputs = ["node_modules/.package-lock.json"]
 description = "Build the site and upload it to S3 + CloudFront"
 depends = ["install"]
 run = "npm run deploy"
+
+[tasks.dev]
+description = "Start the site with Vite on http://localhost:5173"
+depends = ["install"]
+run = "npm run dev"
+
+[tasks."dev:api"]
+description = "Start the local API on http://localhost:8787 (set MYHORDES_APPKEY for MyHordes logins)"
+depends = ["install"]
+run = "npm run dev:api"
+
+[tasks."dev:all"]
+description = "Start the site and the local API together"
+depends = ["dev", "dev:api"]
