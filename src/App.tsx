@@ -12,7 +12,7 @@ import { Breakdown } from './components/Breakdown';
 import { CitizenEditor } from './components/CitizenEditor';
 import { TownView } from './components/TownView';
 import { SeasonView } from './components/SeasonView';
-import { Modal } from './components/common';
+import { BlockedPopup, Modal } from './components/common';
 import {
   MYHORDES_LOGIN, avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
 } from './account';
@@ -316,6 +316,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
         </div>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
+      <BlockedPopup />
     </div>
   );
 }

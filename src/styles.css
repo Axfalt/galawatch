@@ -344,8 +344,6 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.totals .input.sugg:focus { opacity: 1; }
 .season tbody.totals .left { display: block; color: #fff; padding: 2px 0; border: 1px solid #000; }
 .season tbody.totals small { color: var(--strip-text); }
-.season tbody.stock tr.stock-h th, .season tbody.stock tr.stock-h td { border-top: 2px solid var(--line); padding-top: 8px; font-size: 12px; }
-.season tbody.stock tr.stock-h th { color: var(--warn); font-variant: small-caps; font-size: 13px; }
 .season tbody.stock th.who { font-size: 12px; font-weight: 700; max-width: 170px; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
 .season tbody.stock th.who .nm { overflow: hidden; text-overflow: ellipsis; }
 /* arms rows: the item's name, and under it its survival change and defense (first day shown) */
@@ -368,6 +366,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
 .season tbody.stock th.who small { color: var(--strip-text); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
+/* Consommables: opens with a category header (like Autres objets) after a gap, set apart from the arms rows above, with larger counts */
+.season tbody.cons tr.gap td { height: 10px; padding: 0; }
+.season tbody.cons th.who { font-size: 13px; }
+.season tbody.cons td.st { font-size: 14px; background: rgba(40, 18, 8, .7); border-color: var(--line); }
 /* a large band that opens a section of the plan (Bilan de la veille, Gestion des armes) */
 .season tr.band th {
   text-align: left; padding: 8px 10px; font-size: 20px; font-weight: 900; font-variant: small-caps; color: var(--warn);
@@ -493,6 +495,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .survival .surv-it small { font-size: 11px; font-weight: 800; }
 .survival .surv-it.none { opacity: .35; border-color: #555; cursor: default; }
 
+.blocked-pop {
+  position: fixed; z-index: 70; max-width: 260px; padding: 5px 9px; pointer-events: none;
+  background: #5a160c; border: 1px solid var(--bad); color: #fff; font-size: 12px; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+  animation: blocked-pop .15s ease-out;
+}
+@keyframes blocked-pop { from { opacity: 0; margin-top: 4px; } to { opacity: 1; margin-top: 0; } }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--strip); border: 1px solid var(--strip-text); padding: 8px 14px; z-index: 60; font-weight: 800; }
 .pickbar { position: fixed; bottom: 0; left: 0; right: 0; background: #a5381b; text-align: center; padding: 6px; font-weight: 800; z-index: 40; }
 .pickbar.locked { background: #2f6b5e; }

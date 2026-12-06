@@ -121,9 +121,13 @@ describe('bags and containers', () => {
   it('room on a day: 4 + Eifer per watcher, the bags drawn (one of each kind per watcher), one heavy item each', () => {
     const watch = [{ citizenId: 'a', items: {} }, { citizenId: 'b', items: {} }];
     const citizens = [cit({ id: 'a' }), cit({ id: 'b', profession: 'collec', enduring: 1 })];
-    expect(drawRoom(watch, citizens, {})).toEqual({ used: 0, slots: 10, heavy: 0, heavyMax: 2 });
-    // three bags for two watchers: the two biggest count, all three take a slot
-    expect(drawRoom(watch, citizens, { 'bag_#00': 1, 'bagxl_#00': 1, 'cart_#00': 1 })).toEqual({ used: 3, slots: 16, heavy: 1, heavyMax: 2 });
+    expect(drawRoom(watch, citizens, {})).toEqual({ used: 0, slots: 10, heavy: 0, heavyMax: 2, bagsOver: 0 });
+    // three bags for two watchers: the two biggest count, all three take a slot, one is too many
+    expect(drawRoom(watch, citizens, { 'bag_#00': 1, 'bagxl_#00': 1, 'cart_#00': 1 })).toEqual({ used: 3, slots: 16, heavy: 1, heavyMax: 2, bagsOver: 1 });
+    // a belt is another kind: two bags and two belts fit two watchers, a third belt does not
+    expect(drawRoom(watch, citizens, { 'bag_#00': 2, 'pocket_belt_#00': 2 }).bagsOver).toBe(0);
+    expect(drawRoom(watch, citizens, { 'bag_#00': 2, 'pocket_belt_#00': 3 }).bagsOver).toBe(1);
+    expect(drawRoom([], citizens, { 'pocket_belt_#00': 1 }).bagsOver).toBe(1);
     expect(drawRoom([], citizens, { [cat]: 1 })).toMatchObject({ used: 1, slots: 0 });
   });
   it('auto-fill hands out a bag when the watcher could not carry every defense item otherwise', () => {
