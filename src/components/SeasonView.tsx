@@ -9,7 +9,7 @@ import type { Citizen, Held, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg, showBlocked } from './common';
-import { GroupTitle, ItemStats, SubTitle, groupItems, useHeld } from './Bank';
+import { BankHeld, GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
 import { readChance, readSeasonSort, writeChance, writeSeasonSort, type ChanceMode, type CitizenSort } from '../settings';
 
@@ -647,7 +647,7 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
   const first = cols[0]?.s;
   const total = cols.reduce((n, c) => n + sum(c.s.draw), 0);
   return (
-    <tr className={member ? 'member' : undefined}>
+    <tr className={`arm ${member ? 'member' : ''}`}>
       <th scope="row" className="who" title={items.map((it) => `${L(it.label)} ×${first?.bank[it.id] ?? 0}`).join(', ')}>
         {fold
           ? <button type="button" className="fold-btn" aria-expanded={fold.open} aria-label={`${fold.open ? '▾' : '▸'} ${names.join(', ')}`} onClick={fold.toggle}>{fold.open ? '▾' : '▸'}</button>
@@ -657,21 +657,20 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
             {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
             <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
           </span>
-          {held && <HeldLine held={held} items={items} />}
-          {/* the items of a row behave the same, so the first speaks for all; an unfolded member repeats its row's */}
-          {!member && first && <span className="stats"><ItemStats it={items[0]} town={first.town} /></span>}
+          {/* the items of a row behave the same, so the first speaks for all (an unfolded member would repeat its
+              row's); with MyHordes, what the game's bank holds of them follows */}
+          {((!member && first) || held) && (
+            <span className="stats">
+              {!member && first && <ItemStats it={items[0]} town={first.town} />}
+              {held && <BankHeld held={held} items={items} />}
+            </span>
+          )}
         </span>
       </th>
       {cols.map((c) => <DrawCell key={c.s.day} items={items} col={c} dispatch={dispatch} />)}
       <td className="tot-draw">{total || ''}</td>
     </tr>
   );
-}
-
-/** With MyHordes: what the game's bank really holds of these items (ready, empty, broken), summed over a row's items. */
-function HeldLine({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
-  const { t, lang } = useI18n();
-  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{useHeld(held, items).text}</span>;
 }
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {

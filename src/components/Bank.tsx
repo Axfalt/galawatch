@@ -144,7 +144,7 @@ function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: nu
       <span className="slotimg"><img className="icon" src={img.item(it)} alt="" /></span>
       <span className="nm">{L(it.label)}</span>
       <ItemStats it={it} town={plan.town} />
-      {plan.game?.held && <BankHeld held={plan.game.held} it={it} />}
+      {plan.game?.held && <BankHeld held={plan.game.held} items={[it]} />}
       <span className="left">×{left}</span>
     </div>
   );
@@ -154,7 +154,7 @@ function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: nu
  * With MyHordes: the copies of these items the game's bank really holds (summed), and that count as words:
  * "2 ready · 1 empty · 1 broken" (ready always said when nothing else is).
  */
-export function useHeld(held: Record<string, Held>, items: ItemProto[]) {
+function useHeld(held: Record<string, Held>, items: ItemProto[]) {
   const { t, lang } = useI18n();
   const n = { ready: 0, empty: 0, broken: 0 };
   for (const it of items) {
@@ -170,10 +170,13 @@ export function useHeld(held: Record<string, Held>, items: ItemProto[]) {
   return { ...n, text };
 }
 
-/** Next to an item's defense, with MyHordes: the ready copies in the game's bank, then (+N) the empty or broken ones. */
-function BankHeld({ held, it }: { held: Record<string, Held>; it: ItemProto }) {
+/**
+ * Next to an item's defense, with MyHordes: the ready copies in the game's bank, then (+N) the empty or broken ones,
+ * summed over `items` (a row of the arms table can group several).
+ */
+export function BankHeld({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
   const { t } = useI18n();
-  const h = useHeld(held, [it]);
+  const h = useHeld(held, items);
   const other = h.empty + h.broken;
   return (
     <span className="num held" title={`${t('heldTip')} : ${h.text}`}>
