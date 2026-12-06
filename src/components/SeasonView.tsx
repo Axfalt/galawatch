@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BATH, BUILD_STEP, BUILD_STEPS, heldInBank, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BATH, BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Held, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg, showBlocked } from './common';
-import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
+import { BankHeld, GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
 import { readChance, readSeasonSort, writeChance, writeSeasonSort, type ChanceMode, type CitizenSort } from '../settings';
 
@@ -607,7 +607,13 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       {[...RESOURCES.values()].map((r) => (
         <tr key={r.id}>
           <th scope="row" className="who" title={r.members ? `${L(r.label)} : ${r.members.map((m) => L(m.label)).join(', ')}` : L(r.label)}>
-            <img className="icon" src={img.item(r)} alt="" /> <span className="nm">{L(r.label)}</span>
+            <span className="who-col">
+              <span className="who-line"><img className="icon" src={img.item(r)} alt="" /> <span className="nm">{L(r.label)}</span></span>
+              {/* with MyHordes: what the game's bank really holds (secondary: the days show the plan's stock) */}
+              {plan.game && (
+                <span className="stats"><span className="num held" title={t('heldTip')}>{t('heldBank')} {plan.game.stock[r.id] ?? 0}</span></span>
+              )}
+            </span>
           </th>
           {data.cols.map(({ s }) => {
             const have = s.stock[r.id] ?? 0;
@@ -647,7 +653,7 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
   const first = cols[0]?.s;
   const total = cols.reduce((n, c) => n + sum(c.s.draw), 0);
   return (
-    <tr className={member ? 'member' : undefined}>
+    <tr className={`arm ${member ? 'member' : ''}`}>
       <th scope="row" className="who" title={items.map((it) => `${L(it.label)} ×${first?.bank[it.id] ?? 0}`).join(', ')}>
         {fold
           ? <button type="button" className="fold-btn" aria-expanded={fold.open} aria-label={`${fold.open ? '▾' : '▸'} ${names.join(', ')}`} onClick={fold.toggle}>{fold.open ? '▾' : '▸'}</button>
@@ -657,32 +663,20 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
             {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
             <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
           </span>
-          {held && <HeldLine held={held} items={items} />}
-          {/* the items of a row behave the same, so the first speaks for all; an unfolded member repeats its row's */}
-          {!member && first && <span className="stats"><ItemStats it={items[0]} town={first.town} /></span>}
+          {/* the items of a row behave the same, so the first speaks for all (an unfolded member would repeat its
+              row's); with MyHordes, what the game's bank holds of them follows */}
+          {((!member && first) || held) && (
+            <span className="stats">
+              {!member && first && <ItemStats it={items[0]} town={first.town} />}
+              {held && <BankHeld held={held} items={items} />}
+            </span>
+          )}
         </span>
       </th>
       {cols.map((c) => <DrawCell key={c.s.day} items={items} col={c} dispatch={dispatch} />)}
       <td className="tot-draw">{total || ''}</td>
     </tr>
   );
-}
-
-/** With MyHordes: what the game's bank really holds of these items (ready, empty, broken), summed over a row's items. */
-function HeldLine({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
-  const { t, lang } = useI18n();
-  const n = { ready: 0, empty: 0, broken: 0 };
-  for (const it of items) {
-    const h = heldInBank(held, it);
-    n.ready += h.ready; n.empty += h.empty; n.broken += h.broken;
-  }
-  const word = (k: number, key: 'heldReady' | 'heldEmpty' | 'heldBroken') => `${k} ${t(key)}${lang === 'fr' && k > 1 ? 's' : ''}`;
-  const parts = [
-    ...(n.ready || (!n.empty && !n.broken) ? [word(n.ready, 'heldReady')] : []),
-    ...(n.empty ? [word(n.empty, 'heldEmpty')] : []),
-    ...(n.broken ? [word(n.broken, 'heldBroken')] : []),
-  ];
-  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{parts.join(' · ')}</span>;
 }
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {

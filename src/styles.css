@@ -243,6 +243,8 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .bank-sub .sub-h .note, .reloads .sub-h .note, .reserve .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
 .bank-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: rgba(60, 30, 15, .55); cursor: grab; }
 .bank-row.none { opacity: .45; filter: grayscale(1); cursor: default; }
+/* a thin line between two items of the day's stock or the reserve, to tell the rows apart */
+.gw-bank .bank-row + .bank-row { border-top: 1px solid rgba(179, 124, 74, .35); }
 .reserve { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
 .city-sub { margin-top: 10px; }
 .city-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 2px 8px; }
@@ -266,6 +268,9 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .bank-row .nm { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; font-variant: small-caps; }
 .bank-row .num { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .bank-row .left { min-width: 28px; text-align: right; font-size: 12px; font-weight: 900; }
+/* the game's bank count next to an item's defense: secondary, so small, italic and dimmed */
+.bank-row .num.held, .season tbody.stock th.who .stats .num.held { color: var(--soft); font-size: 11px; font-weight: 400; font-style: italic; font-variant: normal; opacity: .75; }
+.bank-row .num.held small, .season tbody.stock th.who .num.held small { font-size: 10px; margin-left: 1px; color: inherit; }
 .reloads { display: flex; flex-direction: column; gap: 2px; border: 1px solid #efdba8; background: rgba(0, 0, 0, .2); padding: 4px; }
 /* icon | name | −[n]+ | −need → left ; the "enough for N nights" line goes under the name */
 .reload-row {
@@ -372,7 +377,13 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .season tbody.stock tr.member th.who { padding-left: 14px; font-weight: 600; opacity: .85; }
 .season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
 .season tbody.stock th.who small { color: var(--strip-text); }
-.season tbody.stock th.who .held { font-size: 11px; font-weight: 600; font-style: italic; font-variant: normal; color: var(--strip-text); }
+/* a thin line between two items of the arms table */
+.season tbody.stock tr.arm + tr.arm th.who { border-top: 1px solid rgba(179, 124, 74, .35); }
+/* the row under the pointer, or of the focused cell, lights up whole, its name included (short cells stay red, the
+   day picked while handing out keeps its own light) */
+.season tbody.stock tr.arm:is(:hover, :focus-within) th.who { background: var(--row); box-shadow: inset 3px 0 0 var(--warn); }
+.season tbody.stock tr.arm:is(:hover, :focus-within) td.st:not(.short, .pick-hl) { background: rgba(150, 92, 54, .9); }
+.season tbody.stock tr.arm:is(:hover, :focus-within) td.tot-draw { background: rgba(150, 92, 54, .9); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
 /* Consommables: opens with a category header (like Autres objets) after a gap, set apart from the arms rows above, with larger counts */
 .season tbody.cons tr.gap td { height: 10px; padding: 0; }
