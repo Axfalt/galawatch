@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, riskColor } from './common';
@@ -335,8 +335,8 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       {c.statuses.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
           {c.statuses.map((s) => (
-            // later days: only the survival statuses planned that day can be changed (the rest is projected)
-            future && !plan.dayStatus?.[plan.town.day]?.[c.id]?.includes(s)
+            // later days: only what the plan can give (survival statuses, hooked, hangover, ghoul) can be taken away there
+            future && !PLAN_STATUSES.includes(s)
               ? <StatusChip key={s} id={s} />
               : <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
           ))}

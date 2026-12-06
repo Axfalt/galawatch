@@ -510,6 +510,60 @@ describe('survival statuses planned on later days', () => {
     plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'removeStatus', citizenId: 'a', status: 'drunk' } });
     expect(plan.dayStatus).toEqual({});
   });
+
+  const rested = (season: Record<string, number[]>, statuses: string[] = []) => ({
+    version: 1, town: town({ day: 5 }), bank: {}, season, stock: { alcohol: 3 },
+    citizens: [cit({ id: 'a', statuses })], watch: [],
+  } as unknown as Plan);
+  const on = (plan: Plan, day: number, type: 'addStatus' | 'removeStatus', status: string) =>
+    reducer(plan, { type: 'onDay', day, action: { type, citizenId: 'a', status } });
+  const statusesOn = (plan: Plan, day: number) => projectCitizen(plan, plan.citizens[0], day).statuses;
+
+  it('a drunk watcher taken off the watch does not wake up hungover', () => {
+    let plan = on(rested({ a: [6, 7] }), 6, 'addStatus', 'drunk');
+    expect(statusesOn(plan, 7)).toEqual(['hungover']);
+    plan = reducer(plan, { type: 'toggleSeason', citizenId: 'a', day: 6, on: false });
+    expect(statusesOn(plan, 6)).toEqual([]);
+    expect(statusesOn(plan, 7)).toEqual([]);
+    expect(dayStates(plan, 6)[1].used.alcohol).toBeUndefined();
+    // watching again: the planned drink is back
+    plan = reducer(plan, { type: 'toggleSeason', citizenId: 'a', day: 6, on: true });
+    expect(statusesOn(plan, 7)).toEqual(['hungover']);
+    // tonight too: drunk but not watching
+    expect(statusesOn(rested({}, ['drunk']), 6)).toEqual([]);
+    expect(statusesOn({ ...rested({}, ['drunk']), watch: [{ citizenId: 'a', items: {} }] }, 6)).toEqual(['hungover']);
+  });
+
+  it('the hangover can be taken away (then alcohol is allowed again) or given', () => {
+    let plan = on(rested({ a: [6, 7] }), 6, 'addStatus', 'drunk');
+    plan = on(plan, 7, 'removeStatus', 'hungover');
+    expect(plan.dayStatus?.[7]).toEqual({ a: ['-hungover'] });
+    expect(statusesOn(plan, 7)).toEqual([]);
+    plan = on(plan, 7, 'addStatus', 'drunk');
+    expect(statusesOn(plan, 7)).toEqual(['drunk']);
+    // given back: the removal goes, the drink planned that day is replaced by the hangover
+    plan = on(plan, 7, 'addStatus', 'hungover');
+    expect(statusesOn(plan, 7)).toEqual(['hungover']);
+    // on a resting day, and lasting that day only
+    const r = on(rested({}), 6, 'addStatus', 'hungover');
+    expect([statusesOn(r, 6), statusesOn(r, 7)]).toEqual([['hungover'], []]);
+  });
+
+  it('hooked and ghoul are given from a day on, resting or not, and taken away from a day on', () => {
+    let plan = on(rested({}), 6, 'addStatus', 'addict');
+    plan = on(plan, 7, 'addStatus', 'ghoul');
+    expect([5, 6, 7, 9].map((d) => statusesOn(plan, d))).toEqual([[], ['addict'], ['addict', 'ghoul'], ['addict', 'ghoul']]);
+    expect(projectSeason(plan, plan.citizens[0], [6])[0].death).toBe(projectSeason(rested({}), plan.citizens[0], [6])[0].death + 6);
+    plan = on(plan, 8, 'removeStatus', 'addict');
+    expect([7, 8, 9].map((d) => statusesOn(plan, d))).toEqual([['addict', 'ghoul'], ['ghoul'], ['ghoul']]);
+    // tonight's status taken away on a later day
+    const t = on(rested({}, ['addict']), 7, 'removeStatus', 'addict');
+    expect([statusesOn(t, 6), statusesOn(t, 7)]).toEqual([['addict'], []]);
+    // kept through a save
+    const f = normalizeFile({ version: 1, citizens: plan.citizens, bank: {}, watch: [], season: {}, town: plan.town, dayStatus: plan.dayStatus })!;
+    expect(f.base.dayStatus).toBeUndefined();
+    expect(composePlan(f, 0).dayStatus).toEqual(plan.dayStatus);
+  });
 });
 
 describe('passing a status to another citizen', () => {

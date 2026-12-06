@@ -1,6 +1,6 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
+import { STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { useDrag, useDrop, type Resolution } from '../dnd';
@@ -16,8 +16,9 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  *
  * `day` is the day of the watch shown (watch tab); in the plan each dragged icon carries its own day.
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
+ * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
  */
-export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: number; left?: boolean; hint?: Key }) {
+export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean }) {
   const { t, L, lang } = useI18n();
   const drop = useDrop('survival', (p): Resolution => {
     if (p.kind === 'citizen' || p.kind === 'build') return null;
@@ -53,6 +54,9 @@ export function SurvivalBlock({ plan, day, left, hint }: { plan: Plan; day?: num
             </span>
           );
         })}
+        {states && STATE_STATUSES.map((s) => (
+          <span key={s} className="surv-st state"><StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} /></span>
+        ))}
         {items.map((it) => (
           <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
             label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
