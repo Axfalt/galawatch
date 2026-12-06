@@ -225,7 +225,7 @@ for (const stmt of bSrc.split('->commit(')) {
   bDefs[k] = { icon, label };
 }
 const BUILDINGS = ['small_round_path_#00', 'small_armor_#00', 'small_ikea_#00', 'small_animfence_#00', 'small_sewers_#00', 'small_grinder2_#00',
-  'small_watchmen_#02', 'small_sprinkler_#00', 'small_gazspray_#00', 'small_catapult3_#00', 'item_shield_#00', 'small_valve_#00'];
+  'small_watchmen_#02', 'small_sprinkler_#00', 'small_gazspray_#00', 'small_catapult3_#00', 'item_shield_#00', 'small_valve_#00', 'small_pool_#00'];
 const buildings = BUILDINGS.map((id) => {
   if (!bDefs[id]) fail(`building ${id} not found`);
   return { id, icon: bDefs[id].icon, label: t(bDefs[id].label, 'buildings') };

@@ -5,7 +5,7 @@
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
 import { BOOSTS, COUNSEL_ID, GAME, ITEMS, PROFESSIONS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
-import type { Citizen, DayView, Plan, Town, UnknownAttack, Watcher } from './types';
+import type { Citizen, DayView, Held, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
 export const BASE_DEF = 10;
@@ -68,10 +68,34 @@ export function fatigue(c: Citizen): { value: number; table: number[]; overflow:
   return { value: table[idx] ?? 0, table, overflow: idx >= table.length };
 }
 
+/**
+ * What the game's bank holds of a watch item (last sync): ready copies, empty ones waiting for a reload (counted on
+ * the item a reload gives: an empty water pistol on the 3-charge one), and broken ones (empty or not).
+ */
+export function heldInBank(held: Record<string, Held>, it: ItemProto): { ready: number; empty: number; broken: number } {
+  const own = held[it.id];
+  const empty = it.reload?.uses && it.reload.into === it.id ? held[it.reload.empty] : undefined;
+  return { ready: own?.ok ?? 0, empty: empty?.ok ?? 0, broken: (own?.broken ?? 0) + (empty?.broken ?? 0) };
+}
+
+/** The status a bath in the Bassin gives (its only source): a citizen who has it on a day the pool is open bathed. */
+export const BATH = 'good_smell';
+
+/**
+ * The bath counter after the day's bath (game: BuildingActionListener, Pool counter, never reset): +1 if the citizen
+ * bathed and it is still under their fatigue % (same table and index bug as the death chance). Each point takes 1 %
+ * off the death chance, down to the base.
+ */
+export function poolBath(c: Citizen, town: Town): number {
+  return town.pool && c.statuses.includes(BATH) && fatigue(c).value > c.baths ? c.baths + 1 : c.baths;
+}
+
 export interface WatcherCalc {
   def: number;
   defLines: Line[];
   death: number;
+  /** death chance before it is held within 0–100 %: below 0, survival items are wasted */
+  deathRaw: number;
   deathLines: Line[];
   /** chance of a wound / terror, as the game shows it */
   wound: number;
@@ -125,9 +149,11 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
     // game code: min(0, x - 0.25) -> always 0 (probably meant max)
     wound = 0; terror = 0;
   }
-  if (c.baths > 0 && death > BASE_DEATH) {
-    const after = Math.max(BASE_DEATH, death - c.baths);
-    if (after !== death) deathLines.push({ k: 'baths', count: c.baths, value: after - death });
+  // the counter is not shown, only what it takes off
+  const baths = poolBath(c, town);
+  if (baths > 0 && death > BASE_DEATH) {
+    const after = Math.max(BASE_DEATH, death - baths);
+    if (after !== death) deathLines.push({ k: 'baths', value: after - death });
     death = after;
   }
   for (const [id, n] of Object.entries(items)) {
@@ -163,7 +189,7 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
   if (c.statuses.some(isWound)) warnings.push('infection');
 
   return {
-    def, defLines, death: deathShown, deathLines, wound: Math.max(0, Math.min(100, wound)), terror: Math.max(0, Math.min(100, terror)),
+    def, defLines, death: deathShown, deathRaw: death, deathLines, wound: Math.max(0, Math.min(100, wound)), terror: Math.max(0, Math.min(100, terror)),
     woundReal, terrorReal, heavyCount, itemCount, warnings,
   };
 }
@@ -617,6 +643,8 @@ export interface SeasonCell {
   watching: boolean;
   /** death chance if the citizen watches that day */
   death: number;
+  /** the same, not held within 0–100 % */
+  deathRaw: number;
   pastWatches: number;
   /** items carried that day (watchers only) */
   items: Record<string, number>;
@@ -632,14 +660,22 @@ function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, 
   if (plan.watch.some((w) => w.citizenId === c.id)) planned.add(today);
   let past = c.pastWatches;
   let statuses = c.statuses;
+  let baths = c.baths;
   for (let d = today; d <= last; d++) {
     const watching = planned.has(d);
-    // baths and being outside are only known for tonight
-    // later days: projected statuses, less the ones taken away that day, plus the ones given that day (the survival
-    // statuses are taken for the watch: only on a day the citizen watches)
-    if (d > today) statuses = applyPlanned(statuses, plan.dayStatus?.[d]?.[c.id] ?? [], c.profession, watching);
-    const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths: 0, away: false };
+    const town = d === today ? plan.town : townForDay(plan, d);
+    // being outside is only known for tonight; the bath counter goes on from tonight's (it is never reset)
+    // later days: projected statuses, with the Bassin's bath when it is open, less the ones taken away that day (the
+    // bath someone skipped), plus the ones given that day (the survival statuses are taken for the watch: only on a
+    // day the citizen watches)
+    if (d > today) {
+      if (town.pool) statuses = addStatus(statuses, BATH) ?? statuses;
+      statuses = applyPlanned(statuses, plan.dayStatus?.[d]?.[c.id] ?? [], c.profession, watching);
+      if (!town.pool) statuses = statuses.filter((s) => s !== BATH);
+    }
+    const cc: Citizen = d === today ? { ...c } : { ...c, pastWatches: past, statuses, baths, away: false };
     visit(d, cc, watching);
+    baths = poolBath(cc, town);
     if (watching) past++;
     // drinking is for the watch: a citizen who does not watch that night wakes up without the hangover
     statuses = nextDayStatuses(watching ? cc : { ...cc, statuses: cc.statuses.filter((s) => s !== 'drunk') });
@@ -650,7 +686,7 @@ function walkCitizen(plan: Plan, c: Citizen, last: number, visit: (day: number, 
 function applyPlanned(statuses: string[], planned: string[], profession: string, watching: boolean): string[] {
   let out = statuses.filter((s) => !planned.includes(`-${s}`));
   for (const s of planned) {
-    if (s.startsWith('-') || (!watching && !STATE_STATUSES.includes(s))) continue;
+    if (s.startsWith('-') || (!watching && !STATE_STATUSES.includes(s) && s !== BATH)) continue;
     if (!statusRefusal(out, s, profession)) out = addStatus(out, s)!;
   }
   return out;
@@ -664,7 +700,8 @@ export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCel
     // a watcher's cell counts the items given on that day's watch
     const items = !watching ? {} : rawWatch(plan, d).find((w) => w.citizenId === c.id)?.items ?? {};
     const town = d === today ? plan.town : townForDay(plan, d);
-    cells.push({ day: d, watching, death: computeWatcher(cc, items, town).death, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
+    const calc = computeWatcher(cc, items, town);
+    cells.push({ day: d, watching, death: calc.death, deathRaw: calc.deathRaw, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
   });
   return cells;
 }
@@ -921,7 +958,7 @@ export function unknownAttack(town: Town, day: number): { min: number; max: numb
 /** A building, or a level of one, that changes the watch; can be planned on a later day. */
 export interface BuildStep {
   key: string;
-  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet' | 'valve';
+  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet' | 'valve' | 'pool';
   building: string;
   level?: number;
 }
@@ -934,6 +971,7 @@ export const BUILD_STEPS: BuildStep[] = [
     ['grinder', 'small_grinder2_#00'], ['guardroom', 'small_watchmen_#02'], ['sprinkler', 'small_sprinkler_#00'],
     ['gasGun', 'small_gazspray_#00'], ['trebuchet', 'small_catapult3_#00'], ['valve', 'small_valve_#00'],
   ] as const).map(([field, building]): BuildStep => ({ key: field, field, building })),
+  { key: 'pool', field: 'pool', building: 'small_pool_#00' },
 ];
 export const BUILD_STEP = new Map(BUILD_STEPS.map((s) => [s.key, s]));
 

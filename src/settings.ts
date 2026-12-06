@@ -56,6 +56,12 @@ export function readSeasonSort(): CitizenSort[] {
 }
 export const writeSeasonSort = (s: CitizenSort[]) => set(SORT_KEY, JSON.stringify(s));
 
+/** What the watch plan's cells show: the death chance or the survival chance. Browser only. */
+export type ChanceMode = 'death' | 'survival';
+const CHANCE_KEY = 'galawatch.chance';
+export const readChance = (): ChanceMode => (get(CHANCE_KEY) === 'survival' ? 'survival' : 'death');
+export const writeChance = (m: ChanceMode) => set(CHANCE_KEY, m);
+
 export function readFold(key: string, dflt: boolean) {
   const s = get(FOLD_KEY(key));
   return s === null ? dflt : s === '1';

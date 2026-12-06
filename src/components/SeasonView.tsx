@@ -2,16 +2,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BATH, BUILD_STEP, BUILD_STEPS, heldInBank, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
-import type { Citizen, Plan, TownFile } from '../engine/types';
+import type { Citizen, Held, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg, showBlocked } from './common';
 import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
-import { readSeasonSort, writeSeasonSort, type CitizenSort } from '../settings';
+import { readChance, readSeasonSort, writeChance, writeSeasonSort, type ChanceMode, type CitizenSort } from '../settings';
 
 export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
   plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void;
@@ -57,6 +57,8 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
     else dispatch({ type: 'toggleSeason', citizenId, day, on });
   };
 
+  const [chance, setChanceState] = useState(readChance);
+  const setChance = (m: ChanceMode) => { setChanceState(m); writeChance(m); };
   const [sort, setSortState] = useState(readSeasonSort);
   const setSort = (s: CitizenSort[]) => { setSortState(s); writeSeasonSort(s); };
   const citizens = useMemo(() => sortCitizens(plan, sort), [plan, sort]);
@@ -100,7 +102,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
           <table className="season">
             <thead>
               <tr className="days">
-                <th className="corner" />
+                <th className="corner"><ChanceToggle mode={chance} set={setChance} /></th>
                 {days.map((d) => (
                   <th key={d} scope="col" data-day={d}
                     className={[(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : '', d < cur ? 'past' : ''].filter(Boolean).join(' ') || undefined}>
@@ -124,10 +126,13 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
                 return (
                   <tr key={c.id}>
                     <th scope="row" className="who">
-                      <span className="who-in"><img className="icon" src={img.profession(c.profession)} alt="" /><span className="nm">{c.name}</span></span>
+                      <span className="who-in">
+                        <img className="icon" src={img.profession(c.profession)} alt="" />
+                        <span className="who-col"><span className="nm">{c.name}</span><Skills c={c} /></span>
+                      </span>
                     </th>
                     {cells.map((cell) => (
-                      <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} />
+                      <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} chance={chance} />
                     ))}
                     <td className="planned">{planned}</td>
                   </tr>
@@ -172,6 +177,35 @@ function sortCitizens(plan: Plan, sort: CitizenSort[]): Citizen[] {
 }
 
 /** Sort criteria: click one to add it after the others, click it again to drop it. */
+/** Death chance or survival chance in the plan's cells. */
+function ChanceToggle({ mode, set }: { mode: ChanceMode; set: (m: ChanceMode) => void }) {
+  const { t } = useI18n();
+  return (
+    <span className="chance-toggle" role="group" aria-label={t('chanceShow')} title={t('chanceHint')}>
+      {(['death', 'survival'] as const).map((m) => (
+        <button key={m} type="button" className={`gw-btn small ${mode === m ? 'on' : ''}`} aria-pressed={mode === m} onClick={() => set(m)}>
+          {t(m === 'death' ? 'chanceDeath' : 'chanceSurvival')}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A cell's chance as shown: death or survival. Past 0 or 100 % it is shown as it is, flagged: below 0 % death (over
+ * 100 % survival) the survival items are partly wasted; over 100 % death it is a death for sure.
+ */
+function useChance(mode: ChanceMode) {
+  const { t, lang } = useI18n();
+  return (cell: SeasonCell) => {
+    const raw = Math.round((mode === 'death' ? cell.deathRaw : 100 - cell.deathRaw) * 100) / 100;
+    const text = fmtPct(lang, raw).replace('-', '−');
+    const n = Math.round(Math.abs(cell.deathRaw < 0 ? cell.deathRaw : cell.deathRaw - 100) * 100) / 100;
+    const out = cell.deathRaw < 0 ? t('chanceWaste', { n }) : cell.deathRaw > 100 ? t('chanceSure', { n }) : null;
+    return { raw, text, out };
+  };
+}
+
 function SortBar({ sort, setSort }: { sort: CitizenSort[]; setSort: (s: CitizenSort[]) => void }) {
   const { t } = useI18n();
   return (
@@ -277,11 +311,12 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
 
 
 /** One citizen × day cell: click / drag across to plan watches; drop survival statuses and items on watch cells. */
-function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
+function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
   plan: Plan; c: Citizen; cell: SeasonCell; viewOf: (d: number) => Plan;
-  paint: RefObject<{ on: boolean } | null>; toggle: (citizenId: string, day: number, on: boolean) => void;
+  paint: RefObject<{ on: boolean } | null>; toggle: (citizenId: string, day: number, on: boolean) => void; chance: ChanceMode;
 }) {
   const { t, lang } = useI18n();
+  const shown = useChance(chance)(cell);
   const { picked } = useDnd();
   const d = cell.day;
   const drop = useDrop(`cell:${c.id}:${d}`, (p): Resolution => {
@@ -289,10 +324,11 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     // from another watcher (a cell icon): to someone else, the same day
     const fromWho = p.kind === 'status' ? (p.from === 'palette' ? null : p.from.citizenId) : p.from.kind === 'watcher' ? p.from.citizenId : null;
     if (fromWho !== null && p.day === d && fromWho === c.id) return null;
-    // a state (hooked, hangover, ghoul) is not taken for the watch: a resting citizen can get it too
-    if (!cell.watching && !(p.kind === 'status' && STATE_STATUSES.includes(p.status))) return { refuse: 'refuse_rest' };
+    // a state (hooked, hangover, ghoul) or the Bassin's bath is not taken for the watch: a resting citizen can get it too
+    if (!cell.watching && !(p.kind === 'status' && (STATE_STATUSES.includes(p.status) || p.status === BATH))) return { refuse: 'refuse_rest' };
     if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
+      if (p.status === BATH && !viewOf(d).town.pool) return { refuse: 'refuse_noPool' };
       const why = statusRefusal(cell.statuses, p.status, c.profession);
       if (why) return { refuse: why };
       return onDay(d, fromWho === null ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(fromWho, c.id, p.status));
@@ -323,8 +359,10 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
   if (drop.isOver && drop.res) {
     if ('refuse' in drop.res) badge = { text: t(drop.res.refuse), no: true };
     else {
-      const after = projectSeason(reducer(plan, drop.res), c, [d])[0]?.death ?? cell.death;
-      badge = { text: `${fmtSigned(Math.round((after - cell.death) * 100) / 100)}${lang === 'fr' ? ' ' : ''}%` };
+      // the change of the value shown (survival goes up when death goes down)
+      const after = projectSeason(reducer(plan, drop.res), c, [d])[0]?.deathRaw ?? cell.deathRaw;
+      const delta = Math.round((after - cell.deathRaw) * (chance === 'death' ? 1 : -1) * 100) / 100;
+      badge = { text: `${fmtSigned(delta)}${lang === 'fr' ? ' ' : ''}%` };
     }
   }
   return (
@@ -334,31 +372,51 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       role="checkbox"
       aria-checked={cell.watching}
       tabIndex={0}
-      aria-label={`${c.name}, ${t('day')} ${d}: ${fmtPct(lang, cell.death)}`}
-      title={watchesLabel(t, cell.pastWatches)}
+      aria-label={`${c.name}, ${t('day')} ${d}${cell.watching ? '' : ` (${t('rest')})`}: ${t(chance === 'death' ? 'chanceDeath' : 'chanceSurvival')} ${shown.text}`}
+      title={[cell.watching ? null : t('rest'), watchesLabel(t, cell.pastWatches), shown.out].filter(Boolean).join(' · ')}
       {...drop.props}
       onPointerDown={(e) => { if (picked || e.button !== 0) return; e.preventDefault(); paint.current = { on: !cell.watching }; toggle(c.id, d, !cell.watching); }}
       onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, d, paint.current.on); }}
       onKeyDown={(e) => { if (!picked && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(c.id, d, !cell.watching); } }}
     >
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
-      {cell.watching
-        ? <>{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s))} /></>}
+      {/* the chance, the icons under it (a resting day is told by its dimmed cell, not by a word) */}
+      <span className="cell-in">
+        <ChanceText shown={shown} />
+        <CellItems citizenId={c.id} day={d} items={cell.watching ? cell.items : {}}
+          statuses={cell.watching ? cell.statuses : cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} />
+      </span>
     </td>
   );
+}
+
+function ChanceText({ shown }: { shown: ReturnType<ReturnType<typeof useChance>> }) {
+  return shown.out ? <span className="chance-out">{shown.text}<Icon name="small_warning" /></span> : <>{shown.text}</>;
+}
+
+/** A citizen's hero skills, short (S4 for Strategy level 4, E2 for Eifer level 2, Pro for the old pro watchman skill). */
+function Skills({ c }: { c: Citizen }) {
+  const { t } = useI18n();
+  const list = [
+    ...(c.strategy >= 0 ? [{ k: `S${c.strategy + 1}`, title: `${t('strategy')} ${c.strategy + 1}` }] : []),
+    ...(c.enduring >= 0 ? [{ k: `E${c.enduring + 1}`, title: `${t('enduring')} ${c.enduring + 1}` }] : []),
+    ...(c.proLegacy ? [{ k: 'Pro', title: t('proLegacy') }] : []),
+  ];
+  if (!list.length) return null;
+  return <span className="skills">{list.map((s) => <span key={s.k} title={s.title}>{s.k}</span>)}</span>;
 }
 
 /**
  * What changes a watcher's death chance that day, as icons (like the letter codes of a spreadsheet plan): the
  * statuses and items that lower it (framed in green), then the hangover / hooked state and the items that raise it
- * (framed in red). On a resting citizen's cell, only the states (hooked, hangover, ghoul).
+ * (framed in red). On a resting citizen's cell, only the states (hooked, hangover, ghoul) and the Bassin's bath.
  * Other items carried are left out. Each can be dragged to another watcher that day, or back to the survival block
  * to take it away.
  */
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
   const { t, L } = useI18n();
-  const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
+  // the Bassin's bath (good smell) lowers it through the bath counter and takes away wound and terror
+  const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && (s.death < 0 || s.id === BATH)).map((s) => s!);
   // the states that raise it (hangover, hooked)
   const bad = STATE_STATUSES.filter((id) => statuses.includes(id)).map((id) => STATUSES.get(id)!).filter((s) => s.death > 0);
   const list = Object.entries(items).filter(([id, n]) => n > 0 && (ITEMS.get(id)?.survival ?? 0) !== 0)
@@ -367,7 +425,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
   if (!good.length && !list.length && !bad.length) return null;
   const pct = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`;
   const tip = [
-    ...[...good, ...bad].map((s) => `${L(s.label)} (${pct(s.death)})`),
+    ...[...good, ...bad].map((s) => (s.death ? `${L(s.label)} (${pct(s.death)})` : L(s.label))),
     ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''} (${pct(-it.survival * (it.stack ? n : 1))})`),
   ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (
@@ -529,8 +587,8 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
           ...sub.rows.flatMap(([k, items]) => {
             const unfold = items.length > 1 && open.has(k);
             return [
-              <ArmsRow key={k} items={items} cols={cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
-              ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={cols} dispatch={dispatch} member />) : []),
+              <ArmsRow key={k} items={items} cols={cols} dispatch={dispatch} held={plan.game?.held} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
+              ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={cols} dispatch={dispatch} held={plan.game?.held} member />) : []),
             ];
           }),
         ]),
@@ -580,8 +638,8 @@ type ArmsCol = {
 };
 
 /** One row of the arms table: an item, or a group of items that behave the same (summed). */
-function ArmsRow({ items, cols, dispatch, fold, member }: {
-  items: ItemProto[]; cols: ArmsCol[]; dispatch: (a: Action) => void; fold?: { open: boolean; toggle: () => void }; member?: boolean;
+function ArmsRow({ items, cols, dispatch, held, fold, member }: {
+  items: ItemProto[]; cols: ArmsCol[]; dispatch: (a: Action) => void; held?: Record<string, Held>; fold?: { open: boolean; toggle: () => void }; member?: boolean;
 }) {
   const { L } = useI18n();
   const sum = (m: Record<string, number>) => items.reduce((n, it) => n + (m[it.id] ?? 0), 0);
@@ -599,6 +657,7 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
             {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
             <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
           </span>
+          {held && <HeldLine held={held} items={items} />}
           {/* the items of a row behave the same, so the first speaks for all; an unfolded member repeats its row's */}
           {!member && first && <span className="stats"><ItemStats it={items[0]} town={first.town} /></span>}
         </span>
@@ -607,6 +666,23 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
       <td className="tot-draw">{total || ''}</td>
     </tr>
   );
+}
+
+/** With MyHordes: what the game's bank really holds of these items (ready, empty, broken), summed over a row's items. */
+function HeldLine({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
+  const { t, lang } = useI18n();
+  const n = { ready: 0, empty: 0, broken: 0 };
+  for (const it of items) {
+    const h = heldInBank(held, it);
+    n.ready += h.ready; n.empty += h.empty; n.broken += h.broken;
+  }
+  const word = (k: number, key: 'heldReady' | 'heldEmpty' | 'heldBroken') => `${k} ${t(key)}${lang === 'fr' && k > 1 ? 's' : ''}`;
+  const parts = [
+    ...(n.ready || (!n.empty && !n.broken) ? [word(n.ready, 'heldReady')] : []),
+    ...(n.empty ? [word(n.empty, 'heldEmpty')] : []),
+    ...(n.broken ? [word(n.broken, 'heldBroken')] : []),
+  ];
+  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{parts.join(' · ')}</span>;
 }
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {
@@ -763,6 +839,7 @@ function CellIcon({ className, payload, children }: { className: string; payload
 const BUILD_HELP: Record<BuildStep['field'], Key> = {
   roundPath: 'b_round_path', adjust: 'b_shield', armory: 'b_armor', ikea: 'b_ikea', petShop: 'b_animfence', gutters: 'b_sewers',
   grinder: 'b_grinder2', guardroom: 'b_guardroom', sprinkler: 'b_sprinkler', gasGun: 'b_gazspray', trebuchet: 'b_catapult3', valve: 'b_valve',
+  pool: 'b_pool',
 };
 
 /** Tonight's town with this building / level built (true) or taken away (false: a level goes back one). */

@@ -1,6 +1,6 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
+import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { useDrag, useDrop, type Resolution } from '../dnd';
@@ -16,6 +16,7 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  *
  * `day` is the day of the watch shown (watch tab); in the plan each dragged icon carries its own day.
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
+ * The Bassin's bath (good smell) comes after the survival statuses: to give it back to someone it was taken from.
  * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
  */
 export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean }) {
@@ -41,7 +42,7 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
         {hint && <span className="note">{t(hint)}</span>}
       </div>
       <div className="survival-list">
-        {SURVIVAL_STATUSES.map((s) => {
+        {[...SURVIVAL_STATUSES, BATH].map((s) => {
           const r = stockOf(s);
           return (
             <span key={s} className="surv-st">

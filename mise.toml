@@ -1,7 +1,7 @@
 [tools]
 aws-cli = "latest"
 node = "24"
-opentofu = "1.13.10"
+opentofu = "latest"
 
 [tasks.install]
 description = "Install the npm dependencies from package-lock.json"
