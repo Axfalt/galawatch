@@ -112,6 +112,19 @@ describe('api', () => {
     expect(me.towns).toEqual([expect.objectContaining({ key: '9001', name: 'Gala', day: 7 })]);
   });
 
+  it('keeps simple-mode towns apart', async () => {
+    const { call, login } = setup();
+    const cookie = await login();
+    for (const key of ['s9001', 'sfree']) {
+      const put = await call('PUT', `/api/towns/${key}`, { cookie, body: { file: { version: 2, key }, rev: 0, name: 'Gala', day: 7 } });
+      expect(JSON.parse(put.body)).toEqual({ rev: 1 });
+      expect(JSON.parse((await call('GET', `/api/towns/${key}`, { cookie })).body).file).toEqual({ version: 2, key });
+    }
+    expect((await call('GET', '/api/towns/9001', { cookie })).statusCode).toBe(404);
+    expect((await call('GET', '/api/towns/x9001', { cookie })).statusCode).toBe(404);
+    expect((await call('GET', '/api/towns/ss9001', { cookie })).statusCode).toBe(404);
+  });
+
   it('refuses writes from other sites', async () => {
     const { call, login } = setup();
     const cookie = await login();
@@ -123,8 +136,9 @@ describe('api', () => {
     const { call, login } = setup();
     const cookie = await login();
     await call('PUT', '/api/settings', { cookie, body: { lang: 'en', fold: { cons: true, 'bad key!': true }, x: 1 } });
-    await call('PUT', '/api/settings', { cookie, body: { lang: 'de' } });
-    expect(JSON.parse((await call('GET', '/api/me', { cookie })).body).settings).toEqual({ lang: 'en', fold: { cons: true } });
+    await call('PUT', '/api/settings', { cookie, body: { lang: 'de', mode: 'simple' } });
+    await call('PUT', '/api/settings', { cookie, body: { mode: 'other' } });
+    expect(JSON.parse((await call('GET', '/api/me', { cookie })).body).settings).toEqual({ lang: 'en', fold: { cons: true }, mode: 'simple' });
   });
 
   it('logs out', async () => {
