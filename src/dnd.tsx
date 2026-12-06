@@ -1,10 +1,11 @@
 // Drag and drop (HTML5) with a click-to-pick fallback for touch screens and keyboards:
 // click/Enter on a draggable picks it, then click/Enter on a target drops it. Escape cancels.
 // Double click on a bank item or a palette status locks it: every click on a target then gives one more, until a right
-// click (or Escape) ends it.
+// click (or Escape) ends it. On touch screens a long press is the right click (see touch.ts).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Action, Where } from './state';
 import type { Key } from './i18n';
+import { touchOnly } from './touch';
 
 export type Payload =
   | { kind: 'citizen'; citizenId: string; from: 'roster' | 'watch' }
@@ -73,11 +74,12 @@ export function useDrag(p: Payload, enabled = true) {
   return {
     active,
     props: enabled ? {
-      draggable: true,
+      // touch only: picked by a tap instead, the long press being the right click
+      draggable: !touchOnly,
       tabIndex: 0,
       'aria-pressed': active && picked,
       'data-locked': active && locked ? '' : undefined,
-      onDragStart: (e: React.DragEvent) => {
+      onDragStart: touchOnly ? undefined : (e: React.DragEvent) => {
         e.stopPropagation();
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', JSON.stringify(p));

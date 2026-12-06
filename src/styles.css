@@ -20,7 +20,7 @@ body { background: #100c0b; color: #fff; font: 15px/1.35 var(--font); }
 a { color: var(--soft); }
 a:hover { color: #fff; }
 button, input, select { font: inherit; }
-img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
+img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 /* grabbing an element by one of its icons must drag the element, not the image */
 [draggable='true'] img { pointer-events: none; }
 /* status icons of a roster token: right click removes them (dragging still moves the token) */
@@ -182,7 +182,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .roster { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-top: 0; }
 .token {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; background: var(--row); border: 1px solid #000;
-  font-weight: 800; font-size: 13px; cursor: grab; user-select: none;
+  font-weight: 800; font-size: 13px; cursor: grab; user-select: none; -webkit-touch-callout: none;
 }
 .token.away { opacity: .75; }
 .token[aria-pressed='true'], .is-dragged { outline: 2px solid #fff; opacity: .6; }
@@ -193,7 +193,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .palette { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 8px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
 .chip {
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; background: #3b2213; border: 1px solid #000; font-size: 12px; font-weight: 700;
-  cursor: grab; user-select: none; white-space: nowrap;
+  cursor: grab; user-select: none; -webkit-touch-callout: none; white-space: nowrap;
 }
 .chip.good { background: #414a31; }
 .chip.bad { background: #6f2a1d; }
@@ -210,6 +210,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .items-box .empty { font-size: 12px; color: var(--soft); align-self: center; }
 .it {
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 4px; background: #b37c4a33; border: 1px solid #000; font-size: 12px; font-weight: 800; cursor: grab;
+  user-select: none; -webkit-touch-callout: none;
 }
 .fate { font-size: 10px; font-weight: 800; padding: 0 3px; border: 1px solid #000; }
 .fate.broken { background: var(--danger-bg); }
@@ -307,7 +308,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 
 /* season */
 .season-wrap { overflow-x: auto; }
-.season { border-collapse: separate; border-spacing: 3px; user-select: none; }
+.season { border-collapse: separate; border-spacing: 3px; user-select: none; -webkit-touch-callout: none; }
 .season th { font-size: 12px; font-variant: small-caps; color: var(--strip-text); padding: 2px 4px; white-space: nowrap; }
 .season th button.day-link {
   all: unset; cursor: pointer; display: block; text-align: center; padding: 2px 4px; border: 1px solid transparent; color: var(--strip-text);
@@ -458,6 +459,17 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
 .season td.bcell .bicon img { width: 18px; height: 18px; image-rendering: pixelated; }
 .season td.bcell .bicon small { font-size: 10px; font-weight: 900; color: var(--warn); }
 .season td.bpick-host { padding: 0; border: 0; width: 0; }
+.dstep {
+  position: fixed; z-index: 50; width: 220px; display: flex; align-items: stretch; gap: 2px; padding: 3px;
+  background: #3a2112; border: 1px solid #000; outline: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .6);
+}
+.dstep button {
+  flex: 1; min-height: 40px; font-weight: 800; font-size: 15px; color: #fff; background: var(--strip); border: 1px solid #000;
+  touch-action: manipulation;
+}
+.dstep button:disabled { opacity: .35; }
+.dstep .n { flex: 1.2; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; }
+.dstep .n small { color: var(--strip-text); }
 .bpick {
   position: fixed; z-index: 50; width: 290px; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 1px;
   background: #3a2112; border: 1px solid #000; outline: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .6); padding: 4px; text-align: left;

@@ -671,13 +671,22 @@ function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; 
   };
   const step = (e: { shiftKey: boolean }) => (e.shiftKey ? 10 : 1);
   const tip = [t('drawTip', { draw, city, dealt, spare }), over ? t('drawOver', { n: over }) : null, blocked ? t(blocked) : null, t('drawHint')].filter(Boolean).join(' · ');
+  // touch: a long press (the right click of touch.ts) opens a stepper under the cell instead of taking one away
+  const touch = useRef(false);
+  const [stepper, setStepper] = useState<{ x: number; y: number } | null>(null);
   return (
     <td
       className={`st draw ${over ? 'short' : draw === 0 ? 'zero' : ''} ${spare > 0 && !blocked ? 'can' : ''} ${col.pick ? `pick-${col.pick}` : ''}`}
       data-day={s.day} title={col.pick ? (col.undealt ? t('dealDay', { n: col.undealt, d: s.day }) : t('dealNone')) : tip}
       tabIndex={0} role="button" aria-label={tip}
       onClick={(e) => more(step(e), e)}
-      onContextMenu={(e) => { e.preventDefault(); less(step(e)); }}
+      onPointerDown={(e) => { touch.current = e.pointerType === 'touch'; }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (!touch.current) return less(step(e));
+        const r = e.currentTarget.getBoundingClientRect();
+        setStepper({ x: r.left + r.width / 2, y: r.bottom });
+      }}
       onKeyDown={(e) => {
         // Shift only with Enter/Space/Delete/Backspace: on some layouts + and - need Shift themselves
         if (e.key === '+') { e.preventDefault(); more(1, e.currentTarget); }
@@ -688,7 +697,51 @@ function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; 
     >
       {draw > 0 ? <b>{draw}</b> : <span className="none">·</span>}<small>/{city}</small>
       {draw > 0 && dealt < draw && <i className="undealt" title={t('drawUndealt', { n: draw - dealt })}>{draw - dealt}</i>}
+      {stepper && (
+        <DrawStepper x={stepper.x} y={stepper.y} day={s.day} draw={draw} city={city} canLess={draw > 0} canMore={spare > 0 && !blocked}
+          more={more} less={less} onClose={() => setStepper(null)} />
+      )}
     </td>
+  );
+}
+
+/** −10 / −1 / count / +1 / +10 under a weapon cell (touch screens); stays open for repeated taps. */
+function DrawStepper({ x, y, day, draw, city, canLess, canMore, more, less, onClose }: {
+  x: number; y: number; day: number; draw: number; city: number; canLess: boolean; canMore: boolean;
+  more: (n: number, at: Element) => void; less: (n: number) => void; onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (ref.current?.contains(e.target as Node)) return;
+      // a tap outside only closes it: the click it makes (one more on a cell, say) is dropped
+      const swallow = (c: MouseEvent) => { c.preventDefault(); c.stopPropagation(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, true), 600);
+      onClose();
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', onClose);
+    window.addEventListener('scroll', onClose, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', onClose); window.removeEventListener('scroll', onClose, true);
+    };
+  }, [onClose]);
+  const left = Math.max(4, Math.min(x - 110, window.innerWidth - 224));
+  return (
+    // the cell's own click (one more) and keys must not see what happens in here
+    <div ref={ref} className="dstep" role="group" aria-label={`${t('day')} ${day}`} style={{ left, top: y + 4 }}
+      onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+      <button type="button" disabled={!canLess} onClick={() => less(10)}>−10</button>
+      <button type="button" disabled={!canLess} onClick={() => less(1)}>−</button>
+      <span className="n"><b>{draw}</b><small>/{city}</small></span>
+      <button type="button" disabled={!canMore} onClick={(e) => more(1, e.currentTarget)}>+</button>
+      <button type="button" disabled={!canMore} onClick={(e) => more(10, e.currentTarget)}>+10</button>
+    </div>
   );
 }
 
