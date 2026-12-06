@@ -124,7 +124,10 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
                 return (
                   <tr key={c.id}>
                     <th scope="row" className="who">
-                      <span className="who-in"><img className="icon" src={img.profession(c.profession)} alt="" /><span className="nm">{c.name}</span></span>
+                      <span className="who-in">
+                        <img className="icon" src={img.profession(c.profession)} alt="" />
+                        <span className="who-col"><span className="nm">{c.name}</span><Skills c={c} /></span>
+                      </span>
                     </th>
                     {cells.map((cell) => (
                       <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} />
@@ -348,6 +351,18 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
         : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
     </td>
   );
+}
+
+/** A citizen's hero skills, short (S4 for Strategy level 4, E2 for Eifer level 2, Pro for the old pro watchman skill). */
+function Skills({ c }: { c: Citizen }) {
+  const { t } = useI18n();
+  const list = [
+    ...(c.strategy >= 0 ? [{ k: `S${c.strategy + 1}`, title: `${t('strategy')} ${c.strategy + 1}` }] : []),
+    ...(c.enduring >= 0 ? [{ k: `E${c.enduring + 1}`, title: `${t('enduring')} ${c.enduring + 1}` }] : []),
+    ...(c.proLegacy ? [{ k: 'Pro', title: t('proLegacy') }] : []),
+  ];
+  if (!list.length) return null;
+  return <span className="skills">{list.map((s) => <span key={s.k} title={s.title}>{s.k}</span>)}</span>;
 }
 
 /**

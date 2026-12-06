@@ -435,6 +435,8 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 /* citizens' rows: striped name boxes and the row under the pointer lit up, so the eye stays on the right line (backgrounds opaque: the name column is sticky) */
 .season tbody.citizens th.who { padding: 0 6px; border: 1px solid rgba(0, 0, 0, .45); }
 .season tbody.citizens .who-in { display: flex; align-items: center; gap: 5px; }
+.season tbody.citizens .who-col { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.season tbody.citizens .skills { display: flex; gap: 5px; font-size: 11px; font-weight: 800; font-variant: normal; color: var(--strip-text); }
 .season tbody.citizens td.planned { text-align: center; font-weight: 900; border: 1px solid rgba(0, 0, 0, .45); }
 .season tbody.citizens tr:nth-child(even) th.who, .season tbody.citizens tr:nth-child(even) td.planned { background: #6c3f21; }
 .season tbody.citizens tr:hover th.who, .season tbody.citizens tr:hover td.planned { background: var(--strip); color: var(--warn); }
