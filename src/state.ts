@@ -520,6 +520,16 @@ export function fileReducer(file: TownFile, a: Action): TownFile {
 }
 
 /**
+ * Simple mode: no draws. Tonight takes from the bank exactly what its watchers carry (a plan without draws, see
+ * drawFor), so the day's stock is the whole bank and an item taken back from a watcher is free again.
+ */
+export function undrawn(file: TownFile): TownFile {
+  if (!file.plans.some((p) => p.own.draw)) return file;
+  return { ...file, plans: file.plans.map((p) => { const { draw: _, ...own } = p.own; return { ...p, own }; }) };
+}
+const simpleReducer = (file: TownFile, a: Action) => undrawn(fileReducer(file, a));
+
+/**
  * Tonight's bath in the Bassin, as the good smell it gives: to every citizen in town (`on`; not the ones outside), or
  * taken from everyone (the pool is gone). In the town's statuses and in every plan's.
  */
@@ -699,7 +709,7 @@ export const hashMode = (): Mode | null => {
  * A shared link of the given mode replaces the town.
  */
 export function usePlan(init: () => TownFile, save: (file: TownFile) => void, mode: Mode = 'advanced') {
-  const [file, dispatch] = useReducer(fileReducer, undefined, init);
+  const [file, dispatch] = useReducer(mode === 'simple' ? simpleReducer : fileReducer, undefined, () => (mode === 'simple' ? undrawn(init()) : init()));
   const plan = useMemo(() => composePlan(file), [file]);
   const saveRef = useRef(save);
   saveRef.current = save;

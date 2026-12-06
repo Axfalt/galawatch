@@ -73,10 +73,16 @@ function SubHeader({ sub }: { sub: string }) {
  * The day's stock (step 2 of the watch: what the day draws from the bank, to share out among its watchers), and under
  * it the bank's copies still free that day (step 3: drawn for the day when given to a watcher). `plan` is the day's view.
  */
-export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
+export function Bank({ plan, onEdit, simple }: {
+  plan: Plan; onEdit: () => void;
+  /** simple mode: no draws, the stock is the whole bank (from MyHordes, or set by hand); shown: the copies still free */
+  simple?: boolean;
+}) {
   const { t } = useI18n();
   const left = bankLeft(plan);
-  const groups = useMemo(() => groupItems(Object.keys(plan.bank), plan), [plan]);
+  if (simple) for (const [id, r] of Object.entries(plan.view?.reserve ?? {})) left[id] = (left[id] ?? 0) + r;
+  const ids = simple ? Object.keys(plan.view?.city ?? plan.bank) : Object.keys(plan.bank);
+  const groups = useMemo(() => groupItems(ids, plan), [ids.join(), plan]);
   const drop = useDrop('bank', (p) => (p.kind === 'item' && (p.from.kind === 'watcher' || p.from.kind === 'city') ? { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } } : null));
   return (
     <section className={`gw-cell ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} aria-labelledby="bank-h" {...drop.props}>
@@ -84,9 +90,11 @@ export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
         <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('dayStock')}
         <span className="hint"><button type="button" className="gw-btn small" onClick={onEdit}>{t('bankEdit')}</button></span>
       </h2>
-      <div className="muted" style={{ margin: '0 0 6px' }}>{t('dayStockHint')} · {t('sortNote')}</div>
+      <div className="muted" style={{ margin: '0 0 6px' }}>
+        {simple ? t(plan.game ? 'bankSimpleLive' : 'bankSimpleHand') : t('dayStockHint')} · {t('sortNote')}
+      </div>
       <div className="gw-bank">
-        {groups.length === 0 && <div className="muted">{t('dayStockEmpty')}</div>}
+        {groups.length === 0 && <div className="muted">{simple ? t(plan.game ? 'bankSimpleEmptyLive' : 'bankSimpleEmpty') : t('dayStockEmpty')}</div>}
         {groups.map((g) => (
           <div key={g.kind} className="bank-group">
             <h3><GroupTitle kind={g.kind} /></h3>
@@ -99,7 +107,7 @@ export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
           </div>
         ))}
       </div>
-      <Reserve plan={plan} />
+      {!simple && <Reserve plan={plan} />}
       <p className="muted" style={{ margin: '8px 0 0' }}>{t('bankFoot')}</p>
     </section>
   );

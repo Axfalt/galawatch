@@ -79,7 +79,7 @@ export function WatchView({ plan, planName, simple, dispatch, today, current, on
           </section>
         </div>
         <aside className="side">
-          <Bank plan={plan} onEdit={onEditBank} />
+          <Bank plan={plan} onEdit={onEditBank} simple={!!simple} />
         </aside>
         <aside className="cons">
           <Consumables plan={plan} dispatch={dispatch} />
