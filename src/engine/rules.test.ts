@@ -616,6 +616,19 @@ describe('Bassin: every citizen in town bathes every day', () => {
     p = reducer(p, { type: 'onDay', day: 10, action: { type: 'addStatus', citizenId: 'a', status: 'good_smell' } });
     expect(p.dayStatus ?? {}).toEqual({});
   });
+  it("built tonight: today's bath for everyone in town, in every plan; taken away with the pool", () => {
+    const c2 = cit({ id: 'b', away: true });
+    let f = fileOf(plan({ town: town() }, cit({ pastWatches: 2 })));
+    f = fileReducer({ ...f, base: { ...f.base, citizens: [...f.base.citizens, c2] } }, { type: 'planNew', name: 'B', copy: true });
+    f = fileReducer(f, { type: 'town', patch: { pool: true } });
+    for (const i of [0, 1]) expect(composePlan(f, i).citizens.map((c) => c.statuses)).toEqual([['good_smell'], []]);
+    // skipped by hand, the rest stays
+    f = fileReducer(f, { type: 'removeStatus', citizenId: 'a', status: 'good_smell' });
+    expect(composePlan(f).citizens[0].statuses).toEqual([]);
+    expect(composePlan(f, 0).citizens[0].statuses).toEqual(['good_smell']);
+    f = fileReducer(f, { type: 'town', patch: { pool: false } });
+    expect(composePlan(f, 0).citizens[0].statuses).toEqual([]);
+  });
   it('planned on a day: baths from the day after (the pool fills at the day change)', () => {
     const p = reducer(plan({ town: town() }, cit({ pastWatches: 2 })), { type: 'build', key: 'pool', day: 10 });
     expect(townForDay(p, 10).pool).toBeFalsy();

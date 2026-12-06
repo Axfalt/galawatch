@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES, STATUSES } from './data/game';
-import { BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
+import { BATH, BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -503,7 +503,7 @@ export function fileReducer(file: TownFile, a: Action): TownFile {
   const next = reducer(cur, a);
   if (next === cur) return file;
   const base = baseOf(next, file.base.citizens);
-  return {
+  const out = {
     ...file, base,
     plans: plans.map((p, i) => {
       if (i === file.active) return { ...p, own: ownOf(next) };
@@ -511,6 +511,25 @@ export function fileReducer(file: TownFile, a: Action): TownFile {
       if (a.type === 'deleteCitizen') return { ...p, own: ownOf(reducer(composePlan(file, i), a)) };
       return p;
     }),
+  };
+  // the Bassin built (or taken away) tonight: today's bath for everyone in town, in every plan
+  return !!next.town.pool !== !!cur.town.pool ? bathTonight(out, !!next.town.pool) : out;
+}
+
+/**
+ * Tonight's bath in the Bassin, as the good smell it gives: to every citizen in town (`on`; not the ones outside), or
+ * taken from everyone (the pool is gone). In the town's statuses and in every plan's.
+ */
+export function bathTonight(file: TownFile, on: boolean): TownFile {
+  const inTown = new Set(file.base.citizens.filter((c) => !c.away).map((c) => c.id));
+  const bathe = (id: string, list: string[]) =>
+    on ? (inTown.has(id) ? addStatus(list, BATH) ?? list : list) : list.filter((s) => s !== BATH);
+  return {
+    ...file,
+    base: { ...file.base, citizens: file.base.citizens.map((c) => ({ ...c, statuses: bathe(c.id, c.statuses) })) },
+    plans: file.plans.map((p) => ({
+      ...p, own: { ...p.own, statuses: Object.fromEntries(Object.entries(p.own.statuses).map(([id, l]) => [id, bathe(id, l)])) },
+    })),
   };
 }
 

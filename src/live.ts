@@ -3,7 +3,7 @@
 import { ITEMS, RESOURCES } from './data/game';
 import { BUILD_STEPS, bankable } from './engine/rules';
 import type { Citizen, TownFile, TownType } from './engine/types';
-import { normalizeFile } from './state';
+import { bathTonight, normalizeFile } from './state';
 
 export interface LiveTown {
   mapId: number;
@@ -89,12 +89,17 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
   // figures typed for days that are now tonight or past are replaced by the game's; later days stay
   const dayTown = Object.fromEntries(Object.entries(base.dayTown ?? {}).filter(([d]) => Number(d) > live.day));
 
-  return normalizeFile({
+  let out: TownFile = {
     ...file,
     base: { ...base, town, citizens, bank, stock, dayTown, game, currentDay: live.day },
     plans: file.plans.map((p) => ({
       ...p,
       own: { ...p.own, builds: Object.fromEntries(Object.entries(p.own.builds).filter(([k]) => !isBuilt(k))) },
     })),
-  }) ?? file;
+  };
+  // the Bassin: a new day (or the pool just built) is a new bath for everyone in town; the good smell can then be
+  // taken away from whoever skipped it, and stays so until the next day
+  if (town.pool && (!base.town.pool || live.day > base.town.day)) out = bathTonight(out, true);
+  else if (!town.pool && base.town.pool) out = bathTonight(out, false);
+  return normalizeFile(out) ?? file;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyLive, type LiveTown } from './live';
 import { composePlan, emptyPlan, fileOf } from './state';
+import { projectCitizen } from './engine/rules';
 import type { Plan } from './engine/types';
 
 const live = (over: Partial<LiveTown> = {}): LiveTown => ({
@@ -71,6 +72,20 @@ describe('applyLive', () => {
   it('knows small and panda towns', () => {
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, type: 'small' } }))).town.type).toBe('small');
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, hard: true } }))).town.type).toBe('panda');
+  });
+
+  it('the Bassin: a new day is a bath for everyone in town, not for those outside', () => {
+    const pool = live({ buildings: [...live().buildings, { id: 'small_pool_#00', level: 0 }] });
+    const q = composePlan(applyLive(fileOf(start()), pool));
+    expect(q.town.pool).toBe(true);
+    expect(q.citizens.map((c) => c.statuses.includes('good_smell'))).toEqual([true, false]);
+    // taken away by hand: a sync on the same day keeps it so
+    const skipped = applyLive(fileOf({ ...q, citizens: q.citizens.map((c) => ({ ...c, statuses: [] })) }), pool);
+    expect(composePlan(skipped).citizens[0].statuses).toEqual([]);
+    // the game a day further: the plan stays on its day, the next one is projected with its bath
+    const next = composePlan(applyLive(skipped, { ...pool, day: 8 }));
+    expect(next.citizens[0].statuses).toEqual([]);
+    expect(projectCitizen(next, next.citizens[0], 8).statuses).toContain('good_smell');
   });
 
   it('keeps the attack typed by hand when the game gives no estimate', () => {
