@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
+import { EMPTIES, GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
 import { bankLeft, bankable, itemBonuses, itemDefense } from '../engine/rules';
@@ -137,13 +137,16 @@ function Reserve({ plan }: { plan: Plan }) {
 }
 
 function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: number; city?: boolean }) {
-  const { L } = useI18n();
+  const { t, L } = useI18n();
+  // the town's spare copies of a reloadable weapon: the ready ones go first, then the empty ones (1 ammo each)
+  const empty = city ? Math.min(left, plan.view?.empty[it.id] ?? 0) : 0;
   const drag = useDrag({ kind: 'item', itemId: it.id, from: { kind: city ? 'city' : 'bank' } }, left > 0);
   return (
     <div className={`bank-row ${left > 0 ? '' : 'none'} ${drag.active ? 'is-dragged' : ''}`} {...drag.props} title={L(it.label)}>
       <span className="slotimg"><img className="icon" src={img.item(it)} alt="" /></span>
       <span className="nm">{L(it.label)}</span>
       <ItemStats it={it} town={plan.town} />
+      {empty > 0 && <span className="muted" title={t('ammoEmptyTip', { item: L(it.label) })}>{t('reserveEmpty_n', { n: empty })}</span>}
       <span className="left">×{left}</span>
     </div>
   );
@@ -211,6 +214,15 @@ export function CityStock({ plan, dispatch }: { plan: Plan; dispatch: (a: Action
             onSet={(count) => dispatch({ type: 'setStock', resource: r.id, count })} />
         ))}
       </div>
+      {/* empty weapons: the watch takes the ready copies first, then reloads these (one battery / water each) */}
+      <div className="sub-h city-sub"><Icon name="small_def_broken" />{t('cityStockEmpty')}</div>
+      <div className="city-list">
+        {[...EMPTIES.values()].filter((e) => !e.item).map((e) => (
+          <StockLine key={e.id} icon={img.item(e)} dim name={L(e.label)} n={plan.stock?.[e.id] ?? 0} game={plan.game?.stock[e.id]}
+            extra={<img className="icon" src={img.item(RESOURCES.get(e.uses)!)} alt={L(RESOURCES.get(e.uses)!.label)} title={L(RESOURCES.get(e.uses)!.label)} />}
+            onSet={(count) => dispatch({ type: 'setStock', resource: e.id, count })} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -256,14 +268,14 @@ function ItemStock({ plan, dispatch, all }: { plan: Plan; dispatch: (a: Action) 
 }
 
 /** One count of the town's stock: −, the count, +; when it differs from the game's, the game's count under it. */
-function StockLine({ icon, name, n, game, extra, title, onSet }: {
-  icon: string; name: string; n: number; game?: number; extra?: ReactNode; title?: string; onSet: (n: number) => void;
+function StockLine({ icon, name, n, game, extra, title, onSet, dim }: {
+  icon: string; name: string; n: number; game?: number; extra?: ReactNode; title?: string; onSet: (n: number) => void; dim?: boolean;
 }) {
   const { t } = useI18n();
   const changed = game !== undefined && game !== n;
   return (
     <div className={`bank-row city-row ${changed ? 'changed' : ''}`} style={{ cursor: 'default' }} title={title ?? name}>
-      <span className="slotimg"><img className="icon" src={icon} alt="" /></span>
+      <span className={`slotimg${dim ? ' empty-w' : ''}`}><img className="icon" src={icon} alt="" /></span>
       <span className="nm">{name}</span>
       {extra}
       <span className="ctl">

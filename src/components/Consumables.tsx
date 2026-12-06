@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { BOOSTS, ITEMS, RESOURCES, img } from '../data/game';
+import { BOOSTS, EMPTIES, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n } from '../i18n';
 import { consumption, dayStates, reloadNeeds } from '../engine/rules';
 import type { Plan } from '../engine/types';
@@ -26,23 +26,27 @@ function Sub({ id, icon, title, note, children, first }: { id: string; icon: Rea
   );
 }
 
-/** One stock line: icon, name, −/count/+, what tonight takes and what is left. */
-function StockRow({ icon, name, stock, onSet, need, title, foot }: {
+/**
+ * One stock line: icon, name, −/count/+, what tonight takes and what is left (or `needNode`). `sub`: a line under
+ * another (an ammo's weapons), `dim`: greyed icon (an empty weapon).
+ */
+function StockRow({ icon, name, stock, onSet, need, title, foot, needNode, sub, dim }: {
   icon: string; name: string; stock: number; onSet: (n: number) => void; need: number; title?: string; foot?: ReactNode;
+  needNode?: ReactNode; sub?: boolean; dim?: boolean;
 }) {
   const { t } = useI18n();
   const left = stock - need;
   return (
-    <div className="reload-row">
-      <span className="slotimg"><img className="icon" src={icon} alt="" /></span>
+    <div className={`reload-row${sub ? ' sub' : ''}`} title={title}>
+      <span className={`slotimg${dim ? ' empty-w' : ''}`}><img className="icon" src={icon} alt="" /></span>
       <span className="nm" title={name}>{name}</span>
       <span className="ctl">
         <button type="button" className="gw-btn small" disabled={stock === 0} aria-label={`− ${name}`} onClick={() => onSet(stock - 1)}>−</button>
         <input className="input" type="number" min={0} value={stock} aria-label={`${t('inBank')} : ${name}`} onChange={(e) => onSet(Number(e.target.value))} />
         <button type="button" className="gw-btn small" aria-label={`+ ${name}`} onClick={() => onSet(stock + 1)}>+</button>
       </span>
-      <span className="need" title={title}>
-        {need > 0 ? <>−{need} → <b style={{ color: left < 0 ? 'var(--bad)' : left === 0 ? 'var(--warn)' : 'var(--ok)' }}>{left}</b></> : <span className="muted">—</span>}
+      <span className="need">
+        {needNode !== undefined ? needNode : need > 0 ? <>−{need} → <b style={{ color: left < 0 ? 'var(--bad)' : left === 0 ? 'var(--warn)' : 'var(--ok)' }}>{left}</b></> : <span className="muted">—</span>}
       </span>
       {foot && <span className="nights" style={{ color: left < 0 ? 'var(--bad)' : 'var(--strip-text)' }}>{foot}</span>}
     </div>
@@ -50,8 +54,9 @@ function StockRow({ icon, name, stock, onSet, need, title, foot }: {
 }
 
 /**
- * Follow-up of everything the night watch uses up (worst case: zombies get past the walls):
- * batteries and water to reload emptied weapons, single-use items, items that break.
+ * Follow-up of everything the night watch uses up (worst case: zombies get past the walls): the ammo stock (batteries,
+ * water) with the weapons it reloads (ready copies are taken first, each empty one taken costs one unit; the ones
+ * carried come back empty), alcohol and drugs, single-use items, items that break.
  */
 export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
   const { t, L } = useI18n();
@@ -65,6 +70,11 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
     if (stock < need) return t('reloadShort', { n: need - stock });
     const n = Math.floor(stock / need);
     return t(n === 1 ? 'reloadNight1' : 'reloadNights', { n });
+  };
+  // after tonight: the units left reload the weapons the night empties how many nights in a row
+  const ammoNights = (left: number, emptied: number) => {
+    const k = Math.floor(left / emptied);
+    return t(k === 0 ? 'ammoNights0' : k === 1 ? 'ammoNight1' : 'ammoNights', { n: k });
   };
   const used = rows.filter((r) => r.fate === 'used' || r.fate === 'worn');
   const broken = rows.filter((r) => r.fate === 'broken');
@@ -117,13 +127,37 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
       <Sub id="reload" first icon={<img className="icon" src={img.item(RESOURCES.get('pile_#00') ?? [...RESOURCES.values()][0])} alt="" />} title={t('reloadTitle')} note={t('consReloadNote')}>
         {reloads.map((n) => {
           const r = RESOURCES.get(n.resource)!;
+          const left = n.stock - n.need;
+          // tonight's reloads, then what reloading the weapons the night empties leaves
+          const foot = n.free ? t('valveFree') : left < 0 ? t('reloadShort', { n: -left })
+            : n.emptied > 0 ? <>{t('ammoEmptied', { n: n.emptied })} · {ammoNights(left, n.emptied)}</> : null;
           return (
-            <StockRow
-              key={n.resource} icon={img.item(r)} name={L(r.label)} stock={n.stock} need={n.need}
-              title={n.items.map((x) => `${L(ITEMS.get(x.id)!.label)} ×${x.count}`).join(', ')}
-              onSet={(c) => dispatch({ type: 'setStock', resource: n.resource, count: c })}
-              foot={n.free ? t('valveFree') : nightsText(n.stock, n.need)}
-            />
+            <div key={n.resource} className="ammo">
+              <StockRow
+                icon={img.item(r)} name={L(r.label)} stock={n.stock} need={n.need}
+                title={n.items.length ? `${t('ammoReloadTip')} ${n.items.map((x) => `${L(ITEMS.get(x.id)!.label)} ×${x.count}`).join(', ')}` : undefined}
+                onSet={(c) => dispatch({ type: 'setStock', resource: n.resource, count: c })}
+                foot={foot}
+              />
+              {n.weapons.map((w) => {
+                const e = EMPTIES.get(w.empty)!;
+                const parts = [t('ammoReady', { n: w.ready })];
+                if (w.reloaded) parts.push(t('ammoReloaded', { n: w.reloaded }));
+                if (w.dry) parts.push(t('ammoDry', { n: w.dry }));
+                if (w.emptied) parts.push(t('ammoBackEmpty', { n: w.emptied }));
+                return (
+                  <StockRow
+                    key={w.empty} sub dim={!e.item} icon={img.item(e)} name={L(e.label)} stock={w.emptyCount} need={w.reloaded}
+                    title={t('ammoEmptyTip', { item: L(ITEMS.get(w.id)!.label) })}
+                    needNode={w.reloaded > 0 && !n.free
+                      ? <>−{w.reloaded}<img className="icon" src={img.item(r)} alt={L(r.label)} /></>
+                      : <span className="muted">—</span>}
+                    onSet={(c) => dispatch(e.item ? { type: 'setBank', itemId: e.id, count: c } : { type: 'setStock', resource: e.id, count: c })}
+                    foot={parts.join(' · ')}
+                  />
+                );
+              })}
+            </div>
           );
         })}
       </Sub>

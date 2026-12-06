@@ -296,8 +296,10 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
     }
     // from the day's stock, or (none left there) from what the bank can spare that day
     const spare = plan.view?.reserve[p.itemId] ?? 0;
-    if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };
-    if (p.from.kind === 'city' && spare <= 0) return { refuse: 'refuse_noSpare' };
+    // none left but empty copies with no ammo to reload them
+    const noSpare = plan.view?.dry[p.itemId] ? 'refuse_noAmmo' : 'refuse_noSpare';
+    if (p.from.kind === 'bank' && (bankLeft(plan)[p.itemId] ?? 0) + spare <= 0) return { refuse: noSpare };
+    if (p.from.kind === 'city' && spare <= 0) return { refuse: noSpare };
     const why = canCarry(w.items, it, c);
     // a heavy survival item: room is made (their heavy item goes to someone else, or the least useful one goes back)
     const room = why === 'refuse_heavy' && it.survival > 0 ? giveHeavy(plan, p.itemId, p.from, c.id) : null;

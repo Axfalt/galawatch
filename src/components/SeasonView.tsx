@@ -308,8 +308,10 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     }
     // from the day's stock, or (none left there) from what the town can spare
     const spare = v.view?.reserve[p.itemId] ?? 0;
-    if (p.from.kind === 'bank' && (bankLeft(v)[p.itemId] ?? 0) + spare <= 0) return { refuse: 'refuse_noSpare' };
-    if (p.from.kind === 'city' && spare <= 0) return { refuse: 'refuse_noSpare' };
+    // none left but empty copies with no ammo to reload them
+    const noSpare = v.view?.dry[p.itemId] ? 'refuse_noAmmo' : 'refuse_noSpare';
+    if (p.from.kind === 'bank' && (bankLeft(v)[p.itemId] ?? 0) + spare <= 0) return { refuse: noSpare };
+    if (p.from.kind === 'city' && spare <= 0) return { refuse: noSpare };
     const why = canCarry(cell.items, it, v.citizens.find((x) => x.id === c.id) ?? c);
     // a heavy survival item: room is made (their heavy item goes to someone else, or the least useful one goes back)
     const room = why === 'refuse_heavy' && it.survival > 0 ? giveHeavy(v, p.itemId, p.from, c.id) : null;
@@ -644,7 +646,8 @@ function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; 
       const spareNow = items.filter((x) => (left[x.id] ?? 0) > 0);
       const it = spareNow.filter((x) => !fits(drawn, x)).sort((a, b) => (left[b.id] ?? 0) - (left[a.id] ?? 0))[0];
       if (!it) {
-        why = spareNow.length ? fits(drawn, spareNow[0]) : i === 0 ? (city > 0 ? 'refuse_noSpare' : 'refuse_none') : null;
+        why = spareNow.length ? fits(drawn, spareNow[0])
+          : i === 0 ? (items.some((x) => s.dry[x.id]) ? 'refuse_noAmmo' : city > 0 ? 'refuse_noSpare' : 'refuse_none') : null;
         break;
       }
       left[it.id] -= 1;
