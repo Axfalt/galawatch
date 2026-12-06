@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, currentDay, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, projectSeason, watcherCap } from './rules';
+import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, currentDay, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, poolBath, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
 import { composePlan, fileOf, fileReducer, giveHeavy, normalizeFile, reducer, transferStatus } from '../state';
 import type { Citizen, Plan, Town } from './types';
@@ -577,6 +577,52 @@ describe('passing a status to another citizen', () => {
     plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 'a', status: 'tamer_guard_1' } });
     plan = reducer(plan, { type: 'onDay', day: 6, action: transferStatus('a', 'b', 'tamer_guard_1') });
     expect(plan.dayStatus).toEqual({ 6: { b: ['tamer_guard_1'] } });
+  });
+});
+
+describe('Bassin: every citizen in town bathes every day', () => {
+  const smell = (o: Partial<Citizen> = {}) => cit({ statuses: ['good_smell'], ...o });
+  it('a bath counts while the counter is under the fatigue %, and only with the good smell and the pool', () => {
+    const pool = town({ pool: true });
+    expect(poolBath(smell({ pastWatches: 2 }), pool)).toBe(1);
+    expect(poolBath(smell({ pastWatches: 1, baths: 1 }), pool)).toBe(1); // at the cap
+    expect(poolBath(smell({ pastWatches: 10 }), pool)).toBe(0); // fatigue read out of range: 0
+    expect(poolBath(cit({ pastWatches: 2 }), pool)).toBe(0); // skipped the bath
+    expect(poolBath(smell({ pastWatches: 2 }), town())).toBe(0); // no pool
+  });
+  it("tonight's bath lowers the death chance; the aroma takes away wound and terror", () => {
+    const c = computeWatcher(smell({ pastWatches: 2 }), {}, town({ pool: true }));
+    expect(c.death).toBe(11);
+    expect(c.deathLines.find((l) => l.k === 'baths')).toEqual({ k: 'baths', value: -1 }); // no counter shown
+    expect([c.wound, c.terror]).toEqual([0, 0]);
+  });
+  const plan = (o: Partial<Plan> = {}, c = smell({ pastWatches: 2 })) => ({
+    version: 1, town: town({ pool: true }), citizens: [c], bank: {}, season: { a: [10, 11] }, watch: [{ citizenId: 'a', items: {} }], ...o,
+  }) as Plan;
+  it('baths go on every later day, resting or not, and the counter carries over', () => {
+    const cells = projectSeason(plan(), plan().citizens[0], [9, 10, 11, 12]);
+    expect(cells.map((x) => x.death)).toEqual([11, 15, 25, 34]); // without the pool: 12, 17, 28, 38
+    expect(cells.every((x) => x.statuses.includes('good_smell'))).toBe(true);
+    // baths typed tonight are kept on later days
+    const typed = plan({ town: town() }, cit({ pastWatches: 2, baths: 3 }));
+    expect(projectSeason(typed, typed.citizens[0], [10])[0].death).toBe(14);
+  });
+  it('the bath taken away on a day: no aroma, no bath that day, the next ones go on', () => {
+    let p = reducer(plan(), { type: 'onDay', day: 10, action: { type: 'removeStatus', citizenId: 'a', status: 'good_smell' } });
+    expect(p.dayStatus).toEqual({ 10: { a: ['-good_smell'] } });
+    const cells = projectSeason(p, p.citizens[0], [10, 11, 12]);
+    expect(cells.map((x) => x.death)).toEqual([16, 26, 35]);
+    expect(cells[0].statuses).not.toContain('good_smell');
+    p = reducer(p, { type: 'onDay', day: 10, action: { type: 'addStatus', citizenId: 'a', status: 'good_smell' } });
+    expect(p.dayStatus ?? {}).toEqual({});
+  });
+  it('planned on a day: baths from the day after (the pool fills at the day change)', () => {
+    const p = reducer(plan({ town: town() }, cit({ pastWatches: 2 })), { type: 'build', key: 'pool', day: 10 });
+    expect(townForDay(p, 10).pool).toBeFalsy();
+    expect(townForDay(p, 11).pool).toBe(true);
+    const cells = projectSeason(p, p.citizens[0], [9, 10, 11, 12]);
+    expect(cells.map((x) => x.death)).toEqual([12, 17, 27, 36]);
+    expect(cells.map((x) => x.statuses.includes('good_smell'))).toEqual([false, false, true, true]);
   });
 });
 

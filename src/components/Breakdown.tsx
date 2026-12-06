@@ -24,7 +24,7 @@ export function Breakdown({ plan, citizenId, onClose }: { plan: Plan; citizenId:
     }
     if (l.k === 'building' && l.ref) return <><img className="icon" src={img.building(l.ref)} alt="" /> {L(BUILDINGS.get(l.ref)!.label)}</>;
     if (l.k === 'fatigue' || l.k === 'fatiguePro') return <>{base} ({l.count === 1 ? t('pastWatches1') : t('pastWatchesN', { n: l.count ?? 0 })})</>;
-    if (l.k === 'baths') return <>{base} ×{l.count}</>;
+    if (l.k === 'baths') return <><img className="icon" src={img.building('small_pool_#00')} alt="" /> {base}</>;
     return <>{base}</>;
   };
 
