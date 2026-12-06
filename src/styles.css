@@ -241,6 +241,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
   font-size: 14px; font-weight: 900; font-variant: small-caps; color: var(--strip-text);
 }
 .bank-group h3 .note { margin-left: auto; font-size: 11px; font-weight: 700; font-variant: normal; color: var(--soft); }
+/* day's stock: groups and sub-groups fold on a click of their title (a folded one shows its free copies) */
+.bank-group h3 .fold-btn, .bank-sub .fold-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; cursor: pointer; }
+.bank-sub button.sub-h.fold-btn { gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
+.bank-group h3 .fold-btn:hover, .bank-sub .fold-btn:hover { color: #fff; }
+.bank-group h3 .fold-btn:focus-visible, .bank-sub .fold-btn:focus-visible { outline: 2px solid var(--warn); }
+.fold-btn .count { margin-left: auto; font-variant: normal; color: #fff; }
 .bank-sub { padding-left: 6px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .bank-sub .sub-h, .reloads .sub-h, .reserve .sub-h, .sub-h.city-sub { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
 .bank-sub .sub-h .note, .reloads .sub-h .note, .reserve .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
