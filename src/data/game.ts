@@ -87,6 +87,23 @@ export const STATUSES = byId(GAME.statuses);
 export const PROFESSIONS = byId(GAME.professions);
 export const BUILDINGS = byId(GAME.buildings);
 
+/**
+ * Empty version of a weapon that a resource reloads (taser off, empty water pistol…), keyed by the game's id. Reloaded
+ * (one unit of `uses`), it becomes `weapon`. `item`: the empty version is a watch item of its own (bedside lamp off),
+ * counted in the bank; the others are counted in the stock. `icon`: the loaded weapon's (shown greyed) unless `item`.
+ */
+export interface EmptyProto { id: string; weapon: string; uses: string; label: Label; icon: string; item: boolean }
+export const EMPTIES = new Map<string, EmptyProto>();
+for (const it of GAME.items) {
+  const r = it.reload;
+  if (it.fate !== 'emptied' || !r?.uses || EMPTIES.has(r.empty)) continue;
+  const weapon = ITEMS.get(r.into ?? it.id) ?? it;
+  const own = ITEMS.get(r.empty);
+  EMPTIES.set(r.empty, { id: r.empty, weapon: weapon.id, uses: r.uses, label: r.emptyLabel ?? weapon.label, icon: (own ?? weapon).icon, item: !!own });
+}
+/** Empty versions counted in the stock (not watch items of their own). */
+export const isStockEmpty = (id: string) => EMPTIES.has(id) && !EMPTIES.get(id)!.item;
+
 export const COUNSEL_ID = 'chkspk_#00';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';

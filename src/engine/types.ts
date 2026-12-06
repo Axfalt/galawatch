@@ -77,7 +77,7 @@ export interface Plan {
    * citizens… were filled in for it); the days between are past, still projected from it. Missing: the start day.
    */
   currentDay?: number;
-  /** reload resources in the bank (battery, water…): resource id -> count */
+  /** reload resources (battery, water…), boosts and empty weapons (game id of the empty version) in the bank: id -> count */
   stock?: Record<string, number>;
   /**
    * The bank as MyHordes gave it at the last sync (watch items, and resources as in `stock`). A count of `bank` /
@@ -119,6 +119,10 @@ export interface DayView {
   reserve: Record<string, number>;
   /** drawn beyond what the town holds */
   over: Record<string, number>;
+  /** reloadable weapon -> empty copies among the town's spare ones (drawn once the ready ones are gone, 1 ammo each) */
+  empty: Record<string, number>;
+  /** reloadable weapon -> empty copies the town holds that no ammo is left to reload (cannot be drawn) */
+  dry: Record<string, number>;
 }
 
 export interface Scenario {

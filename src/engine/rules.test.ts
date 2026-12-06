@@ -287,17 +287,25 @@ describe('plan helpers', () => {
     const plan = { version: 1, town: town(), citizens: [], season: {}, bank: { 'bed_#00': 2 }, watch: [{ citizenId: 'a', items: { 'bed_#00': 1 } }] } as Plan;
     expect(bankLeft(plan)['bed_#00']).toBe(1);
   });
-  it('reload needs: batteries and water counted separately', () => {
+  it('reload needs: ready weapons first, each empty one taken costs one unit (batteries and water apart)', () => {
     const plan = {
-      version: 1, town: town(), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], season: {}, stock: { 'pile_#00': 1 },
-      bank: { 'taser_#00': 2, 'chainsaw_#00': 1, 'watergun_3_#00': 1 },
+      version: 1, town: town(), citizens: [cit({ id: 'a' }), cit({ id: 'b' })], season: {},
+      stock: { 'pile_#00': 1, 'taser_empty_#00': 2, 'chainsaw_empty_#00': 1 },
+      bank: { 'taser_#00': 1, 'watergun_3_#00': 1 },
       watch: [{ citizenId: 'a', items: { 'taser_#00': 2, 'chainsaw_#00': 1 } }, { citizenId: 'b', items: { 'watergun_3_#00': 1 } }],
     } as Plan;
     const r = Object.fromEntries(reloadNeeds(plan).map((x) => [x.resource, x]));
-    expect(r['pile_#00'].need).toBe(3);
-    expect(r['pile_#00'].stock).toBe(1);
-    expect(r['water_#00'].need).toBe(1);
-    expect(reloadNeeds({ ...plan, town: town({ armory: false }) }).every((x) => x.need === 0)).toBe(true);
+    // one ready taser, then one empty taser takes the only battery: the empty chainsaw cannot be taken
+    expect(r['pile_#00']).toMatchObject({ need: 1, stock: 1, emptied: 2 });
+    expect(r['pile_#00'].items).toEqual([{ id: 'taser_#00', count: 1 }]);
+    expect(r['pile_#00'].weapons.find((w) => w.id === 'taser_#00')).toMatchObject({ ready: 1, emptyCount: 2, dry: 1, reloaded: 1, emptied: 2 });
+    expect(r['pile_#00'].weapons.find((w) => w.id === 'chainsaw_#00')).toMatchObject({ ready: 0, emptyCount: 1, dry: 1, reloaded: 0 });
+    expect(dayStates(plan, plan.town.day)[0].over).toEqual({ 'chainsaw_#00': 1 });
+    // the water pistol is ready: no water tonight, it comes back empty
+    expect(r['water_#00']).toMatchObject({ need: 0, emptied: 1 });
+    // without the Armory nothing comes back empty, but an empty weapon taken is still reloaded
+    const off = Object.fromEntries(reloadNeeds({ ...plan, town: town({ armory: false }) }).map((x) => [x.resource, x]));
+    expect(off['pile_#00']).toMatchObject({ need: 1, emptied: 0 });
   });
   it('consumption: single-use and breakable items carried tonight', () => {
     const plan = {
@@ -458,9 +466,13 @@ describe('stock across planned nights', () => {
       season: { b: [6] }, dayWatch: { 6: [{ citizenId: 'b', items: { 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 } }] },
     } as unknown as Plan;
     const [d5, d6] = dayStates(plan, 6);
-    expect(d5.used).toEqual({ 'coffee_#00': 2, 'pile_#00': 1 });
+    // the taser is ready tonight: no battery; it comes back empty and day 6 reloads it
+    expect(d5.used).toEqual({ 'coffee_#00': 2 });
     expect(d6.bank).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
-    expect(d6.stock['pile_#00']).toBe(0);
+    expect(d6.empty).toEqual({ 'taser_#00': 1 });
+    expect(d6.reloaded).toEqual({ 'taser_#00': 1 });
+    expect(d6.used['pile_#00']).toBe(1);
+    expect(d6.stock['pile_#00']).toBe(1);
     expect(d6.short).toEqual({ 'coffee_#00': 1 }); // b wanted 2 coffees, only 1 left
     expect(planForDay(plan, 6).watch[0].items).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
     // without the Armory nothing is used up
@@ -637,8 +649,11 @@ describe('two-step watch: each day draws from the town, then shares it out', () 
     const plan = { ...base(), draw: { 5: { 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 } }, watch: [{ citizenId: 'a', items: { 'coffee_#00': 1, 'taser_#00': 1 } }] };
     const [d5, d6] = dayStates(plan, 6);
     expect(d5.drawn).toEqual({ 'coffee_#00': 2, 'cutcut_#00': 1, 'taser_#00': 1 });
-    expect(d5.used).toMatchObject({ 'coffee_#00': 2, 'pile_#00': 1 }); // both coffees drawn are planned for the night
-    expect(d6.bank).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1, 'taser_#00': 1 });
+    expect(d5.used).toEqual({ 'coffee_#00': 2 }); // both coffees drawn are planned for the night, the taser was ready
+    // carried, the taser comes back empty; no battery in stock: it cannot be drawn on day 6
+    expect(d6.bank).toEqual({ 'coffee_#00': 1, 'cutcut_#00': 1 });
+    expect(d6.empty).toEqual({ 'taser_#00': 1 });
+    expect(d6.dry).toEqual({ 'taser_#00': 1 });
     // tonight's view: the day's stock, what is left to hand out, what the town can still spare
     const v = planForDay(plan, 5);
     expect(v.bank).toEqual(d5.drawn);
@@ -735,9 +750,51 @@ describe('two-step watch: each day draws from the town, then shares it out', () 
     expect(planForDay({ ...plan, draw: { 6: { 'torch_#00': 2 } } }, 5).view?.reserve['torch_#00']).toBeUndefined();
   });
 
+  it('reloadable weapons: ready copies first, then the empty ones, one unit of ammo each; carried ones come back empty', () => {
+    const plan = {
+      ...base(), bank: { 'taser_#00': 1, 'watergun_1_#00': 1, 'lamp_#00': 1 },
+      stock: { 'pile_#00': 3, 'water_#00': 0, 'taser_empty_#00': 2 },
+      season: { a: [6, 7] }, watch: [{ citizenId: 'a', items: { 'taser_#00': 2, 'watergun_1_#00': 1 } }],
+      draw: { 5: { 'taser_#00': 2, 'watergun_1_#00': 1 }, 6: { 'taser_#00': 3, 'lamp_on_#00': 1 }, 7: { 'taser_#00': 3 } },
+      dayWatch: { 6: [{ citizenId: 'a', items: { 'taser_#00': 2 } }], 7: [{ citizenId: 'a', items: { 'taser_#00': 3 } }] },
+    } as unknown as Plan;
+    const [d5, d6, d7] = dayStates(plan, 7);
+    // tonight: the ready taser, then one empty (a battery); the water pistol (1 charge left) is ready
+    expect(d5.bank['taser_#00']).toBe(3);
+    expect(d5.empty).toEqual({ 'taser_#00': 2, 'lamp_on_#00': 1 }); // the bedside lamp off reloads into a lamp on
+    expect(d5.reloaded).toEqual({ 'taser_#00': 1 });
+    expect(d5.used).toEqual({ 'pile_#00': 1 });
+    expect(d5.emptied).toEqual({ 'taser_#00': 2, 'watergun_1_#00': 1 });
+    // day 6: all three tasers are empty (two came back), the empty pistol goes with them under the full one
+    expect(d6.stock).toMatchObject({ 'pile_#00': 2, 'taser_empty_#00': 3, 'watergun_empty_#00': 1 });
+    expect(d6.empty).toMatchObject({ 'taser_#00': 3, 'watergun_3_#00': 1, 'lamp_on_#00': 1 });
+    expect(d6.bank['lamp_#00']).toBe(1);
+    // 2 batteries left: two tasers reloaded; no ammo for the third one nor the lamp, they cannot be drawn
+    expect(d6.reloaded).toEqual({ 'taser_#00': 2 });
+    expect(d6.used['pile_#00']).toBe(2);
+    expect(d6.over).toEqual({ 'taser_#00': 1, 'lamp_on_#00': 1 });
+    expect(d6.dry).toEqual({ 'taser_#00': 1, 'lamp_on_#00': 1, 'watergun_3_#00': 1 }); // no water either
+    expect(d6.bank['taser_#00']).toBe(2); // what the town can give that day
+    expect(d6.emptied).toEqual({ 'taser_#00': 2 });
+    // day 7: no battery left, all three tasers empty: none can be drawn
+    expect(d7.stock['pile_#00']).toBe(0);
+    expect(d7.empty['taser_#00']).toBe(3);
+    expect(d7.bank['taser_#00']).toBeUndefined();
+    expect(d7.over).toEqual({ 'taser_#00': 3 });
+    expect(planForDay(plan, 7).view?.dry['taser_#00']).toBe(3);
+    // the empty copies count in what the town can give, as far as the ammo goes (shared by every battery weapon)
+    expect(planForDay(plan, 5).view?.city['taser_#00']).toBe(3);
+    const short = { ...plan, stock: { ...plan.stock, 'pile_#00': 1 } };
+    expect(planForDay(short, 5).view?.city['taser_#00']).toBe(2);
+    expect(planForDay(short, 5).view?.empty).toEqual({}); // the battery left went to the taser drawn
+    // drawing one more taser is refused: no battery left
+    const more = reducer(planForDay(short, 5), { type: 'draw', itemId: 'taser_#00', count: 3 });
+    expect(more.view?.draw['taser_#00']).toBe(2);
+  });
+
   it('Robinetterie: water weapons use no water ration', () => {
     const plan = {
-      ...base(), bank: { 'watergun_3_#00': 1, 'taser_#00': 1 }, stock: { 'water_#00': 2, 'pile_#00': 2 },
+      ...base(), bank: {}, stock: { 'water_#00': 2, 'pile_#00': 2, 'watergun_empty_#00': 1, 'taser_empty_#00': 1 },
       watch: [{ citizenId: 'a', items: { 'watergun_3_#00': 1, 'taser_#00': 1 } }], draw: { 5: { 'watergun_3_#00': 1, 'taser_#00': 1 } },
     } as Plan;
     expect(dayStates(plan, 5)[0].used).toEqual({ 'water_#00': 1, 'pile_#00': 1 });

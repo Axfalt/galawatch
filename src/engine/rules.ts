@@ -4,7 +4,7 @@
 //   watch total:            src/Service/TownHandler.php (calculate_watch_def) + NightlyHandler.php (scale)
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
-import { BOOSTS, COUNSEL_ID, GAME, ITEMS, PROFESSIONS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
+import { BOOSTS, COUNSEL_ID, EMPTIES, GAME, ITEMS, PROFESSIONS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
 import type { Citizen, DayView, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
@@ -248,14 +248,37 @@ export function itemOutcome(it: ItemProto, town: Town): 'kept' | ItemProto['fate
   return it.fate === 'intact' ? 'kept' : it.fate;
 }
 
+/** A reloadable weapon (its loaded version, all charge levels together) on a day. */
+export interface WeaponAmmo {
+  /** the loaded version reloading gives (full water pistol…) */
+  id: string;
+  /** its empty version (game id) */
+  empty: string;
+  /** ready copies the town holds (any charge level) */
+  ready: number;
+  /** empty copies the town holds */
+  emptyCount: number;
+  /** empty copies the ammo left cannot reload (they cannot be taken) */
+  dry: number;
+  /** empty copies the day draws: reloaded, one unit each */
+  reloaded: number;
+  /** copies carried that night, back empty the next day (worst case) */
+  emptied: number;
+}
+
 export interface ReloadNeed {
   resource: string;
-  /** units needed tomorrow to reload what the watch empties (if zombies get past the walls) */
+  /** units the day spends reloading the empty weapons it draws (ready copies are drawn first) */
   need: number;
   stock: number;
+  /** weapons reloaded that day */
   items: { id: string; count: number }[];
   /** reloaded for free (water weapons once the Robinetterie is built) */
   free?: boolean;
+  /** weapons carried that night, back empty: what reloading them would cost the next day (worst case) */
+  emptied: number;
+  /** the weapons this resource reloads that the town holds or the day uses */
+  weapons: WeaponAmmo[];
 }
 
 /** The day's stock state: a day view is read from its own plan and day, a plan from tonight (or `day`). */
@@ -264,19 +287,29 @@ function stateOf(plan: Plan, day?: number): DayState {
   return dayStates(base, day ?? plan.view?.day ?? base.town.day).at(-1)!;
 }
 
-/** Batteries, water… the day's watch will use up if zombies get in, against what the town holds. */
+/** Batteries, water… the day spends reloading the empty weapons it draws, and the weapons it empties. */
 export function reloadNeeds(plan: Plan, day?: number): ReloadNeed[] {
   const s = stateOf(plan, day);
   const out = new Map<string, ReloadNeed>();
-  for (const r of RELOADS) out.set(r.id, { resource: r.id, need: 0, stock: s.stock[r.id] ?? 0, items: [], ...(r.id === WATER && s.town.valve ? { free: true } : {}) });
-  if (!s.town.armory) return [...out.values()]; // no night action runs without the Armory
-  for (const w of s.watch) for (const [id, n] of Object.entries(w.items)) {
-    const uses = ITEMS.get(id)?.reload?.uses;
-    if (!uses || n <= 0) continue;
-    const r = out.get(uses)!;
-    if (!r.free) r.need += n;
-    const row = r.items.find((x) => x.id === id);
-    if (row) row.count += n; else r.items.push({ id, count: n });
+  for (const r of RELOADS) out.set(r.id, { resource: r.id, need: 0, stock: s.stock[r.id] ?? 0, items: [], emptied: 0, weapons: [], ...(r.id === WATER && s.town.valve ? { free: true } : {}) });
+  for (const e of EMPTIES.values()) {
+    const r = out.get(e.uses);
+    if (!r) continue;
+    // every charge level of the weapon: the ready copies of each, what the night empties
+    const family = GAME.items.filter((it) => it.fate === 'emptied' && it.reload?.empty === e.id).map((it) => it.id);
+    const emptyCount = s.empty[e.weapon] ?? 0, dry = s.dry[e.weapon] ?? 0;
+    const ready = family.reduce((n, id) => n + (s.bank[id] ?? 0), 0) - (emptyCount - dry);
+    const w: WeaponAmmo = {
+      id: e.weapon, empty: e.id, ready, emptyCount, dry, reloaded: s.reloaded[e.weapon] ?? 0,
+      emptied: family.reduce((n, id) => n + (s.emptied[id] ?? 0), 0),
+    };
+    if (!w.reloaded && !w.emptied && !w.ready && !w.emptyCount) continue;
+    r.weapons.push(w);
+    r.emptied += w.emptied;
+    if (w.reloaded) {
+      r.items.push({ id: w.id, count: w.reloaded });
+      if (!r.free) r.need += w.reloaded;
+    }
   }
   return [...out.values()];
 }
@@ -721,7 +754,8 @@ export function planForDay(plan: Plan, day: number): Plan {
   const states = dayStates(plan, d, true);
   const i = d - today;
   const s = states[i];
-  const view: DayView = { day: d, base: plan, city: s.bank, draw: s.draw, reserve: reserveAt(states, i), over: s.over };
+  const empty = Object.fromEntries(Object.entries(s.empty).map(([id, k]) => [id, k - (s.reloaded[id] ?? 0) - (s.dry[id] ?? 0)]).filter(([, k]) => (k as number) > 0));
+  const view: DayView = { day: d, base: plan, city: s.bank, draw: s.draw, reserve: reserveAt(states, i), over: s.over, empty, dry: s.dry };
   const citizens = d === today ? plan.citizens : plan.citizens.map((c) => projectCitizen(plan, c, d));
   return { ...plan, town: s.town, citizens, watch: s.watch, bank: s.drawn, stock: s.stock, view };
 }
@@ -740,8 +774,22 @@ export interface DayState {
   day: number;
   /** the town that day (buildings planned, attack) */
   town: Town;
-  /** the town's stock of watch items at the start of the day (the city bank) */
+  /**
+   * the town's stock of watch items at the start of the day (the city bank): ready copies, plus for a reloadable
+   * weapon the empty copies it can reload (see `empty`)
+   */
   bank: Record<string, number>;
+  /**
+   * reloadable weapon -> empty copies the town holds (drawn once the ready ones are gone, one unit of ammo each);
+   * counted in `bank` but for the `dry` ones
+   */
+  empty: Record<string, number>;
+  /** reloadable weapon -> empty copies the ammo left that day cannot reload: they cannot be drawn */
+  dry: Record<string, number>;
+  /** reloadable weapon -> empty copies the day draws, reloaded with one unit of ammo each (counted in `used`) */
+  reloaded: Record<string, number>;
+  /** reloadable weapon -> copies carried that night, back empty the next day (worst case, Armory built) */
+  emptied: Record<string, number>;
   /** reload resources, alcohol, drugs, steaks at the start of the day */
   stock: Record<string, number>;
   /** what the plan draws that day from the town's stock */
@@ -766,8 +814,9 @@ const STATES = new WeakMap<Plan, DayState[]>();
 /**
  * Tonight to `last`, worst case (zombies get past the walls every night, Armory built). Each day draws items from
  * the town's stock; its watchers share them. That night the single-use items drawn are destroyed (the draw is the
- * day's planned use); repairable and reloadable ones go back (repaired, or reloaded: one battery / water ration
- * per emptied weapon carried, none for water weapons once the Robinetterie is built). Alcohol, drugs and steaks:
+ * day's planned use); repairable ones go back (repaired), reloadable weapons carried go back empty. A day draws a
+ * weapon's ready copies first, then its empty ones: each of those is reloaded with one battery / water ration (none
+ * for water weapons once the Robinetterie is built), and none can be drawn without one. Alcohol, drugs and steaks:
  * one per drunk / drugged watcher, per doped dog.
  * Computed once per plan (at least the 60 days after tonight); `all` returns every day computed.
  */
@@ -792,17 +841,45 @@ function computeStates(plan: Plan, last: number): DayState[] {
     const town = d === today ? plan.town : townForDay(plan, d);
     const wanted = rawWatch(plan, d);
     const draw = drawFor(plan, d, wanted);
-    const drawn: Record<string, number> = {}, over: Record<string, number> = {};
+    // empty weapons the town holds can be drawn as their loaded version, once its ready copies are gone (an empty
+    // version that is a watch item of its own only gives what the day does not draw as itself)
+    const empty: Record<string, number> = {};
+    for (const e of EMPTIES.values()) {
+      const k = e.item ? (bank[e.id] ?? 0) - (draw[e.id] ?? 0) : stock[e.id] ?? 0;
+      if (k > 0) empty[e.weapon] = (empty[e.weapon] ?? 0) + k;
+    }
+    // ammo to reload them, shared by the weapons it fits (water is free with the Robinetterie), given in draw order:
+    // an empty copy with no ammo left cannot be taken
+    const ammo: Record<string, number> = {};
+    for (const r of RELOADS) ammo[r.id] = r.id === WATER && town.valve ? Infinity : stock[r.id] ?? 0;
+    const ammoOf = (id: string) => ITEMS.get(id)!.reload!.uses!;
+    const drawn: Record<string, number> = {}, over: Record<string, number> = {}, reloaded: Record<string, number> = {};
     for (const [id, k] of Object.entries(draw)) {
-      const got = Math.min(k, bank[id] ?? 0);
+      const ready = Math.min(k, bank[id] ?? 0);
+      const r = empty[id] ? Math.min(k - ready, empty[id], ammo[ammoOf(id)]) : 0;
+      if (r > 0) { reloaded[id] = r; ammo[ammoOf(id)] -= r; }
+      const got = ready + r;
       if (got > 0) drawn[id] = got;
       if (k > got) over[id] = k - got;
+    }
+    // what the town holds that day: ready copies, plus the empty ones reloaded or that the ammo left could reload
+    const held = { ...bank }, dry: Record<string, number> = {};
+    for (const [id, k] of Object.entries(empty)) {
+      const r = reloaded[id] ?? 0;
+      const can = Math.min(k - r, ammo[ammoOf(id)]);
+      if (r + can > 0) held[id] = (held[id] ?? 0) + r + can;
+      if (k - r - can > 0) dry[id] = k - r - can;
     }
     const watch = fitWatch(wanted, { ...plan, bank: drawn });
     const short: Record<string, number> = {};
     const want = carriedOf(wanted, plan.citizens), got = carriedOf(watch, plan.citizens), all = carriedOf(watch);
     for (const [id, k] of Object.entries(want)) if (k > (got[id] ?? 0)) short[id] = k - (got[id] ?? 0);
-    const used: Record<string, number> = {}, worn: Record<string, number> = {};
+    const used: Record<string, number> = {}, worn: Record<string, number> = {}, emptied: Record<string, number> = {};
+    // empty weapons drawn: one unit of ammo each to reload them (water is free with the Robinetterie)
+    for (const [id, k] of Object.entries(reloaded)) {
+      const uses = ITEMS.get(id)!.reload!.uses!;
+      if (!(uses === WATER && town.valve)) used[uses] = (used[uses] ?? 0) + k;
+    }
     // alcohol / drugs: one per watcher who is drunk / drugged that night (tonight's statuses, or the ones
     // planned on a later day: these wear off, so they are always planned)
     for (const b of BOOSTS) {
@@ -823,14 +900,22 @@ function computeStates(plan: Plan, last: number): DayState[] {
         const back = it.fate === 'worn' ? it.reload?.empty : undefined;
         if (back && ITEMS.has(back)) worn[back] = (worn[back] ?? 0) + k;
       }
-      for (const [id, k] of Object.entries(all)) {
-        const uses = ITEMS.get(id)?.reload?.uses;
-        if (uses && !(uses === WATER && town.valve)) used[uses] = (used[uses] ?? 0) + k;
-      }
+      for (const [id, k] of Object.entries(all)) if (ITEMS.get(id)?.reload?.uses) emptied[id] = k;
     }
-    out.push({ day: d, town, bank, stock, draw, drawn, over, watch, used, worn, short });
+    out.push({ day: d, town, bank: held, empty, dry, reloaded, emptied, stock, draw, drawn, over, watch, used, worn, short });
     bank = { ...bank };
     stock = { ...stock };
+    // reloaded copies join the ready ones, carried ones come back empty
+    const move = (id: string, k: number) => {
+      const e = ITEMS.get(id)!.reload!.empty;
+      const into = EMPTIES.get(e)?.item ? bank : stock;
+      into[e] = (into[e] ?? 0) + k;
+      if (into === bank && bank[e] <= 0) delete bank[e];
+      bank[id] = (bank[id] ?? 0) - k;
+      if (bank[id] <= 0) delete bank[id];
+    };
+    for (const [id, k] of Object.entries(reloaded)) move(id, -k);
+    for (const [id, k] of Object.entries(emptied)) move(id, k);
     for (const [id, k] of Object.entries(used)) {
       if (id in bank) { bank[id] -= k; if (bank[id] <= 0) delete bank[id]; }
       if (RESOURCES.has(id)) stock[id] = Math.max(0, (stock[id] ?? 0) - k);

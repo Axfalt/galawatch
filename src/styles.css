@@ -278,6 +278,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .reload-row .ctl .input { width: 42px; min-height: 22px; padding: 0 4px; }
 .reload-row .need { font-weight: 800; text-align: right; white-space: nowrap; }
 .reload-row .nights { grid-column: 2 / -1; font-size: 11px; font-weight: 700; line-height: 1.1; }
+/* an ammo's weapons, under it: the editable count is the empty copies (greyed icon) */
+.ammo { display: flex; flex-direction: column; gap: 2px; }
+.reload-row.sub { margin-left: 14px; background: rgba(60, 30, 15, .35); font-size: 12px; }
+.reload-row.sub .nm { font-weight: 600; }
+.reload-row .need .icon { vertical-align: -3px; margin-left: 1px; }
+.slotimg.empty-w img { filter: grayscale(1); opacity: .6; }
 .cons-total { font-size: 13px; }
 .slotimg { width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px dotted var(--soft); background: var(--line); }
 

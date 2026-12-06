@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { ITEMS, RESOURCES } from './data/game';
+import { ITEMS, RESOURCES, isStockEmpty } from './data/game';
 import { BUILD_STEP, SURVIVAL_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
@@ -557,11 +557,11 @@ export function normalize(p: unknown): Plan | null {
         .map(([id, l]) => [id, (l as unknown[]).filter((s): s is string => typeof s === 'string' && SURVIVAL_STATUSES.includes(s))]))])),
     builds: Object.fromEntries(Object.entries(o.builds ?? {}).filter(([k, d]) => BUILD_STEP.has(k) && Number.isFinite(Number(d))).map(([k, d]) => [k, Number(d)])),
     season: Object.fromEntries(Object.entries(o.season ?? {}).filter(([k]) => ids.has(k))),
-    stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
+    stock: Object.fromEntries(Object.entries(o.stock ?? {}).filter(([k, v]) => (RESOURCES.has(k) || isStockEmpty(k)) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
     ...(o.game && typeof o.game === 'object' ? {
       game: {
         bank: counts(o.game.bank),
-        stock: Object.fromEntries(Object.entries(o.game.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
+        stock: Object.fromEntries(Object.entries(o.game.stock ?? {}).filter(([k, v]) => (RESOURCES.has(k) || isStockEmpty(k)) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
       },
     } : {}),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)
