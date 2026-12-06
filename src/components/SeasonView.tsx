@@ -607,7 +607,13 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       {[...RESOURCES.values()].map((r) => (
         <tr key={r.id}>
           <th scope="row" className="who" title={r.members ? `${L(r.label)} : ${r.members.map((m) => L(m.label)).join(', ')}` : L(r.label)}>
-            <img className="icon" src={img.item(r)} alt="" /> <span className="nm">{L(r.label)}</span>
+            <span className="who-col">
+              <span className="who-line"><img className="icon" src={img.item(r)} alt="" /> <span className="nm">{L(r.label)}</span></span>
+              {/* with MyHordes: what the game's bank really holds (secondary: the days show the plan's stock) */}
+              {plan.game && (
+                <span className="stats"><span className="num held" title={t('heldTip')}>{t('heldBank')} {plan.game.stock[r.id] ?? 0}</span></span>
+              )}
+            </span>
           </th>
           {data.cols.map(({ s }) => {
             const have = s.stock[r.id] ?? 0;
