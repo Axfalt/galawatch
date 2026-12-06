@@ -62,7 +62,7 @@ export function App() {
   else if (account) body = <AccountPlanner account={account} onLogin={() => setLoginBox('')} onLogout={doLogout} lang={lang} setLang={setLang} />;
   else {
     body = (
-      <Planner init={() => loadLocal() ?? fileOf(demoPlan())} save={saveLocal} lang={lang} setLang={setLang}
+      <Planner init={() => loadLocal() ?? fileOf(emptyPlan())} save={saveLocal} lang={lang} setLang={setLang}
         bar={<LoginLinks onPaste={() => setLoginBox('')} />} />
     );
   }
