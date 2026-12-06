@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { GAME, ITEMS, RELOADS, RESOURCES, img, type ItemProto } from '../data/game';
 import { fmtSigned, useI18n } from '../i18n';
 import { useDrag, useDrop } from '../dnd';
-import { bankLeft, bankable, itemBonuses, itemDefense } from '../engine/rules';
-import type { Plan, Town } from '../engine/types';
+import { bankLeft, bankable, heldInBank, itemBonuses, itemDefense } from '../engine/rules';
+import type { Held, Plan, Town } from '../engine/types';
 import type { Action } from '../state';
 import { Icon, Modal } from './common';
 import { readFold, writeFold } from '../settings';
@@ -144,8 +144,41 @@ function BankRow({ plan, it, left, city }: { plan: Plan; it: ItemProto; left: nu
       <span className="slotimg"><img className="icon" src={img.item(it)} alt="" /></span>
       <span className="nm">{L(it.label)}</span>
       <ItemStats it={it} town={plan.town} />
+      {plan.game?.held && <BankHeld held={plan.game.held} it={it} />}
       <span className="left">×{left}</span>
     </div>
+  );
+}
+
+/**
+ * With MyHordes: the copies of these items the game's bank really holds (summed), and that count as words:
+ * "2 ready · 1 empty · 1 broken" (ready always said when nothing else is).
+ */
+export function useHeld(held: Record<string, Held>, items: ItemProto[]) {
+  const { t, lang } = useI18n();
+  const n = { ready: 0, empty: 0, broken: 0 };
+  for (const it of items) {
+    const h = heldInBank(held, it);
+    n.ready += h.ready; n.empty += h.empty; n.broken += h.broken;
+  }
+  const word = (k: number, key: 'heldReady' | 'heldEmpty' | 'heldBroken') => `${k} ${t(key)}${lang === 'fr' && k > 1 ? 's' : ''}`;
+  const text = [
+    ...(n.ready || (!n.empty && !n.broken) ? [word(n.ready, 'heldReady')] : []),
+    ...(n.empty ? [word(n.empty, 'heldEmpty')] : []),
+    ...(n.broken ? [word(n.broken, 'heldBroken')] : []),
+  ].join(' · ');
+  return { ...n, text };
+}
+
+/** Next to an item's defense, with MyHordes: the ready copies in the game's bank, then (+N) the empty or broken ones. */
+function BankHeld({ held, it }: { held: Record<string, Held>; it: ItemProto }) {
+  const { t } = useI18n();
+  const h = useHeld(held, [it]);
+  const other = h.empty + h.broken;
+  return (
+    <span className="num held" title={`${t('heldTip')} : ${h.text}`}>
+      {t('heldBank')} {h.ready}{other > 0 && <small>+{other}</small>}
+    </span>
   );
 }
 

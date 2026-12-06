@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BATH, BUILD_STEP, BUILD_STEPS, heldInBank, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BATH, BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Held, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg, showBlocked } from './common';
-import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
+import { GroupTitle, ItemStats, SubTitle, groupItems, useHeld } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
 import { readChance, readSeasonSort, writeChance, writeSeasonSort, type ChanceMode, type CitizenSort } from '../settings';
 
@@ -671,18 +671,7 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
 /** With MyHordes: what the game's bank really holds of these items (ready, empty, broken), summed over a row's items. */
 function HeldLine({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
   const { t, lang } = useI18n();
-  const n = { ready: 0, empty: 0, broken: 0 };
-  for (const it of items) {
-    const h = heldInBank(held, it);
-    n.ready += h.ready; n.empty += h.empty; n.broken += h.broken;
-  }
-  const word = (k: number, key: 'heldReady' | 'heldEmpty' | 'heldBroken') => `${k} ${t(key)}${lang === 'fr' && k > 1 ? 's' : ''}`;
-  const parts = [
-    ...(n.ready || (!n.empty && !n.broken) ? [word(n.ready, 'heldReady')] : []),
-    ...(n.empty ? [word(n.empty, 'heldEmpty')] : []),
-    ...(n.broken ? [word(n.broken, 'heldBroken')] : []),
-  ];
-  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{parts.join(' · ')}</span>;
+  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{useHeld(held, items).text}</span>;
 }
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {
