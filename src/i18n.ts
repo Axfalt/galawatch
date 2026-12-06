@@ -272,7 +272,7 @@ const fr = {
   b_shield: 'Multiplie la défense de la veille',
   resetTown: 'Nouvelle ville',
   resetConfirm: 'Effacer toute la ville (citoyens, banque, veille) ?',
-  startOver: 'Repartir de zéro',
+  startOver: 'Mise à zéro',
   startOverTitle: 'Tout effacer : ville, citoyens, banque, veilles et plans de veille',
   startOverLiveTitle: 'Tout effacer et repartir des seules données MyHordes de la dernière synchronisation',
   startOverLiveConfirm: 'Tout effacer (veilles, plans de veille, statuts, objets réglés à la main) et repartir des données MyHordes du jour {day} ?',
