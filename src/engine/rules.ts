@@ -921,9 +921,11 @@ export function unknownAttack(town: Town, day: number): { min: number; max: numb
 /** A building, or a level of one, that changes the watch; can be planned on a later day. */
 export interface BuildStep {
   key: string;
-  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet' | 'valve';
+  field: 'roundPath' | 'adjust' | 'armory' | 'ikea' | 'petShop' | 'gutters' | 'grinder' | 'guardroom' | 'sprinkler' | 'gasGun' | 'trebuchet' | 'valve' | 'pool';
   building: string;
   level?: number;
+  /** days between its construction and its effect (the Bassin is filled at the day change: baths the day after) */
+  delay?: number;
 }
 const LEVELS = [0, 1, 2, 3];
 export const BUILD_STEPS: BuildStep[] = [
@@ -934,6 +936,7 @@ export const BUILD_STEPS: BuildStep[] = [
     ['grinder', 'small_grinder2_#00'], ['guardroom', 'small_watchmen_#02'], ['sprinkler', 'small_sprinkler_#00'],
     ['gasGun', 'small_gazspray_#00'], ['trebuchet', 'small_catapult3_#00'], ['valve', 'small_valve_#00'],
   ] as const).map(([field, building]): BuildStep => ({ key: field, field, building })),
+  { key: 'pool', field: 'pool', building: 'small_pool_#00', delay: 1 },
 ];
 export const BUILD_STEP = new Map(BUILD_STEPS.map((s) => [s.key, s]));
 
@@ -945,7 +948,7 @@ export function applyBuilds(town: Town, builds: Plan['builds'], day: number): To
   const out = { ...town };
   for (const [key, d] of Object.entries(builds ?? {})) {
     const s = BUILD_STEP.get(key);
-    if (!s || d > day) continue;
+    if (!s || d + (s.delay ?? 0) > day) continue;
     if (s.level === undefined) (out[s.field] as boolean) = true;
     else (out[s.field] as number) = Math.max(out[s.field] as number, s.level);
   }

@@ -763,6 +763,7 @@ function CellIcon({ className, payload, children }: { className: string; payload
 const BUILD_HELP: Record<BuildStep['field'], Key> = {
   roundPath: 'b_round_path', adjust: 'b_shield', armory: 'b_armor', ikea: 'b_ikea', petShop: 'b_animfence', gutters: 'b_sewers',
   grinder: 'b_grinder2', guardroom: 'b_guardroom', sprinkler: 'b_sprinkler', gasGun: 'b_gazspray', trebuchet: 'b_catapult3', valve: 'b_valve',
+  pool: 'b_pool',
 };
 
 /** Tonight's town with this building / level built (true) or taken away (false: a level goes back one). */

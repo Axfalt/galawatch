@@ -3022,6 +3022,15 @@
     "fr": "Robinetterie",
     "en": "Faucet"
    }
+  },
+  {
+   "id": "small_pool_#00",
+   "icon": "small_pool",
+   "label": {
+    "de": "Pool",
+    "fr": "Bassin",
+    "en": "Pool"
+   }
   }
  ]
 }

@@ -521,7 +521,7 @@ const FILE_KEY = 'galawatch.town.v2';
 export const emptyTown = (): Town => ({
   name: '', day: 1, type: 'normal', attackMin: 0, attackMax: 0, townDef: 0, roundPath: 0, adjust: -1,
   armory: false, ikea: false, petShop: false, gutters: false, grinder: false, guardroom: false, sprinkler: false,
-  gasGun: false, trebuchet: false, valve: false,
+  gasGun: false, trebuchet: false, valve: false, pool: false,
 });
 
 export const emptyPlan = (): Plan => ({ version: 1, town: emptyTown(), citizens: [], watch: [], bank: {}, season: {} });

@@ -27,6 +27,8 @@ export interface Town {
   trebuchet: boolean;
   /** Robinetterie: water weapons are refilled for free (no water ration) */
   valve?: boolean;
+  /** Bassin: open that day, every citizen in town bathes (the good_smell status marks who did) */
+  pool?: boolean;
 }
 
 export interface UnknownAttack {
