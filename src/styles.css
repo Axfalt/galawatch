@@ -428,10 +428,9 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .daybar .note { flex: 1 1 300px; font-size: 12px; }
 .season th.who { text-align: left; font-size: 14px; color: #fff; }
 .season th.who { position: sticky; left: 0; z-index: 1; background: var(--panel); }
-.season td.cell { min-width: 76px; max-width: 96px; height: 26px; padding: 1px 2px; text-align: center; vertical-align: middle; font-weight: 900; font-size: 13px; line-height: 1.1; border: 1px solid #000; cursor: pointer; }
+.season td.cell { min-width: 76px; max-width: 96px; height: 36px; padding: 1px 2px; text-align: center; vertical-align: middle; font-weight: 900; font-size: 13px; line-height: 1.1; border: 1px solid #000; cursor: pointer; }
 .season td.cell.rest { opacity: .55; font-weight: 600; font-size: 12px; }
-.season td.cell .cell-in { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 4px; }
-.season td.cell .rest-lbl { font-size: 9px; font-weight: 700; font-variant: small-caps; }
+.season td.cell .cell-in { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; }
 .season td.cell .cell-items { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; line-height: 1; }
 .season td.cell .cell-items span { display: inline-flex; align-items: flex-end; }
 .season td.cell .cell-items img { width: 14px; height: 14px; image-rendering: pixelated; }

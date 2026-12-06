@@ -372,19 +372,19 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
       role="checkbox"
       aria-checked={cell.watching}
       tabIndex={0}
-      aria-label={`${c.name}, ${t('day')} ${d}: ${t(chance === 'death' ? 'chanceDeath' : 'chanceSurvival')} ${shown.text}`}
-      title={[watchesLabel(t, cell.pastWatches), shown.out].filter(Boolean).join(' · ')}
+      aria-label={`${c.name}, ${t('day')} ${d}${cell.watching ? '' : ` (${t('rest')})`}: ${t(chance === 'death' ? 'chanceDeath' : 'chanceSurvival')} ${shown.text}`}
+      title={[cell.watching ? null : t('rest'), watchesLabel(t, cell.pastWatches), shown.out].filter(Boolean).join(' · ')}
       {...drop.props}
       onPointerDown={(e) => { if (picked || e.button !== 0) return; e.preventDefault(); paint.current = { on: !cell.watching }; toggle(c.id, d, !cell.watching); }}
       onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, d, paint.current.on); }}
       onKeyDown={(e) => { if (!picked && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(c.id, d, !cell.watching); } }}
     >
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
-      {/* one line: (rest) chance, then the icons; wraps only when they do not fit */}
+      {/* the chance, the icons under it (a resting day is told by its dimmed cell, not by a word) */}
       <span className="cell-in">
-        {cell.watching
-          ? <><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-          : <><small className="rest-lbl">{t('rest')}</small><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
+        <ChanceText shown={shown} />
+        <CellItems citizenId={c.id} day={d} items={cell.watching ? cell.items : {}}
+          statuses={cell.watching ? cell.statuses : cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} />
       </span>
     </td>
   );
