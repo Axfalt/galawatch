@@ -3,7 +3,7 @@ import type { Label, Lang } from './data/game';
 import { LangContext, makeT, useI18n, type Key } from './i18n';
 import { DndProvider, lockable, useDnd } from './dnd';
 import type { TownFile } from './engine/types';
-import { emptyPlan, encodeFile, fileOf, loadLocal, saveLocal, usePlan, type Action } from './state';
+import { emptyPlan, encodeFile, fileOf, hashMode, loadLocal, saveLocal, shareHash, storeKey, usePlan, type Action } from './state';
 import { SEASON_MAX_DAYS, currentDay, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { applyLive, type LiveTown } from './live';
@@ -15,9 +15,9 @@ import { TownView } from './components/TownView';
 import { SeasonView } from './components/SeasonView';
 import { BlockedPopup, Modal } from './components/common';
 import {
-  MYHORDES_LOGIN, avatarUrl, defaultTownKey, fetchAccount, logout, saveSettings, useServerTown, type Account, type SaveStatus,
+  MYHORDES_LOGIN, avatarUrl, baseKeyOf, defaultTownKey, fetchAccount, logout, modeOfKey, saveSettings, townKeyOf, useServerTown, type Account, type SaveStatus,
 } from './account';
-import { connectSettings, disconnectSettings, readLang, writeLang } from './settings';
+import { connectSettings, disconnectSettings, readLang, readMode, writeLang, writeMode, type Mode } from './settings';
 
 type Tab = 'watch' | 'season' | 'town';
 
@@ -43,6 +43,9 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
   const i18n = useMemo(() => ({ lang, t: makeT(lang), L: (l: Label) => l[lang] }), [lang]);
+  // a shared link opens in its own mode
+  const [mode, setMode] = useState<Mode>(() => hashMode() ?? readMode());
+  useEffect(() => { writeMode(mode); }, [mode]);
   // undefined: asking the server; null: logged out (or no server: static preview)
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [loginBox, setLoginBox] = useState<string | false>(takeLoginParam);
@@ -51,6 +54,7 @@ export function App() {
     if (!account) { disconnectSettings(); return; }
     connectSettings(account.settings, saveSettings);
     if (!new URLSearchParams(location.search).get('lang') && account.settings.lang) setLang(account.settings.lang);
+    if (!hashMode() && account.settings.mode) setMode(account.settings.mode);
   }, [account]);
   const doLogout = useCallback(async () => {
     await logout().catch(() => undefined);
@@ -59,11 +63,13 @@ export function App() {
 
   let body: ReactNode;
   if (account === undefined) body = <Frame>{null}</Frame>;
-  else if (account) body = <AccountPlanner account={account} onLogin={() => setLoginBox('')} onLogout={doLogout} lang={lang} setLang={setLang} />;
-  else {
+  else if (account) {
+    body = <AccountPlanner key={mode} account={account} onLogin={() => setLoginBox('')} onLogout={doLogout} lang={lang} setLang={setLang} mode={mode} setMode={setMode} />;
+  } else {
+    // each mode keeps its own town in this browser
     body = (
-      <Planner init={() => loadLocal() ?? fileOf(emptyPlan())} save={saveLocal} lang={lang} setLang={setLang}
-        bar={<LoginLinks onPaste={() => setLoginBox('')} />} />
+      <Planner key={mode} init={() => loadLocal(storeKey(mode)) ?? fileOf(emptyPlan())} save={(f) => saveLocal(f, storeKey(mode))}
+        lang={lang} setLang={setLang} mode={mode} setMode={setMode} bar={<LoginLinks onPaste={() => setLoginBox('')} />} />
     );
   }
   return (
@@ -75,11 +81,11 @@ export function App() {
 }
 
 /** Logged in: the chosen town of the account, loaded from and saved to the server. */
-function AccountPlanner({ account, onLogin, onLogout, lang, setLang }: {
-  account: Account; onLogin: () => void; onLogout: () => void; lang: Lang; setLang: (l: Lang) => void;
+function AccountPlanner({ account, onLogin, onLogout, lang, setLang, mode, setMode }: {
+  account: Account; onLogin: () => void; onLogout: () => void; lang: Lang; setLang: (l: Lang) => void; mode: Mode; setMode: (m: Mode) => void;
 }) {
   const { t } = useI18n();
-  const [townKey, setTownKey] = useState(() => defaultTownKey(account));
+  const [townKey, setTownKey] = useState(() => defaultTownKey(account, mode));
   const [generation, setGeneration] = useState(0);
   const town = useServerTown(account, townKey, generation);
   const bar = <AccountBar account={account} townKey={townKey} setTownKey={setTownKey} status={town.status} onLogin={onLogin} onLogout={onLogout} />;
@@ -101,7 +107,8 @@ function AccountPlanner({ account, onLogin, onLogout, lang, setLang }: {
   );
   return (
     <Planner key={`${townKey}:${generation}`} init={() => loaded.file} save={town.save} bar={bar} notice={notice} lang={lang} setLang={setLang}
-      live={account.live && !account.live.error && townKey === String(account.live.mapId) ? account.live : undefined} />
+      mode={mode} setMode={setMode}
+      live={account.live && !account.live.error && baseKeyOf(townKey) === String(account.live.mapId) ? account.live : undefined} />
   );
 }
 
@@ -110,13 +117,16 @@ function AccountBar({ account, townKey, setTownKey, status, onLogin, onLogout }:
 }) {
   const { t, lang } = useI18n();
   const live = account.live;
+  // only the towns of the mode shown (each mode keeps its own)
+  const mode = modeOfKey(townKey);
+  const free = townKeyOf(mode, 'free');
   const towns = new Map<string, string>();
-  if (live && !live.error) towns.set(String(live.mapId), `${live.town.name || `#${live.mapId}`} · ${t('day')} ${live.day}`);
+  if (live && !live.error) towns.set(townKeyOf(mode, String(live.mapId)), `${live.town.name || `#${live.mapId}`} · ${t('day')} ${live.day}`);
   for (const tw of [...account.towns].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    if (tw.key !== 'free' && !towns.has(tw.key)) towns.set(tw.key, `${tw.name || `#${tw.key}`} · ${t('day')} ${tw.day}`);
+    if (modeOfKey(tw.key) === mode && tw.key !== free && !towns.has(tw.key)) towns.set(tw.key, `${tw.name || `#${baseKeyOf(tw.key)}`} · ${t('day')} ${tw.day}`);
   }
-  if (!towns.has(townKey) && townKey !== 'free') towns.set(townKey, `#${townKey}`);
-  towns.set('free', t('townFree'));
+  if (!towns.has(townKey) && townKey !== free) towns.set(townKey, `#${baseKeyOf(townKey)}`);
+  towns.set(free, t('townFree'));
   const at = account.liveAt ? new Date(account.liveAt).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }) : '—';
   const liveNote = live?.error ? t('liveDisabled') : !live ? t('liveNone') : t('refreshTitle', { at });
   const avatar = avatarUrl(account.user.avatar);
@@ -189,12 +199,13 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
 }
 
 /** The planner on one town file; `init`/`save` say where it comes from and goes to. */
-function Planner({ init, save, bar, notice, lang, setLang, live }: {
+function Planner({ init, save, bar, notice, lang, setLang, mode, setMode, live }: {
   init: () => TownFile; save: (f: TownFile) => void; bar?: ReactNode; notice?: ReactNode; lang: Lang; setLang: (l: Lang) => void;
+  mode: Mode; setMode: (m: Mode) => void;
   /** the town is synced from MyHordes (the game gives the current day): what the game said at the last login */
   live?: LiveTown;
 }) {
-  const [plan, dispatch, file] = usePlan(init, save);
+  const [plan, dispatch, file] = usePlan(init, save, mode);
   // day shown on the watch tab: the current day unless another one is picked (the plan's start day, or a later day
   // of the season plan, projected)
   const [watchDay, setWatchDay] = useState<number | null>(null);
@@ -205,18 +216,31 @@ function Planner({ init, save, bar, notice, lang, setLang, live }: {
   const viewDispatch = useCallback((a: Action) => dispatch(day > today && a.type !== 'onDay' ? { type: 'onDay', day, action: a } : a), [dispatch, day, today]);
   return (
     <DndProvider dispatch={viewDispatch}>
-      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang} bar={bar} notice={notice} live={live} />
+      <Shell plan={plan} file={file} dispatch={dispatch} view={view} viewDispatch={viewDispatch} day={day} setDay={setWatchDay} lang={lang} setLang={setLang}
+        mode={mode} setMode={setMode} bar={bar} notice={notice} live={live} />
     </DndProvider>
   );
 }
 
-function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, bar, notice, live }: {
+/** Simple | Advanced, at the top of the page: each mode has its own town. */
+function ModeSwitch({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
+  const { t } = useI18n();
+  return (
+    <span className="mode" role="group" aria-label={t('modeSwitch')} title={t('modeHint')}>
+      <button type="button" aria-pressed={mode === 'simple'} onClick={() => setMode('simple')}>{t('modeSimple')}</button>
+      <button type="button" aria-pressed={mode === 'advanced'} onClick={() => setMode('advanced')}>{t('modeAdvanced')}</button>
+    </span>
+  );
+}
+
+function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, setLang, mode, setMode, bar, notice, live }: {
   plan: ReturnType<typeof usePlan>[0]; dispatch: ReturnType<typeof usePlan>[1];
   /** the town and all its plans de veille */
   file: TownFile;
   /** the plan as seen on the day shown on the watch tab, and the dispatch that writes to that day */
   view: ReturnType<typeof usePlan>[0]; viewDispatch: (a: Action) => void;
   day: number; setDay: (d: number | null) => void; lang: Lang; setLang: (l: Lang) => void;
+  mode: Mode; setMode: (m: Mode) => void;
   /** account controls at the top right (login button, or who is logged in and their towns) */
   bar?: ReactNode;
   notice?: ReactNode;
@@ -249,7 +273,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   }, [toast]);
 
   const share = useCallback(async () => {
-    const url = `${location.origin}${location.pathname}#p=${await encodeFile(file)}`;
+    const url = `${location.origin}${location.pathname}#${shareHash(mode)}=${await encodeFile(file)}`;
     try {
       await navigator.clipboard.writeText(url);
       setToast(t('shareCopied'));
@@ -257,7 +281,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
       history.replaceState(null, '', url);
       setToast(t('shareFailed'));
     }
-  }, [file, t]);
+  }, [file, mode, t]);
 
   // start over: everything erased (all the plans de veille too); synced with MyHordes, the town is then rebuilt from
   // the game's data at the last login, as a town never saved starts
@@ -283,6 +307,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
               <div className="sub">{t('appSub')}</div>
               {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {currentDay(plan)}</div>}
             </div>
+            <ModeSwitch mode={mode} setMode={setMode} />
             {bar}
           </div>
         </header>

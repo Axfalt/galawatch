@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TownFile } from './engine/types';
 import { applyLive, type LiveTown } from './live';
-import { emptyPlan, fileOf, loadLocal, normalizeFile } from './state';
-import type { Settings } from './settings';
+import { emptyPlan, fileOf, loadLocal, normalizeFile, storeKey } from './state';
+import type { Mode, Settings } from './settings';
 
 export const MYHORDES = 'https://myhordes.eu';
 /**
@@ -46,8 +46,13 @@ export const logout = () => send('/api/logout', 'POST');
 /** MyHordes avatars come as absolute URLs or paths on myhordes.eu. */
 export const avatarUrl = (a: string | null) => (!a ? null : /^https:\/\//.test(a) ? a : a.startsWith('/') ? MYHORDES + a : null);
 
-/** The account's town for the MyHordes town the player is in now, else the hand-made one. */
-export const defaultTownKey = (a: Account) => (a.live && !a.live.error ? String(a.live.mapId) : 'free');
+/** A town's key on the server: a MyHordes map id or `free`; in simple mode the same with `s` first (its own data). */
+export const townKeyOf = (mode: Mode, base: string) => (mode === 'simple' ? `s${base}` : base);
+export const baseKeyOf = (key: string) => key.replace(/^s/, '');
+export const modeOfKey = (key: string): Mode => (key.startsWith('s') ? 'simple' : 'advanced');
+
+/** The account's town for the MyHordes town the player is in now, else the hand-made one (in that mode). */
+export const defaultTownKey = (a: Account, mode: Mode) => townKeyOf(mode, a.live && !a.live.error ? String(a.live.mapId) : 'free');
 
 export type SaveStatus = 'saved' | 'saving' | 'error' | 'conflict';
 
@@ -55,8 +60,8 @@ interface Loaded { file: TownFile; rev: number; liveAt: number; saved: string }
 type Cached = { rev: number; liveAt: number; file: unknown };
 
 /**
- * Loads a town of the account (`key`: MyHordes map id, or `free`). A town not saved yet starts from the
- * MyHordes snapshot (or, for `free`, from the town kept in this browser). A newer snapshot is merged in once.
+ * Loads a town of the account (`key`: see townKeyOf). A town not saved yet starts from the
+ * MyHordes snapshot (or, for `free`, from the town kept in this browser in that mode). A newer snapshot is merged in once.
  * Unsaved changes are kept in the browser until the server has them.
  */
 export function useServerTown(account: Account, key: string, generation: number) {
@@ -132,10 +137,10 @@ export function useServerTown(account: Account, key: string, generation: number)
       if (unsaved && cached) liveAt = Math.max(liveAt, cached.liveAt);
       let file = unsaved
         || (res && normalizeFile(res.file))
-        || (key === 'free' ? loadLocal() : null)
+        || (baseKeyOf(key) === 'free' ? loadLocal(storeKey(modeOfKey(key))) : null)
         || fileOf(emptyPlan());
       const live = account.live;
-      if (live && !live.error && String(live.mapId) === key && (account.liveAt ?? 0) > liveAt) {
+      if (live && !live.error && String(live.mapId) === baseKeyOf(key) && (account.liveAt ?? 0) > liveAt) {
         file = applyLive(file, live);
         liveAt = account.liveAt ?? 0;
       }

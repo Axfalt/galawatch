@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES, STATUSES } from './data/game';
 import { BATH, BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, townForDay, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
+import type { Mode } from './settings';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
 export type Where = { kind: 'bank' } | { kind: 'city' } | { kind: 'watcher'; citizenId: string };
@@ -538,6 +539,9 @@ export function bathTonight(file: TownFile, on: boolean): TownFile {
 // ---------- persistence & sharing ----------
 const KEY = 'galawatch.plan.v1';
 const FILE_KEY = 'galawatch.town.v2';
+/** The simple mode's town in this browser: its own data, apart from the advanced planner's. */
+const SIMPLE_FILE_KEY = 'galawatch.simple.v2';
+export const storeKey = (mode: Mode) => (mode === 'simple' ? SIMPLE_FILE_KEY : FILE_KEY);
 
 export const emptyTown = (): Town => ({
   name: '', day: 1, type: 'normal', attackMin: 0, attackMax: 0, townDef: 0, roundPath: 0, adjust: -1,
@@ -682,24 +686,32 @@ export function saveLocal(file: TownFile, key = FILE_KEY) {
   try { localStorage.setItem(key, JSON.stringify(file)); } catch { /* storage full or disabled */ }
 }
 
+/** Shared links: `#p=<compressed town>` opens in the advanced mode, `#s=` in the simple one. */
+export const shareHash = (mode: Mode) => (mode === 'simple' ? 's' : 'p');
+export const hashMode = (): Mode | null => {
+  const m = location.hash.match(/^#([ps])=/);
+  return m ? (m[1] === 's' ? 'simple' : 'advanced') : null;
+};
+
 /**
  * The town and its plans; `plan` is the active plan as the rest of the app sees it.
  * `init` gives the town to start from, `save` is called with every new state (browser storage, or the account).
+ * A shared link of the given mode replaces the town.
  */
-export function usePlan(init: () => TownFile, save: (file: TownFile) => void) {
+export function usePlan(init: () => TownFile, save: (file: TownFile) => void, mode: Mode = 'advanced') {
   const [file, dispatch] = useReducer(fileReducer, undefined, init);
   const plan = useMemo(() => composePlan(file), [file]);
   const saveRef = useRef(save);
   saveRef.current = save;
   useEffect(() => { saveRef.current(file); }, [file]);
-  // shared link: #p=<compressed plan>
+  // shared link: #p=<compressed plan> (#s= in simple mode)
   useEffect(() => {
-    const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
+    const m = location.hash.match(new RegExp(`^#${shareHash(mode)}=([A-Za-z0-9_-]+)$`));
     if (!m) return;
     decodeFile(m[1]).then((f) => {
       if (f) dispatch({ type: 'loadFile', file: f });
       history.replaceState(null, '', location.pathname + location.search);
     });
-  }, []);
+  }, [mode]);
   return [plan, dispatch, file] as const;
 }

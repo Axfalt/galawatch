@@ -1,12 +1,17 @@
 // Interface settings (language, folded blocks): kept in the browser, and in the player's account when logged in.
 import type { Lang } from './data/game';
 
+/** Simple: tonight's watch only; advanced: the whole planner. Each mode keeps its own towns. */
+export type Mode = 'simple' | 'advanced';
+
 export interface Settings {
   lang?: Lang;
+  mode?: Mode;
   fold?: Record<string, boolean>;
 }
 
 const LANG_KEY = 'galawatch.lang';
+const MODE_KEY = 'galawatch.mode';
 const FOLD_KEY = (k: string) => `galawatch.fold.${k}`;
 
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -19,6 +24,7 @@ let fold: Record<string, boolean> = {};
 /** Logged in: the account's settings win over the browser's, and every change is sent back (debounced). */
 export function connectSettings(account: Settings, send: (s: Settings) => void) {
   if (account.lang) set(LANG_KEY, account.lang);
+  if (account.mode) set(MODE_KEY, account.mode);
   fold = { ...(account.fold ?? {}) };
   for (const [k, v] of Object.entries(fold)) set(FOLD_KEY(k), v ? '1' : '0');
   remote = send;
@@ -34,7 +40,8 @@ function push(patch: Settings) {
   const send = remote;
   clearTimeout(timer);
   const lang = readLang();
-  timer = setTimeout(() => send({ lang, fold, ...patch }), 1000);
+  const mode = readMode();
+  timer = setTimeout(() => send({ lang, mode, fold, ...patch }), 1000);
 }
 
 export const readLang = (): Lang => (get(LANG_KEY) === 'en' ? 'en' : 'fr');
@@ -42,6 +49,14 @@ export function writeLang(lang: Lang) {
   if (get(LANG_KEY) === lang) return;
   set(LANG_KEY, lang);
   push({ lang });
+}
+
+/** A first visit opens the simple mode. */
+export const readMode = (): Mode => (get(MODE_KEY) === 'advanced' ? 'advanced' : 'simple');
+export function writeMode(mode: Mode) {
+  if (get(MODE_KEY) === mode) return;
+  set(MODE_KEY, mode);
+  push({ mode });
 }
 
 /** How the watch plan orders its citizens: criteria in priority order (empty = the town's order). Browser only. */
