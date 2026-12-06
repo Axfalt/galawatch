@@ -31,6 +31,13 @@ describe('death chance', () => {
     expect(computeWatcher(cit({ pastWatches: 2, baths: 1 }), {}, town()).death).toBe(11);
     expect(computeWatcher(cit({ pastWatches: 1, baths: 5 }), {}, town()).death).toBe(8);
   });
+  it('keeps the death chance past 0 % (wasted survival) and 100 % unclamped in deathRaw', () => {
+    const c = computeWatcher(cit(), { 'coffee_#00': 10 }, town());
+    expect([c.death, c.deathRaw]).toEqual([0, -2]);
+    const d = computeWatcher(cit({ pastWatches: 9, statuses: ['terror'] }), {}, town({ type: 'panda', sprinkler: true }));
+    expect(d.death).toBe(100);
+    expect(d.deathRaw).toBeGreaterThan(100);
+  });
   it('stacks coffee and taser, not the riot shield', () => {
     expect(computeWatcher(cit(), { 'coffee_#00': 3 }, town()).death).toBe(5);
     expect(computeWatcher(cit(), { 'shield_#00': 2 }, town()).death).toBe(3);

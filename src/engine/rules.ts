@@ -94,6 +94,8 @@ export interface WatcherCalc {
   def: number;
   defLines: Line[];
   death: number;
+  /** death chance before it is held within 0–100 %: below 0, survival items are wasted */
+  deathRaw: number;
   deathLines: Line[];
   /** chance of a wound / terror, as the game shows it */
   wound: number;
@@ -187,7 +189,7 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
   if (c.statuses.some(isWound)) warnings.push('infection');
 
   return {
-    def, defLines, death: deathShown, deathLines, wound: Math.max(0, Math.min(100, wound)), terror: Math.max(0, Math.min(100, terror)),
+    def, defLines, death: deathShown, deathRaw: death, deathLines, wound: Math.max(0, Math.min(100, wound)), terror: Math.max(0, Math.min(100, terror)),
     woundReal, terrorReal, heavyCount, itemCount, warnings,
   };
 }
@@ -641,6 +643,8 @@ export interface SeasonCell {
   watching: boolean;
   /** death chance if the citizen watches that day */
   death: number;
+  /** the same, not held within 0–100 % */
+  deathRaw: number;
   pastWatches: number;
   /** items carried that day (watchers only) */
   items: Record<string, number>;
@@ -696,7 +700,8 @@ export function projectSeason(plan: Plan, c: Citizen, days: number[]): SeasonCel
     // a watcher's cell counts the items given on that day's watch
     const items = !watching ? {} : rawWatch(plan, d).find((w) => w.citizenId === c.id)?.items ?? {};
     const town = d === today ? plan.town : townForDay(plan, d);
-    cells.push({ day: d, watching, death: computeWatcher(cc, items, town).death, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
+    const calc = computeWatcher(cc, items, town);
+    cells.push({ day: d, watching, death: calc.death, deathRaw: calc.deathRaw, pastWatches: cc.pastWatches, items, statuses: cc.statuses });
   });
   return cells;
 }

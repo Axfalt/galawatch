@@ -11,7 +11,7 @@ import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd'
 import { Icon, riskBg, showBlocked } from './common';
 import { GroupTitle, ItemStats, SubTitle, groupItems } from './Bank';
 import { SurvivalBlock, onDay } from './Survival';
-import { readSeasonSort, writeSeasonSort, type CitizenSort } from '../settings';
+import { readChance, readSeasonSort, writeChance, writeSeasonSort, type ChanceMode, type CitizenSort } from '../settings';
 
 export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
   plan: Plan; file: TownFile; dispatch: (a: Action) => void; onOpenDay: (day: number) => void;
@@ -57,6 +57,8 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
     else dispatch({ type: 'toggleSeason', citizenId, day, on });
   };
 
+  const [chance, setChanceState] = useState(readChance);
+  const setChance = (m: ChanceMode) => { setChanceState(m); writeChance(m); };
   const [sort, setSortState] = useState(readSeasonSort);
   const setSort = (s: CitizenSort[]) => { setSortState(s); writeSeasonSort(s); };
   const citizens = useMemo(() => sortCitizens(plan, sort), [plan, sort]);
@@ -100,7 +102,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
           <table className="season">
             <thead>
               <tr className="days">
-                <th className="corner" />
+                <th className="corner"><ChanceToggle mode={chance} set={setChance} /></th>
                 {days.map((d) => (
                   <th key={d} scope="col" data-day={d}
                     className={[(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : '', d < cur ? 'past' : ''].filter(Boolean).join(' ') || undefined}>
@@ -130,7 +132,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
                       </span>
                     </th>
                     {cells.map((cell) => (
-                      <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} />
+                      <PlanCell key={cell.day} plan={plan} c={c} cell={cell} viewOf={viewOf} paint={paint} toggle={toggle} chance={chance} />
                     ))}
                     <td className="planned">{planned}</td>
                   </tr>
@@ -175,6 +177,35 @@ function sortCitizens(plan: Plan, sort: CitizenSort[]): Citizen[] {
 }
 
 /** Sort criteria: click one to add it after the others, click it again to drop it. */
+/** Death chance or survival chance in the plan's cells. */
+function ChanceToggle({ mode, set }: { mode: ChanceMode; set: (m: ChanceMode) => void }) {
+  const { t } = useI18n();
+  return (
+    <span className="chance-toggle" role="group" aria-label={t('chanceShow')} title={t('chanceHint')}>
+      {(['death', 'survival'] as const).map((m) => (
+        <button key={m} type="button" className={`gw-btn small ${mode === m ? 'on' : ''}`} aria-pressed={mode === m} onClick={() => set(m)}>
+          {t(m === 'death' ? 'chanceDeath' : 'chanceSurvival')}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A cell's chance as shown: death or survival. Past 0 or 100 % it is shown as it is, flagged: below 0 % death (over
+ * 100 % survival) the survival items are partly wasted; over 100 % death it is a death for sure.
+ */
+function useChance(mode: ChanceMode) {
+  const { t, lang } = useI18n();
+  return (cell: SeasonCell) => {
+    const raw = Math.round((mode === 'death' ? cell.deathRaw : 100 - cell.deathRaw) * 100) / 100;
+    const text = fmtPct(lang, raw).replace('-', '−');
+    const n = Math.round(Math.abs(cell.deathRaw < 0 ? cell.deathRaw : cell.deathRaw - 100) * 100) / 100;
+    const out = cell.deathRaw < 0 ? t('chanceWaste', { n }) : cell.deathRaw > 100 ? t('chanceSure', { n }) : null;
+    return { raw, text, out };
+  };
+}
+
 function SortBar({ sort, setSort }: { sort: CitizenSort[]; setSort: (s: CitizenSort[]) => void }) {
   const { t } = useI18n();
   return (
@@ -280,11 +311,12 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
 
 
 /** One citizen × day cell: click / drag across to plan watches; drop survival statuses and items on watch cells. */
-function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
+function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
   plan: Plan; c: Citizen; cell: SeasonCell; viewOf: (d: number) => Plan;
-  paint: RefObject<{ on: boolean } | null>; toggle: (citizenId: string, day: number, on: boolean) => void;
+  paint: RefObject<{ on: boolean } | null>; toggle: (citizenId: string, day: number, on: boolean) => void; chance: ChanceMode;
 }) {
   const { t, lang } = useI18n();
+  const shown = useChance(chance)(cell);
   const { picked } = useDnd();
   const d = cell.day;
   const drop = useDrop(`cell:${c.id}:${d}`, (p): Resolution => {
@@ -327,8 +359,10 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
   if (drop.isOver && drop.res) {
     if ('refuse' in drop.res) badge = { text: t(drop.res.refuse), no: true };
     else {
-      const after = projectSeason(reducer(plan, drop.res), c, [d])[0]?.death ?? cell.death;
-      badge = { text: `${fmtSigned(Math.round((after - cell.death) * 100) / 100)}${lang === 'fr' ? ' ' : ''}%` };
+      // the change of the value shown (survival goes up when death goes down)
+      const after = projectSeason(reducer(plan, drop.res), c, [d])[0]?.deathRaw ?? cell.deathRaw;
+      const delta = Math.round((after - cell.deathRaw) * (chance === 'death' ? 1 : -1) * 100) / 100;
+      badge = { text: `${fmtSigned(delta)}${lang === 'fr' ? ' ' : ''}%` };
     }
   }
   return (
@@ -338,8 +372,8 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       role="checkbox"
       aria-checked={cell.watching}
       tabIndex={0}
-      aria-label={`${c.name}, ${t('day')} ${d}: ${fmtPct(lang, cell.death)}`}
-      title={watchesLabel(t, cell.pastWatches)}
+      aria-label={`${c.name}, ${t('day')} ${d}: ${t(chance === 'death' ? 'chanceDeath' : 'chanceSurvival')} ${shown.text}`}
+      title={[watchesLabel(t, cell.pastWatches), shown.out].filter(Boolean).join(' · ')}
       {...drop.props}
       onPointerDown={(e) => { if (picked || e.button !== 0) return; e.preventDefault(); paint.current = { on: !cell.watching }; toggle(c.id, d, !cell.watching); }}
       onPointerEnter={() => { if (paint.current && cell.watching !== paint.current.on) toggle(c.id, d, paint.current.on); }}
@@ -347,10 +381,14 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     >
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
       {cell.watching
-        ? <>{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
+        ? <><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
+        : <>{t('rest')}<br /><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
     </td>
   );
+}
+
+function ChanceText({ shown }: { shown: ReturnType<ReturnType<typeof useChance>> }) {
+  return shown.out ? <span className="chance-out">{shown.text}<Icon name="small_warning" /></span> : <>{shown.text}</>;
 }
 
 /** A citizen's hero skills, short (S4 for Strategy level 4, E2 for Eifer level 2, Pro for the old pro watchman skill). */
