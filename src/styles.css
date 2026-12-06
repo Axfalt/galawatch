@@ -379,6 +379,11 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .season tbody.stock th.who small { color: var(--strip-text); }
 /* a thin line between two items of the arms table */
 .season tbody.stock tr.arm + tr.arm th.who { border-top: 1px solid rgba(179, 124, 74, .35); }
+/* the row under the pointer, or of the focused cell, lights up whole, its name included (short cells stay red, the
+   day picked while handing out keeps its own light) */
+.season tbody.stock tr.arm:is(:hover, :focus-within) th.who { background: var(--row); box-shadow: inset 3px 0 0 var(--warn); }
+.season tbody.stock tr.arm:is(:hover, :focus-within) td.st:not(.short, .pick-hl) { background: rgba(150, 92, 54, .9); }
+.season tbody.stock tr.arm:is(:hover, :focus-within) td.tot-draw { background: rgba(150, 92, 54, .9); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
 /* Consommables: opens with a category header (like Autres objets) after a gap, set apart from the arms rows above, with larger counts */
 .season tbody.cons tr.gap td { height: 10px; padding: 0; }
