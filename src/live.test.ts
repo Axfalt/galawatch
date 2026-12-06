@@ -163,3 +163,39 @@ describe('a plan that starts before the game\'s day', () => {
     expect(before.currentDay).toBe(7);
   });
 });
+
+describe('a simple-mode town (tonight only)', () => {
+  // synced on day 7 with a drunk watcher, then the game moves to day 8
+  const night = (): Plan => ({ ...start(), citizens: start().citizens.map((c) => (c.id === 'u42' ? { ...c, statuses: ['drunk'] } : c)) });
+  const first = applyLive(fileOf(night()), live(), { simple: true });
+  const before = composePlan(first);
+  const next = live({
+    day: 8, estimations: { min: 500, max: 560, maxed: false },
+    bank: [{ id: 'water_#00', count: 1, broken: false }, { id: 'coffee_#00', count: 2, broken: false }],
+  });
+  const p = composePlan(applyLive(first, next, { simple: true }));
+
+  it('a first sync is the same as in the advanced mode', () => {
+    expect(first).toEqual(applyLive(fileOf(night()), live()));
+  });
+
+  it('a later day in the game is tonight: the town and bank are the game\'s', () => {
+    expect(p.town).toMatchObject({ day: 8, attackMin: 500, attackMax: 560 });
+    expect(p.bank).toEqual({ 'coffee_#00': 2 });
+    expect(p.stock).toMatchObject({ 'water_#00': 1, alcohol: 0 });
+    expect(p.currentDay).toBe(8);
+  });
+
+  it('last night\'s watchers move on (one more watch, hangover after drunk) and the watch starts empty', () => {
+    expect(before.watch.map((w) => w.citizenId)).toEqual(['u42']);
+    const zed = p.citizens.find((c) => c.id === 'u42')!;
+    expect(zed.pastWatches).toBe(4);
+    expect(zed.statuses).toEqual(projectCitizen(before, before.citizens[0], 8).statuses);
+    expect(zed.statuses).toContain('hungover');
+    expect(p.watch).toEqual([]);
+  });
+
+  it('who is out is the game\'s', () => {
+    expect(p.citizens.map((c) => [c.id, c.away])).toEqual([['u42', false], ['u43', true]]);
+  });
+});

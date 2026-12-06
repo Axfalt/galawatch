@@ -36,8 +36,8 @@ export function groupItems(ids: string[], plan: Plan, subs = SUBS, first?: (it: 
   })).filter((g) => g.subs.length);
 }
 
-/** Title of a sub-group (a fate, or `emptied:<resource>`): icon, name, then a note. */
-export function SubTitle({ sub }: { sub: string }) {
+/** Title of a sub-group (a fate, or `emptied:<resource>`): icon, name, then a note (`bare`: without). */
+export function SubTitle({ sub, bare }: { sub: string; bare?: boolean }) {
   const { t, L } = useI18n();
   const [fate, res] = sub.split(':');
   const r = res ? RESOURCES.get(res) : undefined;
@@ -45,38 +45,81 @@ export function SubTitle({ sub }: { sub: string }) {
     return (
       <>
         <img className="icon" src={img.item(r)} alt="" />{t('sub_emptied')} · {L(r.label)}
-        <span className="note">{t('sub_emptied_res_note', { res: L(r.label) })}</span>
+        {!bare && <span className="note">{t('sub_emptied_res_note', { res: L(r.label) })}</span>}
       </>
     );
   }
   const icon = { broken: 'Small_broken', used: 'small_x', worn: 'small_def_broken', emptied: 'small_def_broken', intact: 'small_def' }[fate] ?? 'small_def';
   const f = fate as 'broken' | 'used' | 'worn' | 'emptied' | 'intact';
-  return <><Icon name={icon} />{t(`sub_${f}`)}<span className="note">{t(`sub_${f}_note`)}</span></>;
+  return <><Icon name={icon} />{t(`sub_${f}`)}{!bare && <span className="note">{t(`sub_${f}_note`)}</span>}</>;
 }
 
-/** Title of a top-level group (Sacs et contenants / Encombrants / Autres objets): icon, name, then a note if any. */
-export function GroupTitle({ kind }: { kind: GroupKind }) {
+/** Title of a top-level group (Sacs et contenants / Encombrants / Autres objets): icon, name, then a note if any (`bare`: without). */
+export function GroupTitle({ kind, bare }: { kind: GroupKind; bare?: boolean }) {
   const { t } = useI18n();
   const { icon, name, note }: { icon: string; name: string; note?: string } = {
     bags: { icon: img.item(ITEMS.get('bag_#00')!), name: t('bags'), note: t('bagsNote') },
     heavy: { icon: img.item(ITEMS.get('bed_#00')!), name: t('heavy'), note: t('heavyNote') },
     light: { icon: img.item(ITEMS.get('cutcut_#00')!), name: t('light') },
   }[kind];
-  return <><img className="icon" src={icon} alt="" />{name}{note && <span className="note">{note}</span>}</>;
+  return <><img className="icon" src={icon} alt="" />{name}{note && !bare && <span className="note">{note}</span>}</>;
 }
 
 function SubHeader({ sub }: { sub: string }) {
   return <div className="sub-h"><SubTitle sub={sub} /></div>;
 }
 
+/** Open / folded state of a part of the day's stock, remembered (the key keeps to the account settings' characters). */
+function useBankFold(key: string): [boolean, () => void] {
+  const k = `bank.${key}`.replace(/[^\w.-]/g, '-');
+  const [open, setOpen] = useState(() => readFold(k, true));
+  return [open, () => { writeFold(k, !open); setOpen(!open); }];
+}
+
+/** A top-level group of the day's stock (Sacs et contenants / Encombrants / Autres objets): click its title to fold it. */
+function FoldGroup({ kind, count, children }: { kind: GroupKind; count: number; children: ReactNode }) {
+  const [open, toggle] = useBankFold(kind);
+  return (
+    <div className={`bank-group ${open ? '' : 'folded'}`}>
+      <h3>
+        <button type="button" className="fold-btn" aria-expanded={open} onClick={toggle}>
+          <span aria-hidden className="caret">{open ? '▾' : '▸'}</span><GroupTitle kind={kind} bare={!open} />
+          {!open && <span className="count">×{count}</span>}
+        </button>
+      </h3>
+      {open && children}
+    </div>
+  );
+}
+
+/** A sub-group (Réparable / Utilisable / Rechargeable… / Intact): click its title to fold it. */
+function FoldSub({ kind, sub, count, children }: { kind: GroupKind; sub: string; count: number; children: ReactNode }) {
+  const [open, toggle] = useBankFold(`${kind}.${sub}`);
+  return (
+    <div className="bank-sub">
+      <button type="button" className="sub-h fold-btn" aria-expanded={open} onClick={toggle}>
+        <span aria-hidden className="caret">{open ? '▾' : '▸'}</span><SubTitle sub={sub} bare={!open} />
+        {!open && <span className="count">×{count}</span>}
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
 /**
  * The day's stock (step 2 of the watch: what the day draws from the bank, to share out among its watchers), and under
  * it the bank's copies still free that day (step 3: drawn for the day when given to a watcher). `plan` is the day's view.
  */
-export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
+export function Bank({ plan, onEdit, simple }: {
+  plan: Plan; onEdit: () => void;
+  /** simple mode: no draws, the stock is the whole bank (from MyHordes, or set by hand); shown: the copies still free */
+  simple?: boolean;
+}) {
   const { t } = useI18n();
   const left = bankLeft(plan);
-  const groups = useMemo(() => groupItems(Object.keys(plan.bank), plan), [plan]);
+  if (simple) for (const [id, r] of Object.entries(plan.view?.reserve ?? {})) left[id] = (left[id] ?? 0) + r;
+  const ids = simple ? Object.keys(plan.view?.city ?? plan.bank) : Object.keys(plan.bank);
+  const groups = useMemo(() => groupItems(ids, plan), [ids.join(), plan]);
   const drop = useDrop('bank', (p) => (p.kind === 'item' && (p.from.kind === 'watcher' || p.from.kind === 'city') ? { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } } : null));
   return (
     <section className={`gw-cell ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} aria-labelledby="bank-h" {...drop.props}>
@@ -84,22 +127,25 @@ export function Bank({ plan, onEdit }: { plan: Plan; onEdit: () => void }) {
         <img className="icon" src={img.item(ITEMS.get('bed_#00')!)} alt="" />{t('dayStock')}
         <span className="hint"><button type="button" className="gw-btn small" onClick={onEdit}>{t('bankEdit')}</button></span>
       </h2>
-      <div className="muted" style={{ margin: '0 0 6px' }}>{t('dayStockHint')} · {t('sortNote')}</div>
-      <div className="gw-bank">
-        {groups.length === 0 && <div className="muted">{t('dayStockEmpty')}</div>}
-        {groups.map((g) => (
-          <div key={g.kind} className="bank-group">
-            <h3><GroupTitle kind={g.kind} /></h3>
-            {g.subs.map((s) => (
-              <div key={s.sub} className="bank-sub">
-                <SubHeader sub={s.sub} />
-                {s.items.map((it) => <BankRow key={it.id} plan={plan} it={it} left={left[it.id] ?? 0} />)}
-              </div>
-            ))}
-          </div>
-        ))}
+      <div className="muted" style={{ margin: '0 0 6px' }}>
+        {simple ? t(plan.game ? 'bankSimpleLive' : 'bankSimpleHand') : t('dayStockHint')} · {t('sortNote')}
       </div>
-      <Reserve plan={plan} />
+      <div className="gw-bank">
+        {groups.length === 0 && <div className="muted">{simple ? t(plan.game ? 'bankSimpleEmptyLive' : 'bankSimpleEmpty') : t('dayStockEmpty')}</div>}
+        {groups.map((g) => {
+          const free = (items: ItemProto[]) => items.reduce((n, it) => n + Math.max(0, left[it.id] ?? 0), 0);
+          return (
+            <FoldGroup key={g.kind} kind={g.kind} count={free(g.subs.flatMap((s) => s.items))}>
+              {g.subs.map((s) => (
+                <FoldSub key={s.sub} kind={g.kind} sub={s.sub} count={free(s.items)}>
+                  {s.items.map((it) => <BankRow key={it.id} plan={plan} it={it} left={left[it.id] ?? 0} />)}
+                </FoldSub>
+              ))}
+            </FoldGroup>
+          );
+        })}
+      </div>
+      {!simple && <Reserve plan={plan} />}
       <p className="muted" style={{ margin: '8px 0 0' }}>{t('bankFoot')}</p>
     </section>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_MEAN, ATTACK_MEDIAN, SURVIVAL_STATUSES, addStatus, statusRefusal, attackRange, autoFill, consumption, currentDay, dayStates, dealOut, drawRoom, planForDay, projectCitizen, townForDay, reloadNeeds, seasonDays, bankLeft, canCarry, carrySlots, computeWatch, computeWatcher, itemDefense, nextDayStatuses, poolBath, projectSeason, watcherCap } from './rules';
 import { ITEMS, RESOURCES } from '../data/game';
-import { composePlan, fileOf, fileReducer, giveHeavy, normalizeFile, reducer, transferStatus } from '../state';
+import { composePlan, fileOf, fileReducer, giveHeavy, normalizeFile, reducer, transferStatus, undrawn } from '../state';
 import type { Citizen, Plan, Town } from './types';
 
 const town = (o: Partial<Town> = {}): Town => ({
@@ -920,5 +920,31 @@ describe('profession items and statuses', () => {
     plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 't', status: 'tamer_guard_1' } });
     plan = reducer(plan, { type: 'onDay', day: 6, action: { type: 'addStatus', citizenId: 't', status: 'tamer_guard_2' } });
     expect(plan.dayStatus?.[6]?.t).toEqual(['tamer_guard_2']);
+  });
+});
+
+describe('simple mode: no draws', () => {
+  const start = fileOf({
+    version: 1, town: town(), citizens: [cit({ id: 'a' })], season: {}, stock: {}, bank: { 'coffee_#00': 3 },
+    watch: [{ citizenId: 'a', items: {} }],
+  });
+  const run = (...as: Parameters<typeof fileReducer>[1][]) => as.reduce((f, a) => undrawn(fileReducer(f, a)), undrawn(start));
+  const give = { type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'bank' }, to: { kind: 'watcher', citizenId: 'a' } } as const;
+  const back = { type: 'moveItem', itemId: 'coffee_#00', from: { kind: 'watcher', citizenId: 'a' }, to: { kind: 'bank' } } as const;
+
+  it('tonight takes what the watchers carry; the rest of the bank stays free', () => {
+    const v = planForDay(composePlan(run(give)), 9);
+    expect(v.watch[0].items).toEqual({ 'coffee_#00': 1 });
+    expect(v.bank).toEqual({ 'coffee_#00': 1 });
+    expect(v.view!.reserve).toEqual({ 'coffee_#00': 2 });
+  });
+
+  it('an item given back is free again (nothing left drawn)', () => {
+    const f = run(give, give, back);
+    expect(f.plans[0].own.draw).toBeUndefined();
+    const v = planForDay(composePlan(f), 9);
+    expect(v.bank).toEqual({ 'coffee_#00': 1 });
+    expect(v.view!.reserve).toEqual({ 'coffee_#00': 2 });
+    expect(planForDay(composePlan(run(give, back)), 9).view!.reserve).toEqual({ 'coffee_#00': 3 });
   });
 });

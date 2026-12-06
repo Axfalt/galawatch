@@ -95,9 +95,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .gw-link:hover { color: #fff; }
 .gw-x { background: none; border: 0; color: var(--soft); cursor: pointer; padding: 0 3px; font-weight: 900; }
 .gw-x:hover { color: #fff; }
-.lang { display: inline-flex; border: 1px solid #000; }
-.lang button { background: rgba(0, 0, 0, .35); color: var(--soft); border: 0; padding: 3px 8px; font-weight: 800; cursor: pointer; }
-.lang button[aria-pressed='true'] { background: var(--strip); color: #fff; }
+.lang, .mode { display: inline-flex; border: 1px solid #000; }
+.lang button, .mode button { background: rgba(0, 0, 0, .35); color: var(--soft); border: 0; padding: 3px 8px; font-weight: 800; cursor: pointer; }
+.lang button[aria-pressed='true'], .mode button[aria-pressed='true'] { background: var(--strip); color: #fff; }
+/* Simple | Avancé, first in the menu bar (left of the tabs) */
+.mode { box-shadow: 0 0 4px #000; border-radius: 4px; overflow: hidden; margin-right: 6px; }
+.mode button { background: rgba(0, 0, 0, .55); padding: 4px 12px; font-variant: small-caps; font-size: 14px; }
 
 .gw-content { padding: clamp(14px, 3vw, 44px) clamp(18px, 2.2vw, 44px) 14px; }
 .gw-cell {
@@ -238,6 +241,12 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
   font-size: 14px; font-weight: 900; font-variant: small-caps; color: var(--strip-text);
 }
 .bank-group h3 .note { margin-left: auto; font-size: 11px; font-weight: 700; font-variant: normal; color: var(--soft); }
+/* day's stock: groups and sub-groups fold on a click of their title (a folded one shows its free copies) */
+.bank-group h3 .fold-btn, .bank-sub .fold-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; cursor: pointer; }
+.bank-sub button.sub-h.fold-btn { gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
+.bank-group h3 .fold-btn:hover, .bank-sub .fold-btn:hover { color: #fff; }
+.bank-group h3 .fold-btn:focus-visible, .bank-sub .fold-btn:focus-visible { outline: 2px solid var(--warn); }
+.fold-btn .count { margin-left: auto; font-variant: normal; color: #fff; }
 .bank-sub { padding-left: 6px; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .bank-sub .sub-h, .reloads .sub-h, .reserve .sub-h, .sub-h.city-sub { display: flex; align-items: center; gap: 5px; background: var(--row); padding: 1px 6px; font-size: 12px; font-weight: 800; font-variant: small-caps; }
 .bank-sub .sub-h .note, .reloads .sub-h .note, .reserve .sub-h .note { margin-left: auto; font-size: 11px; font-weight: 600; font-variant: normal; color: var(--strip-text); }
@@ -580,3 +589,20 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
   .gw-bar { padding: 4px 8px; gap: 4px 6px; }
   .gw-tab { padding: 4px 8px; }
 }
+
+/* simple mode: tonight's town in one block above the watch */
+.tonight-town { margin-bottom: 12px; }
+.tonight-town:not(:has(.tt-fields)) { padding-bottom: 0; }
+.tonight-town:not(:has(.tt-fields)) .gw-h { margin-bottom: 0; }
+.fold-h { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.fold-h:hover { color: #fff; }
+.tt-short { display: inline-flex; align-items: center; gap: 4px; }
+.tt-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.tt-fields .field > span { display: inline-flex; align-items: center; gap: 4px; }
+.tt-fixed { padding: 4px 6px; font-size: 15px; color: #fff; }
+.tt-builds { border: 0; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
+.tt-builds legend { font-size: 13px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); margin-bottom: 4px; }
+.tt-builds label { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; background: rgba(60, 30, 15, .7); }
+.tt-builds label:hover { background: var(--strip); }
+.tt-builds label.on { color: var(--warn); }
+.tt-builds label input { accent-color: #a5381b; margin: 0; }

@@ -11,7 +11,8 @@ const COOKIE = 'gw_session';
 const SESSION_DAYS = 30;
 const CATALOG_HOURS = 24;
 const MAX_FILE = 350_000; // DynamoDB items stop at 400 KB
-const TOWN_KEY = /^(\d{1,12}|free)$/;
+// a MyHordes map id or `free` (hand-made town); `s` first: the same town in simple mode (its own data)
+const TOWN_KEY = /^s?(\d{1,12}|free)$/;
 
 /**
  * @param {{
@@ -120,6 +121,7 @@ export function createHandler(cfg) {
     if (!o) return json(400, { error: 'bad_json' });
     const out = {};
     if (o.lang === 'fr' || o.lang === 'en') out.lang = o.lang;
+    if (o.mode === 'simple' || o.mode === 'advanced') out.mode = o.mode;
     if (o.fold && typeof o.fold === 'object') {
       out.fold = Object.fromEntries(Object.entries(o.fold)
         .filter(([k, v]) => /^[\w.-]{1,40}$/.test(k) && typeof v === 'boolean').slice(0, 50));
