@@ -433,7 +433,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .season td.cell .cell-in { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; }
 .season td.cell .cell-items { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; line-height: 1; }
 .season td.cell .cell-items span { display: inline-flex; align-items: flex-end; }
-.season td.cell .cell-items img { width: 14px; height: 14px; image-rendering: pixelated; }
+.season td.cell .cell-items img { width: 16px; height: 16px; image-rendering: pixelated; }
 /* only what changes the death chance: lowers it, framed in green; raises it, framed in red */
 .season td.cell .cell-items .surv { background: rgba(0, 0, 0, .35); border: 1px solid #6fbf6a; border-radius: 3px; padding: 1px; }
 .season td.cell .cell-items .bad, .season td.cell .cell-items .worse { background: rgba(0, 0, 0, .35); border: 1px solid #d9534f; border-radius: 3px; padding: 1px; }
