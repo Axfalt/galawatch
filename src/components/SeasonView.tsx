@@ -293,6 +293,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     if (!cell.watching && !(p.kind === 'status' && (STATE_STATUSES.includes(p.status) || p.status === BATH))) return { refuse: 'refuse_rest' };
     if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
+      if (p.status === BATH && !viewOf(d).town.pool) return { refuse: 'refuse_noPool' };
       const why = statusRefusal(cell.statuses, p.status, c.profession);
       if (why) return { refuse: why };
       return onDay(d, fromWho === null ? { type: 'addStatus', citizenId: c.id, status: p.status } : transferStatus(fromWho, c.id, p.status));

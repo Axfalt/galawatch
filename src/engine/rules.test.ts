@@ -629,15 +629,16 @@ describe('Bassin: every citizen in town bathes every day', () => {
     f = fileReducer(f, { type: 'town', patch: { pool: false } });
     expect(composePlan(f, 0).citizens[0].statuses).toEqual([]);
   });
-  it('planned on a day: baths from the day after (the pool fills at the day change)', () => {
+  it('planned on a day: baths from that day on', () => {
     const p = reducer(plan({ town: town() }, cit({ pastWatches: 2 })), { type: 'build', key: 'pool', day: 10 });
-    expect(townForDay(p, 10).pool).toBeFalsy();
-    expect(townForDay(p, 11).pool).toBe(true);
+    expect(townForDay(p, 9).pool).toBeFalsy();
+    expect(townForDay(p, 10).pool).toBe(true);
     const cells = projectSeason(p, p.citizens[0], [9, 10, 11, 12]);
-    expect(cells.map((x) => x.death)).toEqual([12, 17, 27, 36]);
-    expect(cells.map((x) => x.statuses.includes('good_smell'))).toEqual([false, false, true, true]);
-    // no bath to give on a day the pool is not open yet
-    expect(reducer(p, { type: 'onDay', day: 10, action: { type: 'addStatus', citizenId: 'a', status: 'good_smell' } })).toBe(p);
+    expect(cells.map((x) => x.death)).toEqual([12, 16, 26, 35]);
+    expect(cells.map((x) => x.statuses.includes('good_smell'))).toEqual([false, true, true, true]);
+    // no bath to give on a later day the pool is not built yet
+    const q = reducer(p, { type: 'build', key: 'pool', day: 11 });
+    expect(reducer(q, { type: 'onDay', day: 10, action: { type: 'addStatus', citizenId: 'a', status: 'good_smell' } })).toBe(q);
   });
 });
 

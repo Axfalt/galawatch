@@ -263,7 +263,7 @@ function Palette() {
   return (
     <div className={`palette ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props} title={t('statusHint')}>
       <span className="muted" style={{ fontWeight: 800, fontVariant: 'small-caps' }}>{t('statusPalette')}</span>
-      {PALETTE.filter((s) => !SURVIVAL_STATUSES.includes(s)).map((s) => <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />)}
+      {PALETTE.filter((s) => !SURVIVAL_STATUSES.includes(s) && s !== BATH).map((s) => <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />)}
     </div>
   );
 }
