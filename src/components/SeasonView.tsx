@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BATH, BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BATH, BUILD_STEP, BUILD_STEPS, heldInBank, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
-import type { Citizen, Plan, TownFile } from '../engine/types';
+import type { Citizen, Held, Plan, TownFile } from '../engine/types';
 import { composePlan, giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { Icon, riskBg, showBlocked } from './common';
@@ -546,8 +546,8 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
           ...sub.rows.flatMap(([k, items]) => {
             const unfold = items.length > 1 && open.has(k);
             return [
-              <ArmsRow key={k} items={items} cols={cols} dispatch={dispatch} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
-              ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={cols} dispatch={dispatch} member />) : []),
+              <ArmsRow key={k} items={items} cols={cols} dispatch={dispatch} held={plan.game?.held} fold={items.length > 1 ? { open: unfold, toggle: () => toggle(k) } : undefined} />,
+              ...(unfold ? items.map((it) => <ArmsRow key={`${k}:${it.id}`} items={[it]} cols={cols} dispatch={dispatch} held={plan.game?.held} member />) : []),
             ];
           }),
         ]),
@@ -597,8 +597,8 @@ type ArmsCol = {
 };
 
 /** One row of the arms table: an item, or a group of items that behave the same (summed). */
-function ArmsRow({ items, cols, dispatch, fold, member }: {
-  items: ItemProto[]; cols: ArmsCol[]; dispatch: (a: Action) => void; fold?: { open: boolean; toggle: () => void }; member?: boolean;
+function ArmsRow({ items, cols, dispatch, held, fold, member }: {
+  items: ItemProto[]; cols: ArmsCol[]; dispatch: (a: Action) => void; held?: Record<string, Held>; fold?: { open: boolean; toggle: () => void }; member?: boolean;
 }) {
   const { L } = useI18n();
   const sum = (m: Record<string, number>) => items.reduce((n, it) => n + (m[it.id] ?? 0), 0);
@@ -616,6 +616,7 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
             {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
             <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
           </span>
+          {held && <HeldLine held={held} items={items} />}
           {/* the items of a row behave the same, so the first speaks for all; an unfolded member repeats its row's */}
           {!member && first && <span className="stats"><ItemStats it={items[0]} town={first.town} /></span>}
         </span>
@@ -624,6 +625,23 @@ function ArmsRow({ items, cols, dispatch, fold, member }: {
       <td className="tot-draw">{total || ''}</td>
     </tr>
   );
+}
+
+/** With MyHordes: what the game's bank really holds of these items (ready, empty, broken), summed over a row's items. */
+function HeldLine({ held, items }: { held: Record<string, Held>; items: ItemProto[] }) {
+  const { t, lang } = useI18n();
+  const n = { ready: 0, empty: 0, broken: 0 };
+  for (const it of items) {
+    const h = heldInBank(held, it);
+    n.ready += h.ready; n.empty += h.empty; n.broken += h.broken;
+  }
+  const word = (k: number, key: 'heldReady' | 'heldEmpty' | 'heldBroken') => `${k} ${t(key)}${lang === 'fr' && k > 1 ? 's' : ''}`;
+  const parts = [
+    ...(n.ready || (!n.empty && !n.broken) ? [word(n.ready, 'heldReady')] : []),
+    ...(n.empty ? [word(n.empty, 'heldEmpty')] : []),
+    ...(n.broken ? [word(n.broken, 'heldBroken')] : []),
+  ];
+  return <span className="held" title={t('heldTip')}>{t('heldBank')}{lang === 'fr' ? ' : ' : ': '}{parts.join(' · ')}</span>;
 }
 
 function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; dispatch: (a: Action) => void }) {

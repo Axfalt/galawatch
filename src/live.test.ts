@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyLive, type LiveTown } from './live';
-import { composePlan, emptyPlan, fileOf } from './state';
-import { projectCitizen } from './engine/rules';
+import { composePlan, emptyPlan, fileOf, normalizeFile } from './state';
+import { heldInBank, projectCitizen } from './engine/rules';
+import { ITEMS } from './data/game';
 import type { Plan } from './engine/types';
 
 const live = (over: Partial<LiveTown> = {}): LiveTown => ({
@@ -72,6 +73,23 @@ describe('applyLive', () => {
   it('knows small and panda towns', () => {
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, type: 'small' } }))).town.type).toBe('small');
     expect(composePlan(applyLive(fileOf(start()), live({ town: { ...live().town, hard: true } }))).town.type).toBe('panda');
+  });
+
+  it("keeps what the bank really holds of the watch items: ready, empty and broken", () => {
+    const q = composePlan(applyLive(fileOf(start()), live({ bank: [
+      { id: 'chainsaw_#00', count: 2, broken: false }, { id: 'chainsaw_#00', count: 1, broken: true },
+      { id: 'chainsaw_empty_#00', count: 3, broken: false }, { id: 'chainsaw_empty_#00', count: 1, broken: true },
+      { id: 'watergun_empty_#00', count: 4, broken: false }, { id: 'watergun_1_#00', count: 1, broken: false },
+      { id: 'not_a_watch_item_#00', count: 9, broken: false },
+    ] })));
+    const held = q.game!.held!;
+    expect(held['not_a_watch_item_#00']).toBeUndefined();
+    expect(heldInBank(held, ITEMS.get('chainsaw_#00')!)).toEqual({ ready: 2, empty: 3, broken: 2 });
+    // an empty water pistol counts on the item a reload gives (3 charges), not on the 1-charge one
+    expect(heldInBank(held, ITEMS.get('watergun_3_#00')!)).toEqual({ ready: 0, empty: 4, broken: 0 });
+    expect(heldInBank(held, ITEMS.get('watergun_1_#00')!)).toEqual({ ready: 1, empty: 0, broken: 0 });
+    // kept through a save
+    expect(composePlan(normalizeFile(JSON.parse(JSON.stringify(fileOf(q))))!).game?.held).toEqual(held);
   });
 
   it('the Bassin: a new day is a bath for everyone in town, not for those outside', () => {

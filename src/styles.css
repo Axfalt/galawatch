@@ -257,7 +257,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .city-row .ctl { display: inline-flex; align-items: center; gap: 3px; }
 .city-row .cnt { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .city-row .cnt .input { width: 52px; min-height: 24px; text-align: center; }
-.city-row .cnt small.game { font-size: 10px; font-weight: 700; color: var(--strip-text); white-space: nowrap; }
+.city-row .cnt small.game { font-size: 10px; font-weight: 700; color: var(--strip-text); }
 .city-row.changed .cnt .input { border-color: var(--warn); }
 .reserve > .sub-h { width: 100%; }
 .reserve .bank-row { background: rgba(30, 20, 10, .45); }
@@ -366,6 +366,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .season tbody.stock tr.member th.who { padding-left: 14px; font-weight: 600; opacity: .85; }
 .season tbody.stock th.who .fold-btn { display: inline-block; width: 12px; padding: 0; border: 0; background: none; color: var(--warn); cursor: pointer; font-size: 11px; }
 .season tbody.stock th.who small { color: var(--strip-text); }
+.season tbody.stock th.who .held { font-size: 11px; font-weight: 600; font-style: italic; font-variant: normal; color: var(--strip-text); }
 .season tbody.stock td.tot-draw { text-align: center; font-size: 12px; font-weight: 900; }
 /* Consommables: opens with a category header (like Autres objets) after a gap, set apart from the arms rows above, with larger counts */
 .season tbody.cons tr.gap td { height: 10px; padding: 0; }

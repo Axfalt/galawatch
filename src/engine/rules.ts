@@ -5,7 +5,7 @@
 //   nightly resolution:     src/Service/NightlyHandler.php (stage2 watch loop)
 // All chances are handled in whole percent.
 import { BOOSTS, COUNSEL_ID, GAME, ITEMS, PROFESSIONS, RELOADS, RESOURCES, STATUSES, type CatProp, type ItemProto } from '../data/game';
-import type { Citizen, DayView, Plan, Town, UnknownAttack, Watcher } from './types';
+import type { Citizen, DayView, Held, Plan, Town, UnknownAttack, Watcher } from './types';
 
 export const BASE_DEATH = 8;
 export const BASE_DEF = 10;
@@ -66,6 +66,16 @@ export function fatigue(c: Citizen): { value: number; table: number[]; overflow:
   // PHP reads $watchMap[min(n, count)]: index == count is undefined, i.e. 0 (game bug, reproduced on purpose)
   const idx = Math.min(c.pastWatches, table.length);
   return { value: table[idx] ?? 0, table, overflow: idx >= table.length };
+}
+
+/**
+ * What the game's bank holds of a watch item (last sync): ready copies, empty ones waiting for a reload (counted on
+ * the item a reload gives: an empty water pistol on the 3-charge one), and broken ones (empty or not).
+ */
+export function heldInBank(held: Record<string, Held>, it: ItemProto): { ready: number; empty: number; broken: number } {
+  const own = held[it.id];
+  const empty = it.reload?.uses && it.reload.into === it.id ? held[it.reload.empty] : undefined;
+  return { ready: own?.ok ?? 0, empty: empty?.ok ?? 0, broken: (own?.broken ?? 0) + (empty?.broken ?? 0) };
 }
 
 /** The status a bath in the Bassin gives (its only source): a citizen who has it on a day the pool is open bathed. */

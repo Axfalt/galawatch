@@ -601,6 +601,11 @@ export function normalize(p: unknown): Plan | null {
       game: {
         bank: counts(o.game.bank),
         stock: Object.fromEntries(Object.entries(o.game.stock ?? {}).filter(([k, v]) => RESOURCES.has(k) && Number(v) >= 0).map(([k, v]) => [k, Number(v)])),
+        ...(o.game.held && typeof o.game.held === 'object' ? {
+          held: Object.fromEntries(Object.entries(o.game.held as Record<string, { ok?: unknown; broken?: unknown }>)
+            .filter(([, h]) => h && typeof h === 'object')
+            .map(([k, h]) => [k, { ok: Math.max(0, Number(h.ok) || 0), broken: Math.max(0, Number(h.broken) || 0) }])),
+        } : {}),
       },
     } : {}),
     ...(o.seasonRange && Number.isFinite(o.seasonRange.from) && Number.isFinite(o.seasonRange.to)

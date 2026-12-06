@@ -5,6 +5,9 @@ import { BUILD_STEPS, bankable } from './engine/rules';
 import type { Citizen, TownFile, TownType } from './engine/types';
 import { bathTonight, normalizeFile } from './state';
 
+/** Empty versions of the reloadable watch items (an empty chainsaw…). */
+const EMPTIES = new Set([...ITEMS.values()].filter((it) => it.reload?.uses).map((it) => it.reload!.empty));
+
 export interface LiveTown {
   mapId: number;
   /** the town has the API turned off (`ApiDisabled`) */
@@ -70,7 +73,15 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
   // bank: intact copies of the items that matter for the watch; stock: what reloads / boosts
   const counts: Record<string, number> = {};
   for (const b of live.bank) if (!b.broken) counts[b.id] = (counts[b.id] ?? 0) + b.count;
+  // intact and broken copies of the watch items and of their empty versions (what the bank really holds)
+  const held: Record<string, { ok: number; broken: number }> = {};
+  for (const b of live.bank) {
+    if (!ITEMS.has(b.id) && !EMPTIES.has(b.id)) continue;
+    const h = (held[b.id] ??= { ok: 0, broken: 0 });
+    if (b.broken) h.broken += b.count; else h.ok += b.count;
+  }
   const game = {
+    held,
     bank: Object.fromEntries(Object.entries(counts).filter(([id, n]) => ITEMS.has(id) && bankable(id) && n > 0)),
     stock: Object.fromEntries([...RESOURCES.values()].map((r) => [r.id, (r.members ?? [{ id: r.id }]).reduce((n, m) => n + (counts[m.id] ?? 0), 0)])),
   };

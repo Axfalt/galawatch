@@ -85,7 +85,12 @@ export interface Plan {
    * The bank as MyHordes gave it at the last sync (watch items, and resources as in `stock`). A count of `bank` /
    * `stock` that differs from it was set by hand: the next sync keeps it; the others follow the game.
    */
-  game?: { bank: Record<string, number>; stock: Record<string, number> };
+  game?: {
+    bank: Record<string, number>;
+    stock: Record<string, number>;
+    /** what the game's bank held at that sync, intact and broken: the watch items and their empty versions */
+    held?: Record<string, Held>;
+  };
   /** future days (key = day number): watcher order and the items they carry; who watches is plan.season */
   dayWatch?: Record<string, Watcher[]>;
   /**
@@ -107,6 +112,9 @@ export interface Plan {
   /** Set only on a day's view (planForDay), never saved: `bank` is then the day's stock. */
   view?: DayView;
 }
+
+/** Copies of an item in the game's bank. */
+export interface Held { ok: number; broken: number }
 
 /** What a day's view knows besides its stock (`bank`) and watch. */
 export interface DayView {
