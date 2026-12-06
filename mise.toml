@@ -1,6 +1,6 @@
 [tools]
 aws-cli = "latest"
-node = "latest"
+node = "24"
 opentofu = "1.13.10"
 
 [tasks.install]

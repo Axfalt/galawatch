@@ -77,7 +77,7 @@ resource "random_password" "origin_secret" {
 resource "aws_lambda_function" "api" {
   function_name    = "galawatch-api"
   role             = aws_iam_role.api.arn
-  runtime          = "nodejs22.x"
+  runtime          = "nodejs24.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = data.archive_file.api.output_path

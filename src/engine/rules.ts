@@ -399,7 +399,8 @@ export function canCarry(items: Record<string, number>, it: ItemProto, c: Citize
 /**
  * Room on a day's watch for what the day draws: each watcher's rucksack (4 + Eifer), plus the bags drawn (one of
  * each kind per watcher, the biggest first); every item drawn takes a slot, bags included. One heavy item per watcher,
- * two for a guardian who lowered the riot shield.
+ * two for a guardian who lowered the riot shield. `bagsOver`: bags drawn beyond one of each kind (Sac / Grand sac /
+ * Caddie, Ceinture) per watcher, which nobody could pick up.
  */
 export function drawRoom(watch: Watcher[], citizens: Citizen[], draw: Record<string, number>) {
   const byId = new Map(citizens.map((c) => [c.id, c]));
@@ -414,9 +415,13 @@ export function drawRoom(watch: Watcher[], citizens: Citizen[], draw: Record<str
     if (it.heavy) heavy += n;
     if (it.bag) bags.set(it.bag.type, [...(bags.get(it.bag.type) ?? []), ...Array<number>(n).fill(it.bag.slots)]);
   }
-  for (const list of bags.values()) slots += list.sort((a, b) => b - a).slice(0, people.length).reduce((a, n) => a + n, 0);
+  let bagsOver = 0;
+  for (const list of bags.values()) {
+    slots += list.sort((a, b) => b - a).slice(0, people.length).reduce((a, n) => a + n, 0);
+    bagsOver += Math.max(0, list.length - people.length);
+  }
   const heavyMax = watch.reduce((a, w) => { const c = byId.get(w.citizenId); return a + (c ? heavySlots(c, w.items) : 0); }, 0);
-  return { used, slots, heavy, heavyMax };
+  return { used, slots, heavy, heavyMax, bagsOver };
 }
 
 /** A move to make room for a heavy item: from a watcher to another one, or back to the day's stock (`to` null). */

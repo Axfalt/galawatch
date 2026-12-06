@@ -1,7 +1,44 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ITEMS, STATUSES, img } from '../data/game';
 import { useI18n } from '../i18n';
 import { useDrag, type Payload } from '../dnd';
+
+/** Where a blocked-input popup shows: at the mouse, or under an element (keyboard input). */
+type At = { clientX: number; clientY: number } | Element;
+const BLOCKED_EVENT = 'gw-blocked';
+
+/** Tells, in a small popup next to the mouse, why an input did nothing (shown by BlockedPopup). */
+export function showBlocked(text: string, at: At) {
+  let x: number, y: number;
+  if (at instanceof Element) { const r = at.getBoundingClientRect(); x = r.left + r.width / 2; y = r.bottom; } else { x = at.clientX; y = at.clientY; }
+  window.dispatchEvent(new CustomEvent(BLOCKED_EVENT, { detail: { text, x, y } }));
+}
+
+/** The popup of showBlocked: one at a time (a new one replaces it), gone after a moment. */
+export function BlockedPopup() {
+  const [msg, setMsg] = useState<{ text: string; x: number; y: number; n: number } | null>(null);
+  useEffect(() => {
+    const onBlocked = (e: Event) => setMsg((m) => ({ ...(e as CustomEvent).detail, n: (m?.n ?? 0) + 1 }));
+    window.addEventListener(BLOCKED_EVENT, onBlocked);
+    return () => window.removeEventListener(BLOCKED_EVENT, onBlocked);
+  }, []);
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), 2200);
+    return () => clearTimeout(id);
+  }, [msg]);
+  if (!msg) return null;
+  // kept on screen: flipped to the left of the mouse near the right edge, above it near the bottom
+  const left = msg.x > window.innerWidth - 280, up = msg.y > window.innerHeight - 60;
+  return (
+    <div
+      key={msg.n} className="blocked-pop" role="alert"
+      style={{ left: msg.x + (left ? -12 : 12), top: msg.y + (up ? -12 : 14), transform: `translate(${left ? '-100%' : '0'}, ${up ? '-100%' : '0'})` }}
+    >
+      {msg.text}
+    </div>
+  );
+}
 
 export const riskColor = (d: number) => (d <= 10 ? 'var(--ok)' : d <= 20 ? 'var(--warn)' : d <= 35 ? 'var(--risk)' : 'var(--bad)');
 export const riskBg = (d: number) => (d <= 10 ? '#2f5d52' : d <= 20 ? '#7a5a12' : d <= 35 ? '#8a3f12' : '#820000');
