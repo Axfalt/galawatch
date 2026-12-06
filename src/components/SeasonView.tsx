@@ -380,9 +380,12 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
       onKeyDown={(e) => { if (!picked && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(c.id, d, !cell.watching); } }}
     >
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
-      {cell.watching
-        ? <><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br /><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
+      {/* one line: (rest) chance, then the icons; wraps only when they do not fit */}
+      <span className="cell-in">
+        {cell.watching
+          ? <><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
+          : <><small className="rest-lbl">{t('rest')}</small><ChanceText shown={shown} /><CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
+      </span>
     </td>
   );
 }
