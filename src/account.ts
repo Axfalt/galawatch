@@ -141,7 +141,7 @@ export function useServerTown(account: Account, key: string, generation: number)
         || fileOf(emptyPlan());
       const live = account.live;
       if (live && !live.error && String(live.mapId) === baseKeyOf(key) && (account.liveAt ?? 0) > liveAt) {
-        file = applyLive(file, live);
+        file = applyLive(file, live, { simple: modeOfKey(key) === 'simple' });
         liveAt = account.liveAt ?? 0;
       }
       if (off) return;

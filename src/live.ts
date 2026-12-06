@@ -1,9 +1,9 @@
 // The town as MyHordes reported it at the player's last login (see api/myhordes.mjs snapshotOf), merged into a
 // town file. Only what the game exposes is replaced; statuses, past watches, plans… stay as the player typed them.
 import { ITEMS, RESOURCES } from './data/game';
-import { BUILD_STEPS, bankable } from './engine/rules';
+import { BUILD_STEPS, bankable, projectCitizen } from './engine/rules';
 import type { Citizen, TownFile, TownType } from './engine/types';
-import { bathTonight, normalizeFile } from './state';
+import { bathTonight, composePlan, fileOf, normalizeFile } from './state';
 
 /** Empty versions of the reloadable watch items (an empty chainsaw…). */
 const EMPTIES = new Set([...ITEMS.values()].filter((it) => it.reload?.uses).map((it) => it.reload!.empty));
@@ -31,8 +31,23 @@ export const citizenId = (userId: number) => `u${userId}`;
 
 export const townTypeOf = (t: LiveTown['town']): TownType => (t.hard || t.type === 'panda' ? 'panda' : t.type === 'small' ? 'small' : 'normal');
 
-export function applyLive(file: TownFile, live: LiveTown): TownFile {
+/**
+ * Simple mode, the game a day (or more) further: tonight's watch is over. The citizens go on to that day as the
+ * planner projects them (past watches, hangover after a drunk night…) and the next watch starts empty.
+ */
+function nextNight(file: TownFile, day: number): TownFile {
+  const plan = composePlan(file);
+  const citizens = plan.citizens.map((c) => ({ ...projectCitizen(plan, c, day), away: c.away }));
+  return fileOf({ ...plan, citizens, watch: [], season: {}, dayWatch: {}, scenarios: {}, dayStatus: {}, draw: {} }, file.plans[file.active].name);
+}
+
+/**
+ * `simple`: a simple-mode town (tonight only): the game's day is always tonight, a later day moves the town on to it
+ * (nextNight) instead of being projected from the plan's start day.
+ */
+export function applyLive(file: TownFile, live: LiveTown, { simple = false } = {}): TownFile {
   if (live.error) return file;
+  if (simple && file.base.game && live.day > file.base.town.day) file = nextNight(file, live.day);
   const base = file.base;
 
   // town: what the game shows tonight. The watch's own defense is taken out: GalaWatch adds the planned watch.
@@ -58,7 +73,7 @@ export function applyLive(file: TownFile, live: LiveTown): TownFile {
   // the plan starts on an earlier day than the game's (and was synced before: a new town takes everything): its bank,
   // town and statuses are that day's, the days since are projected from them; the game only moves the current day
   // (and who lives in town, under which name and job)
-  const earlier = !!base.game && base.town.day < live.day;
+  const earlier = !simple && !!base.game && base.town.day < live.day;
   const citizens: Citizen[] = live.citizens.map((lc) => {
     const id = citizenId(lc.id);
     const old = prev.get(id);

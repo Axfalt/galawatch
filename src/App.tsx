@@ -292,7 +292,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   const startOver = () => {
     if (!confirm(live ? t('startOverLiveConfirm', { day: live.day }) : t('resetConfirm'))) return;
     const blank = fileOf(emptyPlan());
-    dispatch({ type: 'loadFile', file: live ? applyLive(blank, live) : blank });
+    dispatch({ type: 'loadFile', file: live ? applyLive(blank, live, { simple }) : blank });
     setDay(null);
   };
 
