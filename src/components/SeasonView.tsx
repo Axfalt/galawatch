@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
-  BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
+  BATH, BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
 } from '../engine/rules';
 import type { Citizen, Plan, TownFile } from '../engine/types';
@@ -289,8 +289,8 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
     // from another watcher (a cell icon): to someone else, the same day
     const fromWho = p.kind === 'status' ? (p.from === 'palette' ? null : p.from.citizenId) : p.from.kind === 'watcher' ? p.from.citizenId : null;
     if (fromWho !== null && p.day === d && fromWho === c.id) return null;
-    // a state (hooked, hangover, ghoul) is not taken for the watch: a resting citizen can get it too
-    if (!cell.watching && !(p.kind === 'status' && STATE_STATUSES.includes(p.status))) return { refuse: 'refuse_rest' };
+    // a state (hooked, hangover, ghoul) or the Bassin's bath is not taken for the watch: a resting citizen can get it too
+    if (!cell.watching && !(p.kind === 'status' && (STATE_STATUSES.includes(p.status) || p.status === BATH))) return { refuse: 'refuse_rest' };
     if (fromWho !== null && p.day !== d) return { refuse: 'refuse_otherDay' };
     if (p.kind === 'status') {
       const why = statusRefusal(cell.statuses, p.status, c.profession);
@@ -344,7 +344,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
       {badge && <div className={`preview-badge ${badge.no ? 'no' : ''}`}>{badge.text}</div>}
       {cell.watching
         ? <>{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={cell.items} statuses={cell.statuses} /></>
-        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s))} /></>}
+        : <>{t('rest')}<br />{fmtPct(lang, cell.death)}<CellItems citizenId={c.id} day={d} items={{}} statuses={cell.statuses.filter((s) => STATE_STATUSES.includes(s) || s === BATH)} /></>}
     </td>
   );
 }
@@ -352,13 +352,14 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle }: {
 /**
  * What changes a watcher's death chance that day, as icons (like the letter codes of a spreadsheet plan): the
  * statuses and items that lower it (framed in green), then the hangover / hooked state and the items that raise it
- * (framed in red). On a resting citizen's cell, only the states (hooked, hangover, ghoul).
+ * (framed in red). On a resting citizen's cell, only the states (hooked, hangover, ghoul) and the Bassin's bath.
  * Other items carried are left out. Each can be dragged to another watcher that day, or back to the survival block
  * to take it away.
  */
 function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day: number; items: Record<string, number>; statuses: string[] }) {
   const { t, L } = useI18n();
-  const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && s.death < 0).map((s) => s!);
+  // the Bassin's bath (good smell) lowers it through the bath counter and takes away wound and terror
+  const good = statuses.map((id) => STATUSES.get(id)).filter((s) => s && (s.death < 0 || s.id === BATH)).map((s) => s!);
   // the states that raise it (hangover, hooked)
   const bad = STATE_STATUSES.filter((id) => statuses.includes(id)).map((id) => STATUSES.get(id)!).filter((s) => s.death > 0);
   const list = Object.entries(items).filter(([id, n]) => n > 0 && (ITEMS.get(id)?.survival ?? 0) !== 0)
@@ -367,7 +368,7 @@ function CellItems({ citizenId, day, items, statuses }: { citizenId: string; day
   if (!good.length && !list.length && !bad.length) return null;
   const pct = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`;
   const tip = [
-    ...[...good, ...bad].map((s) => `${L(s.label)} (${pct(s.death)})`),
+    ...[...good, ...bad].map((s) => (s.death ? `${L(s.label)} (${pct(s.death)})` : L(s.label))),
     ...list.map(({ it, n }) => `${L(it.label)}${n > 1 ? ` ×${n}` : ''} (${pct(-it.survival * (it.stack ? n : 1))})`),
   ].join(', ') + ` · ${t('rightClickRemove')}`;
   return (

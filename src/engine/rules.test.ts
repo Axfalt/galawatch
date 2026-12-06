@@ -636,6 +636,8 @@ describe('Bassin: every citizen in town bathes every day', () => {
     const cells = projectSeason(p, p.citizens[0], [9, 10, 11, 12]);
     expect(cells.map((x) => x.death)).toEqual([12, 17, 27, 36]);
     expect(cells.map((x) => x.statuses.includes('good_smell'))).toEqual([false, false, true, true]);
+    // no bath to give on a day the pool is not open yet
+    expect(reducer(p, { type: 'onDay', day: 10, action: { type: 'addStatus', citizenId: 'a', status: 'good_smell' } })).toBe(p);
   });
 });
 

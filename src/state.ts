@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { ITEMS, RESOURCES, STATUSES } from './data/game';
-import { BATH, BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, watcherCap } from './engine/rules';
+import { BATH, BUILD_STEP, PLAN_STATUSES, addStatus, autoFill, bankLeft, bankable, carriedOf, dealOut, heavyRoom, personalRefusal, fitWatch, implicitDraws, ownItems, planForDay, projectCitizen, rawWatch, statusRefusal, tamerOnly, townForDay, watcherCap } from './engine/rules';
 import type { Citizen, DayTown, OwnPart, Plan, ScenarioSet, Town, TownFile, Watcher } from './engine/types';
 
 /** bank: the day's stock (drawn for that day); city: the town's spare copies (not drawn); watcher: carried. */
@@ -117,7 +117,9 @@ function planStatus(plan: Plan, day: number, a: Extract<Action, { type: 'addStat
     if (has(back)) return back;
     plan = back;
   }
-  if (!PLAN_STATUSES.includes(a.status) || statusRefusal(projectCitizen(plan, c, day).statuses, a.status, c.profession)) return plan;
+  // the Bassin's bath only on a day the pool is open
+  const plannable = PLAN_STATUSES.includes(a.status) || (a.status === BATH && !!townForDay(plan, day).pool);
+  if (!plannable || statusRefusal(projectCitizen(plan, c, day).statuses, a.status, c.profession)) return plan;
   const now = plan.dayStatus?.[day]?.[a.citizenId] ?? [];
   // a status that cannot coexist with the new one goes (the hangover replaces drunk, the doped dog the other one)
   return withDayStatus(plan, day, a.citizenId, addStatus(now, a.status) ?? now);
