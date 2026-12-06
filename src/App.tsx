@@ -313,11 +313,11 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
               <div className="sub">{t('appSub')}</div>
               {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {currentDay(plan)}</div>}
             </div>
-            <ModeSwitch mode={mode} setMode={setMode} />
             {bar}
           </div>
         </header>
         <nav ref={barRef} className="gw-bar" aria-label="Sections">
+          <ModeSwitch mode={mode} setMode={setMode} />
           {tabs.map(([id, label]) => (
             <button key={id} type="button" className="gw-tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
           ))}
