@@ -534,7 +534,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .survival .surv-st > small img { width: 16px; height: 16px; image-rendering: pixelated; }
 .survival .surv-st > small.short { color: var(--bad); opacity: 1; }
 .survival .surv-it { display: inline-flex; align-items: flex-end; gap: 1px; padding: 2px 3px; border: 1px solid #6fbf6a; border-radius: 3px; background: rgba(0, 0, 0, .3); cursor: grab; }
-.survival .surv-it img { width: 20px; height: 20px; image-rendering: pixelated; }
+.survival .surv-it img { width: 16px; height: 16px; image-rendering: pixelated; }
 .survival .surv-it small { font-size: 11px; font-weight: 800; }
 .survival .surv-it.none { opacity: .35; border-color: #555; cursor: default; }
 
