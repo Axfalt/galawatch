@@ -607,3 +607,4 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .tt-builds label:hover { background: var(--strip); }
 .tt-builds label.on { color: var(--warn); }
 .tt-builds label input { accent-color: #a5381b; margin: 0; }
+.fv-post { display: block; width: 100%; box-sizing: border-box; height: 50vh; resize: vertical; font: 12px/1.4 monospace; background: #f5e8c8; color: #2b1a0e; border: 1px solid #000; padding: 6px; }

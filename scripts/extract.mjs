@@ -58,6 +58,8 @@ for (const raw of itemSrc.split('->commit()')) {
   for (const k of ['label', 'icon', 'category']) { const v = strArg(stmt, k); if (v !== undefined) fields[k] = v; }
   for (const k of ['watchpoint', 'watchimpact', 'deco', 'bagExtensionType']) { const v = numArg(stmt, k); if (v !== undefined) fields[k] = v; }
   const heavy = boolArg(stmt, 'heavy'); if (heavy !== undefined) fields.heavy = heavy;
+  // usable as :item_<icon>: on the forum
+  const emote = boolArg(stmt, 'isEmote'); if (emote !== undefined) fields.isEmote = emote;
   let m;
   if (/->add\(\)/.test(stmt)) {
     items.set(uniqueKey(fields.icon), { watchpoint: 0, watchimpact: 0, heavy: false, ...fields });
@@ -152,6 +154,7 @@ for (const [id, it] of items) {
     // emptied with nothing that reloads it (torch, os charnu…): it comes back as its worn version, for good
     essential: essential.has(id), fate: fateOf(id) === 'emptied' && !reloadOf(id)?.uses ? 'worn' : fateOf(id), category: it.category,
     ...(reloadOf(id) ? { reload: reloadOf(id) } : {}),
+    ...(it.isEmote ? { emote: true } : {}),
     ...(it.bagExtensionType ? { bag: { type: it.bagExtensionType, slots: bagSlots[id] } } : {}),
   });
 }
@@ -159,7 +162,7 @@ for (const [id, it] of items) {
 const resources = [...new Set(watchItems.map((i) => i.reload?.uses).filter(Boolean))].map((id) => {
   const it = items.get(id);
   if (!it) fail(`reload resource ${id} not found`);
-  return { id, icon: it.icon, label: t(it.label) };
+  return { id, icon: it.icon, label: t(it.label), ...(it.isEmote ? { emote: true } : {}) };
 });
 for (const r of resources) r.kind = 'reload';
 

@@ -27,6 +27,8 @@ export interface ItemProto {
   hasIcon: boolean;
   /** emptied / worn items: the empty (worn) version and what reloads it (one unit per reload; none for worn items) */
   reload?: { empty: string; emptyLabel?: Label; emptyIcon?: string; uses?: string; into?: string };
+  /** has a forum emote: :item_<icon>: */
+  emote?: boolean;
   /** extends the rucksack: kind (1 bag, 2 belt; one of each per citizen) and slots added (the item takes one) */
   bag?: { type: number; slots: number };
 }
@@ -36,6 +38,8 @@ export interface ItemProto {
  * (alcohol, drugs without addiction) whose `members` are the game items counted together.
  */
 export interface ResourceProto {
+  /** has a forum emote: :item_<icon>: */
+  emote?: boolean;
   id: string;
   kind: 'reload' | 'boost';
   icon: string;

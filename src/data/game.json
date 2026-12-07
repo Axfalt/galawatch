@@ -46,7 +46,8 @@
    "essential": false,
    "fate": "used",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "badge_#00",
@@ -130,7 +131,8 @@
    "essential": false,
    "fate": "used",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "bgrenade_#00",
@@ -197,7 +199,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "bone_meat_#00",
@@ -226,7 +229,8 @@
     },
     "emptyIcon": "bone"
    },
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "boomfruit_#00",
@@ -244,7 +248,8 @@
    "essential": false,
    "fate": "used",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "bureau_#00",
@@ -282,7 +287,8 @@
    "essential": false,
    "fate": "used",
    "category": "Food",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "can_opener_#00",
@@ -400,7 +406,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "chainsaw_#00",
@@ -471,7 +478,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "chest_#00",
@@ -572,7 +580,8 @@
     },
     "emptyIcon": "lens"
    },
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "claymo_#00",
@@ -626,7 +635,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "cutcut_#00",
@@ -646,7 +656,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "cutter_#00",
@@ -740,7 +751,8 @@
    "essential": false,
    "fate": "used",
    "category": "Food",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "distri_#00",
@@ -798,7 +810,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "flare_#00",
@@ -856,7 +869,8 @@
    "essential": false,
    "fate": "used",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "guitar_#00",
@@ -876,7 +890,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "gun_#00",
@@ -916,7 +931,8 @@
    "essential": false,
    "fate": "used",
    "category": "Food",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "home_box_#00",
@@ -934,7 +950,8 @@
    "essential": false,
    "fate": "used",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "home_box_xl_#00",
@@ -1268,7 +1285,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "machine_2_#00",
@@ -1288,7 +1306,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "machine_3_#00",
@@ -1308,7 +1327,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "machine_gun_#00",
@@ -1346,7 +1366,8 @@
    "essential": false,
    "fate": "used",
    "category": "Food",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "mixergun_#00",
@@ -1462,7 +1483,8 @@
    "essential": false,
    "fate": "used",
    "category": "Furniture",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_chick_#00",
@@ -1482,7 +1504,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_dog_#00",
@@ -1502,7 +1525,8 @@
    "essential": false,
    "fate": "used",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_pig_#00",
@@ -1522,7 +1546,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_rat_#00",
@@ -1542,7 +1567,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_snake_#00",
@@ -1562,7 +1588,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pet_snake2_#00",
@@ -1582,7 +1609,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "pilegun_#00",
@@ -1680,7 +1708,8 @@
    "essential": false,
    "fate": "used",
    "category": "Food",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "radio_on_#00",
@@ -1711,7 +1740,8 @@
     },
     "emptyIcon": "radio_off"
    },
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "renne_#00",
@@ -1789,7 +1819,8 @@
    "essential": false,
    "fate": "used",
    "category": "Misc",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "shield_#00",
@@ -1827,7 +1858,8 @@
    "essential": false,
    "fate": "broken",
    "category": "Weapon",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "sport_elec_#00",
@@ -1925,7 +1957,8 @@
    "essential": false,
    "fate": "used",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "taser_#00",
@@ -1992,7 +2025,8 @@
    "essential": false,
    "fate": "used",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "torch_#00",
@@ -2057,7 +2091,8 @@
    "essential": false,
    "fate": "used",
    "category": "Armor",
-   "hasIcon": true
+   "hasIcon": true,
+   "emote": true
   },
   {
    "id": "undef_#00",
@@ -2442,7 +2477,8 @@
     "fr": "Pile",
     "en": "Battery"
    },
-   "kind": "reload"
+   "kind": "reload",
+   "emote": true
   },
   {
    "id": "water_#00",
@@ -2452,7 +2488,8 @@
     "fr": "Ration d’eau",
     "en": "Water Ration"
    },
-   "kind": "reload"
+   "kind": "reload",
+   "emote": true
   },
   {
    "id": "alcohol",
