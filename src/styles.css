@@ -218,6 +218,7 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .fate { font-size: 10px; font-weight: 800; padding: 0 3px; border: 1px solid #000; }
 .fate.broken { background: var(--danger-bg); }
 .fate.used { background: #3b2213; color: var(--strip-text); }
+.fate .worn-into { width: 16px; height: 16px; vertical-align: -4px; margin: -2px 0; }
 .fate.emptied { background: #3b3249; }
 .fate.worn { background: #4a3a24; }
 .fate.intact, .fate.kept { background: #414a31; }

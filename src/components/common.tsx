@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ITEMS, STATUSES, img } from '../data/game';
+import { ITEMS, STATUSES, img, type ItemProto } from '../data/game';
 import { useI18n } from '../i18n';
 import { useDrag, type Payload } from '../dnd';
 
@@ -93,4 +93,13 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
       </div>
     </div>
   );
+}
+
+/** What a worn item becomes (a burnt-out torch…), as its icon; the name in the tooltip. */
+export function WornInto({ it }: { it: ItemProto }) {
+  const { L } = useI18n();
+  const r = it.reload;
+  if (!r?.emptyIcon) return null;
+  const name = r.emptyLabel ? L(r.emptyLabel) : '';
+  return <> → <img className="icon worn-into" src={img.item({ icon: r.emptyIcon })} alt={name} title={name} /></>;
 }

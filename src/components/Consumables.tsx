@@ -54,7 +54,7 @@ function StockRow({ icon, name, stock, onSet, need, title, foot }: {
  * batteries and water to reload emptied weapons, single-use items, items that break.
  */
 export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => void }) {
-  const { t, L } = useI18n();
+  const { t, L, lang } = useI18n();
   const [open, toggle] = useFold('cons', false);
   const reloads = reloadNeeds(plan);
   // alcohol / drugs taken tonight: one per drunk / drugged watcher
@@ -69,6 +69,13 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
   const used = rows.filter((r) => r.fate === 'used' || r.fate === 'worn');
   const broken = rows.filter((r) => r.fate === 'broken');
   const sum = (l: { tonight: number }[]) => l.reduce((s, r) => s + r.tonight, 0);
+  // what tonight costs at worst, with the verb agreeing with the count (French: 0 and 1 are singular)
+  const one = (n: number) => (lang === 'fr' ? n <= 1 : n === 1);
+  const nUsed = sum(used), nBroken = sum(broken);
+  const total = t('consTotal', {
+    used: t(one(nUsed) ? 'consDestroyed1' : 'consDestroyedN', { n: nUsed }),
+    broken: t(one(nBroken) ? 'consBroken1' : 'consBrokenN', { n: nBroken }),
+  });
   const itemRow = (r: (typeof rows)[number]) => {
     const it = ITEMS.get(r.id)!;
     return (
@@ -96,7 +103,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
       </h2>
       {!open && plan.town.armory && (
         <div className="cons-total folded">
-          {t('consTotal', { used: sum(used), broken: sum(broken) })}
+          {total}
           {reloads.filter((n) => n.need > 0).map((n) => (
             <span key={n.resource}> · {n.need}<img className="icon" src={img.item(RESOURCES.get(n.resource)!)} alt={L(RESOURCES.get(n.resource)!.label)} /></span>
           ))}
@@ -107,7 +114,7 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
       {!plan.town.armory && <div className="warn" style={{ marginBottom: 6 }}><Icon name="small_warning" />{t('consNoArmory')}</div>}
       {plan.town.armory && (
         <div className="cons-total">
-          {t('consTotal', { used: sum(used), broken: sum(broken) })}
+          {total}
           {reloads.filter((n) => n.need > 0).map((n) => (
             <span key={n.resource}> · {n.need}<img className="icon" src={img.item(RESOURCES.get(n.resource)!)} alt={L(RESOURCES.get(n.resource)!.label)} /></span>
           ))}
