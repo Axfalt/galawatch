@@ -114,6 +114,7 @@ const fr = {
   fate_broken: 'Se casse',
   fate_emptied: 'Se décharge',
   fate_worn: 'S’use',
+  fate_wornInto: 'S’use en {item}',
   wornInto: 'revient en {item}',
   fate_inactive: 'Sans effet',
   // warnings
@@ -498,6 +499,7 @@ const en: Record<Key, string> = {
   fate_broken: 'Breaks',
   fate_emptied: 'Runs empty',
   fate_worn: 'Wears out',
+  fate_wornInto: 'Wears out into {item}',
   wornInto: 'comes back as {item}',
   fate_inactive: 'No effect',
   warn_heavy: 'Too many bulky items: not possible in game',
