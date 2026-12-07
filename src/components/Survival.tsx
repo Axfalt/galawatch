@@ -19,8 +19,8 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
  * The Bassin's bath (good smell) comes after the survival statuses: to give it back to someone it was taken from.
  * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
- * The stock behind a status or an item (alcohol for Ivre, steaks for the dog, batteries for the taser) is shown as
- * what is left once used up: by that day's watch (watch tab), or by every planned watch up to the plan's last day.
+ * The stock behind a status (alcohol for Ivre, steaks for the dog) is shown as what is left once used up: by that
+ * day's watch (watch tab), or by every planned watch up to the plan's last day.
  */
 export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean }) {
   const { t, L, lang } = useI18n();
@@ -40,9 +40,12 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
   // what the watches use up: the day shown (its stock is the one at the start of that day), or tonight to the plan's end
   const nights = day !== undefined ? dayStates(plan, day).slice(-1) : dayStates(plan, Math.max(...seasonDays(plan)));
   const spent = (id: string) => nights.reduce((n, s) => n + (s.used[id] ?? 0), 0);
+  // a reloadable weapon (taser) given on a watch counts as gone, like a single-use one, loaded again or not
+  const given = (id: string) => nights.reduce((n, s) => n + (s.town.armory ? s.drawn[id] ?? 0 : 0), 0);
   // items: what the bank has left once the day's watch is equipped, or (plan) once the planned watches have used up
-  // their single-use items (coffee, car door…)
-  const counts = left ? bankLeft(plan) : Object.fromEntries(Object.entries(plan.bank).map(([id, n]) => [id, Math.max(0, n - spent(id))]));
+  // their single-use items (coffee, car door…) and taken its reloadable ones
+  const counts = left ? bankLeft(plan) : Object.fromEntries(Object.entries(plan.bank).map(([id, n]) =>
+    [id, Math.max(0, n - (ITEMS.get(id)?.reload?.uses ? given(id) : spent(id)))]));
   const stockLeft = (r: ResourceProto) => {
     const stock = plan.stock?.[r.id] ?? 0;
     const left = stock - spent(r.id);
@@ -71,16 +74,11 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
         {states && STATE_STATUSES.map((s) => (
           <span key={s} className="surv-st state"><StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} /></span>
         ))}
-        {items.map((it) => {
-          // the resource it uses up on the watch (the taser's battery)
-          const r = it.reload?.uses ? RESOURCES.get(it.reload.uses) : undefined;
-          const item = (
-            <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
-              can={!left && (plan.bank[it.id] ?? 0) > 0}
-              label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
-          );
-          return r ? <span key={it.id} className="surv-st">{item}{stockLeft(r)}</span> : item;
-        })}
+        {items.map((it) => (
+          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
+            can={!left && (plan.bank[it.id] ?? 0) > 0}
+            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
+        ))}
       </div>
     </div>
   );
