@@ -7,6 +7,7 @@ import { emptyPlan, encodeFile, fileOf, hashMode, loadLocal, saveLocal, shareHas
 import { SEASON_MAX_DAYS, currentDay, planForDay } from './engine/rules';
 import { demoPlan } from './demo';
 import { applyLive, type LiveTown } from './live';
+import { forumPost } from './forum';
 import { WatchView } from './components/WatchView';
 import { BankEditor } from './components/Bank';
 import { Breakdown } from './components/Breakdown';
@@ -257,6 +258,8 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
   const [editCitizen, setEditCitizen] = useState<string | null | undefined>(undefined);
   const [bankEdit, setBankEdit] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // the forum post, shown to copy by hand when the clipboard refuses
+  const [post, setPost] = useState<string | null>(null);
   const barRef = useRef<HTMLElement>(null);
   // the blocks pinned under the menu bar sit at its real height (it wraps to several lines on a phone)
   useEffect(() => {
@@ -286,6 +289,17 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
       setToast(t('shareFailed'));
     }
   }, [file, mode, t]);
+
+  // the watch shown, as a post for the town forum (FV)
+  const copyFv = useCallback(async () => {
+    const text = forumPost(view, t, lang, `${location.origin}/`);
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast(t('fvCopied'));
+    } catch {
+      setPost(text);
+    }
+  }, [view, t, lang]);
 
   // start over: everything erased (all the plans de veille too); synced with MyHordes, the town is then rebuilt from
   // the game's data at the last login, as a town never saved starts
@@ -326,6 +340,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
             <button type="button" className="gw-btn" title={t('autoFillTitle')} onClick={() => viewDispatch({ type: 'autoFill' })}>{t('autoFill')}</button>
           )}
           <button type="button" className="gw-btn" onClick={share}>{t('share')}</button>
+          <button type="button" className="gw-btn" title={t('copyFvTitle')} onClick={copyFv}>{t('copyFv')}</button>
           <button type="button" className="gw-btn danger" title={live ? t('startOverLiveTitle') : t('startOverTitle')} onClick={startOver}>{t('startOver')}</button>
           <span className="lang" role="group" aria-label={t('langSwitch')}>
             <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
@@ -359,6 +374,12 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
         </div>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
+      {post !== null && (
+        <Modal title={t('fvCopyBox')} onClose={() => setPost(null)}>
+          <p className="muted">{t('fvCopyHint')}</p>
+          <textarea className="fv-post" readOnly value={post} onFocus={(e) => e.target.select()} autoFocus />
+        </Modal>
+      )}
       <BlockedPopup />
     </div>
   );
