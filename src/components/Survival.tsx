@@ -1,6 +1,7 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
+import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable, dayStates, seasonDays } from '../engine/rules';
+import type { ResourceProto } from '../data/game';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { useDrag, useDrop, type Resolution } from '../dnd';
@@ -18,6 +19,8 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
  * The Bassin's bath (good smell) comes after the survival statuses: to give it back to someone it was taken from.
  * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
+ * The stock behind a status or an item (alcohol for Ivre, steaks for the dog, batteries for the taser) is shown as
+ * what is left once used up: by that day's watch (watch tab), or by every planned watch up to the plan's last day.
  */
 export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean }) {
   const { t, L, lang } = useI18n();
@@ -35,6 +38,17 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
   const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
   // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
   const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
+  // what the watches use up: the day shown (its stock is the one at the start of that day), or tonight to the plan's end
+  const nights = day !== undefined ? dayStates(plan, day).slice(-1) : dayStates(plan, Math.max(...seasonDays(plan)));
+  const stockLeft = (r: ResourceProto) => {
+    const stock = plan.stock?.[r.id] ?? 0;
+    const left = stock - nights.reduce((n, s) => n + (s.used[r.id] ?? 0), 0);
+    return (
+      <small className={`surv-stock ${left < 0 ? 'short' : ''}`} title={t('stockLeft', { name: L(r.label), left, stock })}>
+        <img src={img.item(r)} alt={L(r.label)} />×{left}
+      </small>
+    );
+  };
   return (
     <div className={`survival ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props}>
       <div className="survival-h">
@@ -47,21 +61,22 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
           return (
             <span key={s} className="surv-st">
               <StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />
-              {r && (
-                <small className="surv-stock" title={L(r.label)}>
-                  <img src={img.item(r)} alt={L(r.label)} />×{plan.stock?.[r.id] ?? 0}
-                </small>
-              )}
+              {r && stockLeft(r)}
             </span>
           );
         })}
         {states && STATE_STATUSES.map((s) => (
           <span key={s} className="surv-st state"><StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} /></span>
         ))}
-        {items.map((it) => (
-          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
-            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
-        ))}
+        {items.map((it) => {
+          // the resource it uses up on the watch (the taser's battery)
+          const r = it.reload?.uses ? RESOURCES.get(it.reload.uses) : undefined;
+          const item = (
+            <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
+              label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
+          );
+          return r ? <span key={it.id} className="surv-st">{item}{stockLeft(r)}</span> : item;
+        })}
       </div>
     </div>
   );
