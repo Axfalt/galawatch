@@ -1,6 +1,6 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable, dayStates, seasonDays } from '../engine/rules';
+import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable, carriedOf, dayStates, seasonDays } from '../engine/rules';
 import type { ResourceProto } from '../data/game';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
@@ -40,8 +40,9 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
   // what the watches use up: the day shown (its stock is the one at the start of that day), or tonight to the plan's end
   const nights = day !== undefined ? dayStates(plan, day).slice(-1) : dayStates(plan, Math.max(...seasonDays(plan)));
   const spent = (id: string) => nights.reduce((n, s) => n + (s.used[id] ?? 0), 0);
-  // a reloadable weapon (taser) given on a watch counts as gone, like a single-use one, loaded again or not
-  const given = (id: string) => nights.reduce((n, s) => n + (s.town.armory ? s.drawn[id] ?? 0 : 0), 0);
+  // a reloadable weapon (taser) given to a watcher counts as gone, like a single-use one, loaded again or not
+  const carried = nights.map((s) => carriedOf(s.watch, plan.citizens));
+  const given = (id: string) => carried.reduce((n, c) => n + (c[id] ?? 0), 0);
   // items: what the bank has left once the day's watch is equipped, or (plan) once the planned watches have used up
   // their single-use items (coffee, car door…) and taken its reloadable ones
   const counts = left ? bankLeft(plan) : Object.fromEntries(Object.entries(plan.bank).map(([id, n]) =>
