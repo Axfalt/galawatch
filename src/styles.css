@@ -337,8 +337,15 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .season .chance-out { color: var(--warn); font-style: italic; }
 .season .chance-out { display: inline-flex; align-items: center; gap: 2px; }
 .season .chance-out img { width: 12px; height: 12px; }
-/* days before the current one: still editable, their header dimmed */
+/* days before the current one: still editable, but plainly over: every cell of the column greyed and hatched, the
+   header dimmed and tagged « passé » (background-image: over each cell's own colour, even an inline or hover one) */
+.season .past {
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .45) 0 2px, transparent 2px 7px), linear-gradient(rgba(40, 40, 40, .5), rgba(40, 40, 40, .5)) !important;
+}
+.season td.past { color: rgba(255, 255, 255, .7); }
+.season td.past .input, .season td.past .left, .season td.past .cell-in, .season td.past .bicon { opacity: .65; }
 .season tr.days th.past button.day-link { opacity: .55; }
+.season tr.days th .past-tag { font-size: 10px; font-style: italic; font-variant: normal; }
 .current-day { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 800; font-variant: small-caps; color: var(--strip-text); }
 .current-day .input { width: 52px; min-height: 22px; padding: 0 4px; font-size: 13px; }
 .sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
