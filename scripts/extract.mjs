@@ -196,7 +196,7 @@ console.log('drugs:', resources.at(-2).members.map((m) => m.id).join(' '));
 
 for (const it of watchItems) if (it.reload) {
   const e = items.get(it.reload.empty);
-  if (e) it.reload.emptyLabel = t(e.label);
+  if (e) { it.reload.emptyLabel = t(e.label); it.reload.emptyIcon = e.icon; }
 }
 
 // ---------- statuses ----------
@@ -247,6 +247,8 @@ for (const n of ['00', '01', '02', '10', '12', '20', '21', '22']) want(`backgrou
 want('background/inventory/inv_bank.gif', 'ui/inv_bank.gif');
 want('item/item_bag.gif', 'item/bag.gif');
 for (const r of resources) want(`item/item_${r.icon}.gif`, `item/${r.icon}.gif`);
+// what a worn / emptied item becomes (a burnt-out torch…): shown next to "S’use"
+for (const it of watchItems) if (it.reload?.emptyIcon) want(`item/item_${it.reload.emptyIcon}.gif`, `item/${it.reload.emptyIcon}.gif`);
 let missing = 0;
 for (const [src, dst] of copies) {
   if (!fs.existsSync(src)) { missing++; console.warn('missing image: ' + path.relative(ROOT, src)); continue; }

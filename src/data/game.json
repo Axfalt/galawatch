@@ -176,7 +176,8 @@
      "de": "Zerstörer (entladen)",
      "fr": "Devastator (vide)",
      "en": "Devastator (empty)"
-    }
+    },
+    "emptyIcon": "big_pgun_empty"
    },
    "hasIcon": true
   },
@@ -222,7 +223,8 @@
      "de": "Angeknackster menschlicher Knochen",
      "fr": "Os humain fêlé",
      "en": "Broken Human Bone"
-    }
+    },
+    "emptyIcon": "bone"
    },
    "hasIcon": true
   },
@@ -426,7 +428,8 @@
      "de": "Kettensäge (ohne Strom)",
      "fr": "Tronçonneuse (éteinte)",
      "en": "Chainsaw (empty)"
-    }
+    },
+    "emptyIcon": "chainsaw_empty"
    },
    "hasIcon": true
   },
@@ -566,7 +569,8 @@
      "de": "Konvexlinse",
      "fr": "Lentille convexe",
      "en": "Convex Lens"
-    }
+    },
+    "emptyIcon": "lens"
    },
    "hasIcon": true
   },
@@ -1034,7 +1038,8 @@
      "de": "Kalaschni-Splash (leer)",
      "fr": "Kalachnik’eau (vide)",
      "en": "Kalashni-Splash (empty)"
-    }
+    },
+    "emptyIcon": "kalach_0"
    },
    "hasIcon": true
   },
@@ -1104,7 +1109,8 @@
      "de": "Ausgeschaltete Nachttischlampe",
      "fr": "Lampe de chevet (éteinte)",
      "en": "Bedside Lamp"
-    }
+    },
+    "emptyIcon": "lamp"
    },
    "hasIcon": true
   },
@@ -1152,7 +1158,8 @@
      "de": "Starker Laserpointer (Leer)",
      "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
-    }
+    },
+    "emptyIcon": "lpoint"
    },
    "hasIcon": true
   },
@@ -1180,7 +1187,8 @@
      "de": "Starker Laserpointer (Leer)",
      "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
-    }
+    },
+    "emptyIcon": "lpoint"
    },
    "hasIcon": true
   },
@@ -1208,7 +1216,8 @@
      "de": "Starker Laserpointer (Leer)",
      "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
-    }
+    },
+    "emptyIcon": "lpoint"
    },
    "hasIcon": true
   },
@@ -1236,7 +1245,8 @@
      "de": "Starker Laserpointer (Leer)",
      "fr": "Pointeur laser brûlant (déchargé)",
      "en": "Burning Laser Pointer (Empty)"
-    }
+    },
+    "emptyIcon": "lpoint"
    },
    "hasIcon": true
   },
@@ -1362,7 +1372,8 @@
      "de": "Handmixer (ohne Strom)",
      "fr": "Batteur électrique (éteint)",
      "en": "Electric Whisk (no battery)"
-    }
+    },
+    "emptyIcon": "mixergun_empty"
    },
    "hasIcon": true
   },
@@ -1390,7 +1401,8 @@
      "de": "Mini Hi-Fi Anlage (defekt)",
      "fr": "Petite chaîne hi-fi en panne",
      "en": "Mini HI-Fi (Broken)"
-    }
+    },
+    "emptyIcon": "music_part"
    },
    "hasIcon": true
   },
@@ -1596,7 +1608,8 @@
      "de": "Batteriewerfer 1-PDTG (entladen)",
      "fr": "Lance-pile 1-PDTG (vide)",
      "en": "Battery Launcher 1-ITF (empty)"
-    }
+    },
+    "emptyIcon": "pilegun_empty"
    },
    "hasIcon": true
   },
@@ -1624,7 +1637,8 @@
      "de": "Batteriewerfer Mark II (leer)",
      "fr": "Lance-pile Mark II (vide)",
      "en": "Battery Launcher Mk. II (empty)"
-    }
+    },
+    "emptyIcon": "pilegun_up_empty"
    },
    "hasIcon": true
   },
@@ -1694,7 +1708,8 @@
      "de": "Kassettenradio (ohne Strom)",
      "fr": "Radio K7 (éteinte)",
      "en": "Radio Cassette Player (no battery)"
-    }
+    },
+    "emptyIcon": "radio_off"
    },
    "hasIcon": true
   },
@@ -1838,7 +1853,8 @@
      "de": "Elektrischer Bauchmuskeltrainer (ohne Strom)",
      "fr": "Sport-élec (éteint)",
      "en": "EMS System (incomplete)"
-    }
+    },
+    "emptyIcon": "sport_elec_empty"
    },
    "hasIcon": true
   },
@@ -1866,7 +1882,8 @@
      "de": "Kaputter Stock",
      "fr": "Bâton cassé",
      "en": "Broken Staff"
-    }
+    },
+    "emptyIcon": "staff2"
    },
    "hasIcon": true
   },
@@ -1934,7 +1951,8 @@
      "de": "Taser (ohne Strom)",
      "fr": "Taser d’autodéfense (éteint)",
      "en": "Taser (incomplete)"
-    }
+    },
+    "emptyIcon": "taser_empty"
    },
    "hasIcon": true
   },
@@ -1998,7 +2016,8 @@
      "de": "Verbrauchte Fackel",
      "fr": "Torche consumée",
      "en": "Burnt out Torch"
-    }
+    },
+    "emptyIcon": "torch_off"
    },
    "hasIcon": true
   },
@@ -2082,7 +2101,8 @@
      "de": "Vibrator (entladen)",
      "fr": "Petit manche vibrant (déchargé)",
      "en": "Pocket Vibrator (incomplete)"
-    }
+    },
+    "emptyIcon": "vibr_empty"
    },
    "hasIcon": true
   },
@@ -2172,7 +2192,8 @@
      "de": "Wasserpistole (leer)",
      "fr": "Pistolet à eau (vide)",
      "en": "Water Pistol (empty)"
-    }
+    },
+    "emptyIcon": "watergun_empty"
    },
    "hasIcon": true
   },
@@ -2202,7 +2223,8 @@
      "de": "Wasserpistole (leer)",
      "fr": "Pistolet à eau (vide)",
      "en": "Water Pistol (empty)"
-    }
+    },
+    "emptyIcon": "watergun_empty"
    },
    "hasIcon": true
   },
@@ -2232,7 +2254,8 @@
      "de": "Wasserpistole (leer)",
      "fr": "Pistolet à eau (vide)",
      "en": "Water Pistol (empty)"
-    }
+    },
+    "emptyIcon": "watergun_empty"
    },
    "hasIcon": true
   },
@@ -2262,7 +2285,8 @@
      "de": "Aqua-Splash (leer)",
      "fr": "Aqua-Splash (vide)",
      "en": "Aqua-Splash (empty)"
-    }
+    },
+    "emptyIcon": "watergun_opt_empty"
    },
    "hasIcon": true
   },
@@ -2292,7 +2316,8 @@
      "de": "Aqua-Splash (leer)",
      "fr": "Aqua-Splash (vide)",
      "en": "Aqua-Splash (empty)"
-    }
+    },
+    "emptyIcon": "watergun_opt_empty"
    },
    "hasIcon": true
   },
@@ -2322,7 +2347,8 @@
      "de": "Aqua-Splash (leer)",
      "fr": "Aqua-Splash (vide)",
      "en": "Aqua-Splash (empty)"
-    }
+    },
+    "emptyIcon": "watergun_opt_empty"
    },
    "hasIcon": true
   },
@@ -2352,7 +2378,8 @@
      "de": "Aqua-Splash (leer)",
      "fr": "Aqua-Splash (vide)",
      "en": "Aqua-Splash (empty)"
-    }
+    },
+    "emptyIcon": "watergun_opt_empty"
    },
    "hasIcon": true
   },
@@ -2382,7 +2409,8 @@
      "de": "Aqua-Splash (leer)",
      "fr": "Aqua-Splash (vide)",
      "en": "Aqua-Splash (empty)"
-    }
+    },
+    "emptyIcon": "watergun_opt_empty"
    },
    "hasIcon": true
   },
