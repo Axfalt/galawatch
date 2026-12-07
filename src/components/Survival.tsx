@@ -32,7 +32,6 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
     if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } });
     return null;
   });
-  const counts = left ? bankLeft(plan) : plan.bank;
   // the day's stock left; an item it lacks can still come from what the bank spares that day
   const spare = left ? plan.view?.reserve ?? {} : {};
   const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
@@ -40,9 +39,13 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
   const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
   // what the watches use up: the day shown (its stock is the one at the start of that day), or tonight to the plan's end
   const nights = day !== undefined ? dayStates(plan, day).slice(-1) : dayStates(plan, Math.max(...seasonDays(plan)));
+  const spent = (id: string) => nights.reduce((n, s) => n + (s.used[id] ?? 0), 0);
+  // items: what the bank has left once the day's watch is equipped, or (plan) once the planned watches have used up
+  // their single-use items (coffee, car door…)
+  const counts = left ? bankLeft(plan) : Object.fromEntries(Object.entries(plan.bank).map(([id, n]) => [id, Math.max(0, n - spent(id))]));
   const stockLeft = (r: ResourceProto) => {
     const stock = plan.stock?.[r.id] ?? 0;
-    const left = stock - nights.reduce((n, s) => n + (s.used[r.id] ?? 0), 0);
+    const left = stock - spent(r.id);
     return (
       <small className={`surv-stock ${left < 0 ? 'short' : ''}`} title={t('stockLeft', { name: L(r.label), left, stock })}>
         <img src={img.item(r)} alt={L(r.label)} />×{left}
@@ -73,6 +76,7 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
           const r = it.reload?.uses ? RESOURCES.get(it.reload.uses) : undefined;
           const item = (
             <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
+              can={!left && (plan.bank[it.id] ?? 0) > 0}
               label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
           );
           return r ? <span key={it.id} className="surv-st">{item}{stockLeft(r)}</span> : item;
@@ -82,10 +86,11 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
   );
 }
 
-function SurvivalItem({ id, n, spare = 0, own, label }: { id: string; n: number; spare?: number; own?: boolean; label: string }) {
+/** `can`: draggable even with none left (the plan: the day it is dropped on checks its own stock). */
+function SurvivalItem({ id, n, spare = 0, own, can, label }: { id: string; n: number; spare?: number; own?: boolean; can?: boolean; label: string }) {
   const it = ITEMS.get(id)!;
   // a personal item (guardian's shield) is not counted in the bank: it can always be given back to its owner
-  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, own || n + spare > 0);
+  const drag = useDrag({ kind: 'item', itemId: id, from: { kind: 'bank' } }, own || can || n + spare > 0);
   return (
     <span className={`surv-it ${own || n > 0 ? '' : spare > 0 ? 'spare' : 'none'} ${drag.active ? 'is-dragged' : ''}`} title={label} {...drag.props}>
       <img src={img.item(it)} alt={label} />{!own && <small>×{n}{spare > 0 && <i>+{spare}</i>}</small>}
