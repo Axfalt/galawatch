@@ -103,7 +103,7 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
         {!api && <CurrentDay plan={plan} dispatch={dispatch} />}
         <PlanBar file={file} days={days} dispatch={dispatch} />
         {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
-        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={viewOf(bandDay)} day={bandDay} left states showDay /></div>
+        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={viewOf(bandDay)} day={bandDay} left states showDay town /></div>
         <SortBar sort={sort} setSort={setSort} />
         <div className="season-wrap" ref={wrapRef}>
           <table className="season">

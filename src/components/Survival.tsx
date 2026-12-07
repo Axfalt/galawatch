@@ -21,9 +21,11 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
  * With `day`, the stock behind a status (alcohol for Ivre, steaks for the dog) is shown as what is left once that
  * night's watch has used it up. The plan passes the day under the mouse (`plan` = that day's view), shown in the header.
+ * `town` (plan): one count per item, all that day can still give (its stock left + what the town spares); giving one
+ * draws it for the day, taking one back here returns it to the town (the day's draw follows what its watchers carry).
  */
-export function SurvivalBlock({ plan, day, left, hint, states, showDay }: {
-  plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean; showDay?: boolean;
+export function SurvivalBlock({ plan, day, left, hint, states, showDay, town }: {
+  plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean; showDay?: boolean; town?: boolean;
 }) {
   const { t, L, lang } = useI18n();
   const drop = useDrop('survival', (p): Resolution => {
@@ -31,7 +33,7 @@ export function SurvivalBlock({ plan, day, left, hint, states, showDay }: {
     const d = p.day ?? day;
     if (d === undefined) return null;
     if (p.kind === 'status' && p.from !== 'palette') return onDay(d, { type: 'removeStatus', citizenId: p.from.citizenId, status: p.status });
-    if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } });
+    if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: town ? 'city' : 'bank' } });
     return null;
   });
   // the day's stock left; an item it lacks can still come from what the bank spares that day
@@ -40,6 +42,7 @@ export function SurvivalBlock({ plan, day, left, hint, states, showDay }: {
   // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
   const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
   const counts = left ? bankLeft(plan) : plan.bank;
+  const countOf = (id: string) => (counts[id] ?? 0) + (town ? spare[id] ?? 0 : 0);
   // what the day's watch uses up (plan.stock: the stock at the start of that day)
   const used = day !== undefined ? dayStates(plan, day).at(-1)!.used : {};
   const stockLeft = (r: ResourceProto) => {
@@ -72,8 +75,8 @@ export function SurvivalBlock({ plan, day, left, hint, states, showDay }: {
           <span key={s} className="surv-st state"><StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} /></span>
         ))}
         {items.map((it) => (
-          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
-            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
+          <SurvivalItem key={it.id} id={it.id} n={countOf(it.id)} spare={town ? 0 : spare[it.id] ?? 0} own={!bankable(it.id)}
+            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : !town && spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
         ))}
       </div>
     </div>
