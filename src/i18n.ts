@@ -109,7 +109,7 @@ const fr = {
   watchesDone: 'veilles',
   watchOne: 'veille',
   // fates
-  fate_intact: 'Reste intact',
+  fate_intact: 'Intact',
   fate_used: 'Se détruit',
   fate_broken: 'Se casse',
   fate_emptied: 'Se décharge',
@@ -493,7 +493,7 @@ const en: Record<Key, string> = {
   edit: 'Edit',
   watchesDone: 'watches',
   watchOne: 'watch',
-  fate_intact: 'Stays intact',
+  fate_intact: 'Kept',
   fate_used: 'Gets destroyed',
   fate_broken: 'Breaks',
   fate_emptied: 'Runs empty',
