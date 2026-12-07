@@ -67,6 +67,13 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
     const cache = new Map<number, Plan>();
     return (d: number) => cache.get(d) ?? cache.set(d, planForDay(plan, d)).get(d)!;
   }, [plan]);
+  // the survival block shows the day under the mouse (any element with data-day), kept once the mouse leaves it
+  const [hoverDay, setHoverDay] = useState<number | null>(null);
+  const bandDay = hoverDay !== null && days.includes(hoverDay) ? hoverDay : days.includes(cur) ? cur : days[0];
+  const onDayOver = (e: React.MouseEvent) => {
+    const d = (e.target as HTMLElement).closest?.('[data-day]')?.getAttribute('data-day');
+    if (d) setHoverDay(Number(d));
+  };
   const pinRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLTableSectionElement>(null);
   // the pinned survival block leaves with the last citizen row: once that row reaches its bottom edge, it slides up
@@ -90,13 +97,13 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
     return () => { window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, []);
   return (
-    <div>
+    <div onMouseOver={onDayOver}>
       <section className="gw-cell" aria-labelledby="season-h">
         <h2 id="season-h" className="gw-h">{t('seasonTitle')}</h2>
         {!api && <CurrentDay plan={plan} dispatch={dispatch} />}
         <PlanBar file={file} days={days} dispatch={dispatch} />
         {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
-        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={plan} states /></div>
+        <div className="season-pin" ref={pinRef}><SurvivalBlock plan={viewOf(bandDay)} day={bandDay} left states showDay /></div>
         <SortBar sort={sort} setSort={setSort} />
         <div className="season-wrap" ref={wrapRef}>
           <table className="season">
@@ -368,6 +375,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
   return (
     <td
       className={`cell ${cell.watching ? 'on' : 'rest'} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
+      data-day={d}
       style={{ background: riskBg(cell.death) }}
       role="checkbox"
       aria-checked={cell.watching}
