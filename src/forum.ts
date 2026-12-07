@@ -20,6 +20,7 @@ const emoteOf = (it: { icon: string; emote?: boolean }) => (it.emote ? `:item_${
  * figures, states and items. `plan` is the day's view (the watch shown). Items show with their forum emote when the
  * game has one, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
  */
+/** `link`: the town's share link (GalaWatch opens on this town and watch). */
 export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
   const L = (l: { fr: string; en: string }) => l[lang];
   const { town } = plan;

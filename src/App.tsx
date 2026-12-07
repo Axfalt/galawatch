@@ -290,16 +290,17 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     }
   }, [file, mode, t]);
 
-  // the watch shown, as a post for the town forum (FV)
+  // the watch shown, as a post for the town forum (FV); its GalaWatch link is the share link, so readers open this town
   const copyFv = useCallback(async () => {
-    const text = forumPost(view, t, lang, `${location.origin}/`);
+    const link = `${location.origin}${location.pathname}#${shareHash(mode)}=${await encodeFile(file)}`;
+    const text = forumPost(view, t, lang, link);
     try {
       await navigator.clipboard.writeText(text);
       setToast(t('fvCopied'));
     } catch {
       setPost(text);
     }
-  }, [view, t, lang]);
+  }, [view, file, mode, t, lang]);
 
   // start over: everything erased (all the plans de veille too); synced with MyHordes, the town is then rebuilt from
   // the game's data at the last login, as a town never saved starts
