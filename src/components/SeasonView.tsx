@@ -113,8 +113,8 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
                 {days.map((d) => (
                   <th key={d} scope="col" data-day={d}
                     className={[(plan.scenarios?.[d]?.list.length ?? 0) > 1 ? 'has-scen' : '', d < cur ? 'past' : ''].filter(Boolean).join(' ') || undefined}>
-                    <button type="button" className="day-link" title={t('openDay', { n: d })} onClick={() => onOpenDay(d)}>
-                      {t('day')} {d}{d === cur ? <><br />{t('today')}</> : null}
+                    <button type="button" className="day-link" title={[d < cur ? t('pastDayTip') : null, t('openDay', { n: d })].filter(Boolean).join(' · ')} onClick={() => onOpenDay(d)}>
+                      {t('day')} {d}{d === cur ? <><br />{t('today')}</> : d < cur ? <><br /><small className="past-tag">{t('pastDay')}</small></> : null}
                       {(plan.scenarios?.[d]?.list.length ?? 0) > 1 && (
                         <><br /><small className="sc">{t('scenariosN', { n: plan.scenarios![d].list.length })}</small></>
                       )}
@@ -257,6 +257,7 @@ function ScenarioPick({ plan, day, dispatch }: { plan: Plan; day: number; dispat
 function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispatch: (a: Action) => void }) {
   const { t, lang } = useI18n();
   const today = plan.town.day;
+  const cur = currentDay(plan);
   const per = days.map((d) => {
     const v = planForDay(plan, d);
     return { d, town: v.town, tot: computeWatch(v), own: d <= today ? null : plan.dayTown?.[d] };
@@ -266,7 +267,7 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
   const row = (label: string, icon: string | null, cell: (p: (typeof per)[number]) => ReactNode, cls = '') => (
     <tr className={`tot ${cls}`}>
       <th scope="row" className="who">{icon && <Icon name={icon} />}{label}</th>
-      {per.map((p) => <td key={p.d}>{cell(p)}</td>)}
+      {per.map((p) => <td key={p.d} className={p.d < cur ? 'past' : undefined}>{cell(p)}</td>)}
       <td />
     </tr>
   );
@@ -374,7 +375,7 @@ function PlanCell({ plan, c, cell, viewOf, paint, toggle, chance }: {
   }
   return (
     <td
-      className={`cell ${cell.watching ? 'on' : 'rest'} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
+      className={`cell ${cell.watching ? 'on' : 'rest'} ${d < currentDay(plan) ? 'past' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
       data-day={d}
       style={{ background: riskBg(cell.death) }}
       role="checkbox"
@@ -464,6 +465,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
   const { t, L } = useI18n();
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const today = plan.town.day;
+  const cur = currentDay(plan);
   const data = useMemo(() => {
     const states = dayStates(plan, days[days.length - 1], true);
     const shown = days.map((d) => states[d - today]);
@@ -472,7 +474,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       // drawn for the day, nobody carries it yet
       const undealt = Object.entries(s.drawn).reduce((a, [id, n]) => a + Math.max(0, n - (carried[id] ?? 0)), 0);
       return {
-        s, reserve: reserveAt(states, s.day - today), carried, undealt,
+        s, reserve: reserveAt(states, s.day - today), carried, undealt, past: s.day < cur,
         citizens: plan.citizens, room: drawRoom(s.watch, plan.citizens, s.draw),
       };
     });
@@ -488,7 +490,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       }),
     }));
     return { cols, sections };
-  }, [plan, days, today]);
+  }, [plan, days, today, cur]);
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // Distribuer: one button, then a click on the column of the day to hand out (Escape or a right click cancels)
   const [picking, setPicking] = useState(false);
@@ -573,10 +575,10 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       {data.sections.length > 0 && (
         <tr className="room">
           <th scope="row" className="who"><img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" /> <span className="nm">{t('roomTitle')}</span></th>
-          {cols.map(({ s, room, pick }) => {
+          {cols.map(({ s, room, pick, past }) => {
             const over = room.used > room.slots || room.heavy > room.heavyMax || room.bagsOver > 0;
             return (
-              <td key={s.day} data-day={s.day} className={`st ${over ? 'short' : room.used === 0 ? 'zero' : ''} ${pick ? `pick-${pick}` : ''}`} title={t('roomTip', room)}>
+              <td key={s.day} data-day={s.day} className={`st ${over ? 'short' : room.used === 0 ? 'zero' : ''} ${pick ? `pick-${pick}` : ''} ${past ? 'past' : ''}`} title={t('roomTip', room)}>
                 {room.used}<small>/{room.slots}</small>
               </td>
             );
@@ -623,13 +625,13 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
               )}
             </span>
           </th>
-          {data.cols.map(({ s }) => {
+          {data.cols.map(({ s, past }) => {
             const have = s.stock[r.id] ?? 0;
             const use = s.used[r.id] ?? 0;
             const short = Math.max(0, use - have);
             const free = r.id === 'water_#00' && s.town.valve;
             return (
-              <td key={s.day} className={`st ${short ? 'short' : have === 0 ? 'zero' : ''}`}
+              <td key={s.day} className={`st ${short ? 'short' : have === 0 ? 'zero' : ''} ${past ? 'past' : ''}`}
                 title={short ? t('stockShort', { n: short }) : use ? t('stockUse', { n: use }) : free ? t('valveFree') : undefined}>
                 {have}{use > 0 && <small> −{Math.min(use, have)}</small>}
               </td>
@@ -647,6 +649,8 @@ type ArmsCol = {
   s: DayState; reserve: Record<string, number>; carried: Record<string, number>;
   /** drawn that day, carried by nobody yet; while picking a day to hand out: can be picked, hovered, nothing to do */
   undealt: number; pick?: 'can' | 'hl' | 'none';
+  /** a day before the current one */
+  past: boolean;
   /** room left in the watchers' bags that day (drawRoom), and who they are */
   citizens: Citizen[]; room: ReturnType<typeof drawRoom>;
 };
@@ -747,7 +751,7 @@ function DrawCell({ items, col, dispatch }: { items: ItemProto[]; col: ArmsCol; 
   const [stepper, setStepper] = useState<{ x: number; y: number } | null>(null);
   return (
     <td
-      className={`st draw ${over ? 'short' : draw === 0 ? 'zero' : ''} ${spare > 0 && !blocked ? 'can' : ''} ${col.pick ? `pick-${col.pick}` : ''}`}
+      className={`st draw ${over ? 'short' : draw === 0 ? 'zero' : ''} ${spare > 0 && !blocked ? 'can' : ''} ${col.pick ? `pick-${col.pick}` : ''} ${col.past ? 'past' : ''}`}
       data-day={s.day} title={col.pick ? (col.undealt ? t('dealDay', { n: col.undealt, d: s.day }) : t('dealNone')) : tip}
       tabIndex={0} role="button" aria-label={tip}
       onClick={(e) => more(step(e), e)}
@@ -904,7 +908,7 @@ function BuildCell({ plan, day, dispatch, onOpen, isOpen }: {
     : BUILD_STEPS.filter((s) => plan.builds?.[s.key] === day && !isBuilt(plan.town, s));
   return (
     <td
-      className={`bcell ${today ? 'today' : ''} ${isOpen ? 'open' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
+      className={`bcell ${today ? 'today' : ''} ${day < currentDay(plan) ? 'past' : ''} ${isOpen ? 'open' : ''} ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`}
       {...drop.props}
       title={here.length ? here.map(name).join(', ') : t(today ? 'buildsNone' : 'buildsAdd')}
       onClick={(e) => { if (drop.props.onClick) return drop.props.onClick(e); const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom); }}
