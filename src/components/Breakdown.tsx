@@ -2,7 +2,7 @@ import { BUILDINGS, ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, type Key } from '../i18n';
 import { computeWatch, computeWatcher, defenseScale, itemOutcome, nextDayStatuses, type Line } from '../engine/rules';
 import type { Plan } from '../engine/types';
-import { Icon, Modal, StatusChip, riskColor } from './common';
+import { Icon, Modal, StatusChip, WornInto, riskColor } from './common';
 
 export function Breakdown({ plan, citizenId, onClose }: { plan: Plan; citizenId: string; onClose: () => void }) {
   const { t, L, lang } = useI18n();
@@ -64,7 +64,7 @@ export function Breakdown({ plan, citizenId, onClose }: { plan: Plan; citizenId:
             <div className="muted">{t('itemsLost')}</div>
             {lost.map(({ it, n, fate }) => (
               <div key={it.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <img className="icon" src={img.item(it)} alt="" />{L(it.label)}{n > 1 ? ` ×${n}` : ''} <span className={`fate ${fate}`}>{fate === 'worn' && it.reload?.emptyLabel ? t('fate_wornInto', { item: L(it.reload.emptyLabel) }) : t(`fate_${fate}` as Key)}</span>
+                <img className="icon" src={img.item(it)} alt="" />{L(it.label)}{n > 1 ? ` ×${n}` : ''} <span className={`fate ${fate}`} title={fate === 'worn' && it.reload?.emptyLabel ? t('fate_wornInto', { item: L(it.reload.emptyLabel) }) : undefined}>{t(`fate_${fate}` as Key)}{fate === 'worn' && <WornInto it={it} />}</span>
                 {fate === 'emptied' && it.reload?.uses && (
                   <span className="muted" style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
                     → {n} × <img className="icon" src={img.item(RESOURCES.get(it.reload.uses)!)} alt="" />{L(RESOURCES.get(it.reload.uses)!.label)}
