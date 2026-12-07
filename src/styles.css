@@ -529,8 +529,10 @@ img { image-rendering: pixelated; -webkit-user-drag: none; user-select: none; -w
 .survival-h .note { font-weight: 400; font-variant: normal; font-size: 12px; color: var(--muted, #c9b48a); }
 .survival-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .survival .surv-st { display: inline-flex; align-items: center; gap: 3px; }
-.survival .surv-st small { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; opacity: .85; }
-.survival .surv-st small img { width: 16px; height: 16px; image-rendering: pixelated; }
+.survival .surv-day { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: rgba(0, 0, 0, .3); font-size: 11px; font-weight: 800; }
+.survival .surv-st > small { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; opacity: .85; }
+.survival .surv-st > small img { width: 16px; height: 16px; image-rendering: pixelated; }
+.survival .surv-st > small.short { color: var(--bad); opacity: 1; }
 .survival .surv-it { display: inline-flex; align-items: flex-end; gap: 1px; padding: 2px 3px; border: 1px solid #6fbf6a; border-radius: 3px; background: rgba(0, 0, 0, .3); cursor: grab; }
 .survival .surv-it img { width: 20px; height: 20px; image-rendering: pixelated; }
 .survival .surv-it small { font-size: 11px; font-weight: 800; }

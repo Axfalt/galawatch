@@ -1,6 +1,7 @@
 import { GAME, ITEMS, RESOURCES, img } from '../data/game';
 import { useI18n, type Key } from '../i18n';
-import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable } from '../engine/rules';
+import { BATH, STATE_STATUSES, SURVIVAL_STATUSES, bankLeft, bankable, dayStates } from '../engine/rules';
+import type { ResourceProto } from '../data/game';
 import type { Plan } from '../engine/types';
 import type { Action } from '../state';
 import { useDrag, useDrop, type Resolution } from '../dnd';
@@ -18,27 +19,46 @@ export const onDay = (day: number, action: Action): Action => ({ type: 'onDay', 
  * `left`: show what the bank has left once the watch is equipped, rather than what it holds.
  * The Bassin's bath (good smell) comes after the survival statuses: to give it back to someone it was taken from.
  * `states`: also the states the plan can give from a day on (hooked, hangover, ghoul), resting or not.
+ * With `day`, the stock behind a status (alcohol for Ivre, steaks for the dog) is shown as what is left once that
+ * night's watch has used it up. The plan passes the day under the mouse (`plan` = that day's view), shown in the header.
+ * `town` (plan): one count per item, all that day can still give (its stock left + what the town spares); giving one
+ * draws it for the day, taking one back here returns it to the town (the day's draw follows what its watchers carry).
  */
-export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean }) {
+export function SurvivalBlock({ plan, day, left, hint, states, showDay, town }: {
+  plan: Plan; day?: number; left?: boolean; hint?: Key; states?: boolean; showDay?: boolean; town?: boolean;
+}) {
   const { t, L, lang } = useI18n();
   const drop = useDrop('survival', (p): Resolution => {
     if (p.kind === 'citizen' || p.kind === 'build') return null;
     const d = p.day ?? day;
     if (d === undefined) return null;
     if (p.kind === 'status' && p.from !== 'palette') return onDay(d, { type: 'removeStatus', citizenId: p.from.citizenId, status: p.status });
-    if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: 'bank' } });
+    if (p.kind === 'item' && p.from.kind === 'watcher') return onDay(d, { type: 'moveItem', itemId: p.itemId, from: p.from, to: { kind: town ? 'city' : 'bank' } });
     return null;
   });
-  const counts = left ? bankLeft(plan) : plan.bank;
   // the day's stock left; an item it lacks can still come from what the bank spares that day
   const spare = left ? plan.view?.reserve ?? {} : {};
   const items = GAME.items.filter((it) => it.survival > 0).sort((a, b) => b.survival - a.survival || L(a.label).localeCompare(L(b.label)));
   // stock behind a status: alcohol for Ivre, steaks for the doped guard dog
   const stockOf = (s: string) => [...RESOURCES.values()].find((r) => r.kind === 'boost' && r.status === s);
+  const counts = left ? bankLeft(plan) : plan.bank;
+  const countOf = (id: string) => (counts[id] ?? 0) + (town ? spare[id] ?? 0 : 0);
+  // what the day's watch uses up (plan.stock: the stock at the start of that day)
+  const used = day !== undefined ? dayStates(plan, day).at(-1)!.used : {};
+  const stockLeft = (r: ResourceProto) => {
+    const stock = plan.stock?.[r.id] ?? 0;
+    const left = stock - (used[r.id] ?? 0);
+    return (
+      <small className={`surv-stock ${left < 0 ? 'short' : ''}`} title={day === undefined ? L(r.label) : t('stockLeft', { name: L(r.label), left, stock, day })}>
+        <img src={img.item(r)} alt={L(r.label)} />×{left}
+      </small>
+    );
+  };
   return (
     <div className={`survival ${drop.isOver ? 'drop-over' : drop.canDrop ? 'drop-ok' : ''}`} {...drop.props}>
       <div className="survival-h">
         <Icon name="small_human" />{t('survivalTitle')}
+        {showDay && day !== undefined && <span className="surv-day">{t('day')} {day}</span>}
         {hint && <span className="note">{t(hint)}</span>}
       </div>
       <div className="survival-list">
@@ -47,11 +67,7 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
           return (
             <span key={s} className="surv-st">
               <StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} />
-              {r && (
-                <small className="surv-stock" title={L(r.label)}>
-                  <img src={img.item(r)} alt={L(r.label)} />×{plan.stock?.[r.id] ?? 0}
-                </small>
-              )}
+              {r && stockLeft(r)}
             </span>
           );
         })}
@@ -59,8 +75,8 @@ export function SurvivalBlock({ plan, day, left, hint, states }: { plan: Plan; d
           <span key={s} className="surv-st state"><StatusChip id={s} payload={{ kind: 'status', status: s, from: 'palette' }} /></span>
         ))}
         {items.map((it) => (
-          <SurvivalItem key={it.id} id={it.id} n={counts[it.id] ?? 0} spare={spare[it.id] ?? 0} own={!bankable(it.id)}
-            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
+          <SurvivalItem key={it.id} id={it.id} n={countOf(it.id)} spare={town ? 0 : spare[it.id] ?? 0} own={!bankable(it.id)}
+            label={`${L(it.label)} (${lang === 'fr' ? '−' : '-'}${it.survival}${lang === 'fr' ? ' ' : ''}%)${!bankable(it.id) ? ` · ${t('ownItemHint')}` : !town && spare[it.id] ? ` · ${t('spareN', { n: spare[it.id] })}` : ''}`} />
         ))}
       </div>
     </div>
