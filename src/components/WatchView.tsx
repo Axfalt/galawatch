@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
 import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
-import { BATH, PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
+import { BATH, PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, carrySlots, usedSlots, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, WornInto, riskColor } from './common';
@@ -281,6 +281,9 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
 }) {
   const { t, lang } = useI18n();
   const calc = totals.calcs.get(c.id) ?? computeWatcher(c, w.items, plan.town);
+  // rucksack room left (base, Endurant, bags; profession items take none)
+  const slots = carrySlots(c, w.items);
+  const free = Math.max(0, slots - usedSlots(w.items));
   const drag = useDrag({ kind: 'citizen', citizenId: c.id, from: 'watch' });
   const drop = useDrop(`card:${c.id}`, (p): Resolution => {
     if (p.kind === 'status') return statusDrop(p, c);
@@ -353,6 +356,9 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       <div className="items-box" aria-label={t('items')}>
         {Object.keys(w.items).length === 0 && <span className="empty">{t('noItems')}</span>}
         {Object.entries(w.items).map(([id, n]) => <CardItem key={id} plan={plan} citizenId={c.id} itemId={id} count={n} />)}
+      </div>
+      <div className="slots-left">
+        {free === 0 ? t('refuse_slots') : t(free === 1 ? 'slotsFreeOne' : 'slotsFree', { n: free, total: slots })}
       </div>
       {calc.warnings.map((k) => (
         <div key={k} className="warn"><Icon name="small_warning" />{t(`warn_${k}` as Parameters<typeof t>[0])}</div>
