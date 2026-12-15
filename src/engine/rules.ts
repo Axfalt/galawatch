@@ -183,7 +183,6 @@ export function computeWatcher(c: Citizen, items: Record<string, number>, town: 
   const woundReal = sum > 0 ? Math.round(alive * pAny * (w / sum) * 100) : 0;
   const terrorReal = sum > 0 ? Math.round(alive * pAny * (t / sum) * 100) : 0;
 
-  if (c.away) warnings.push('away');
   if (c.statuses.includes('drunk')) warnings.push('hangover');
   if (c.statuses.includes('drugged')) warnings.push('drugged');
   if (c.statuses.some(isWound)) warnings.push('infection');
