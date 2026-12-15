@@ -133,7 +133,6 @@ const fr = {
   fate_inactive: 'Sans effet',
   // warnings
   warn_heavy: 'Trop d’objets encombrants : impossible en jeu',
-  warn_away: 'Dehors : sa veille ne compte que s’il rentre avant l’attaque',
   warn_hangover: 'Gueule de bois demain',
   warn_drugged: 'Drogué : une nouvelle dose le rendra dépendant',
   warn_infection: 'Blessé : risque d’infection demain',
@@ -534,7 +533,6 @@ const en: Record<Key, string> = {
   wornInto: 'comes back as {item}',
   fate_inactive: 'No effect',
   warn_heavy: 'Too many bulky items: not possible in game',
-  warn_away: 'Outside: their watch only counts if they are back before the attack',
   warn_hangover: 'Hungover tomorrow',
   warn_drugged: 'Drugged: another dose makes them addicted',
   warn_infection: 'Wounded: may get infected tomorrow',
