@@ -6,3 +6,6 @@ dist
 *.tfstate.*
 infra/terraform.tfvars
 infra/.build/
+
+# TypeScript build cache
+*.tsbuildinfo
