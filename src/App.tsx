@@ -186,8 +186,9 @@ function Frame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
     <div className="gw-page">
       <div className="gw-wrap">
         <header className="gw-header">
+          <img className="gw-logo" src="/logo.png" alt={t('appTitle')} />
           <div className="gw-head-right">
-            <div className="gw-title"><div className="big">{t('appTitle')}</div><div className="sub">{t('appSub')}</div></div>
+            <div className="gw-title"><div className="sub">{t('appSub')}</div></div>
             {bar}
           </div>
         </header>
@@ -322,9 +323,9 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     <div className="gw-page" onClick={() => picked && !locked && end()}>
       <div className={`gw-wrap ${lang === 'en' ? 'en' : ''}`}>
         <header className="gw-header">
+          <img className="gw-logo" src="/logo.png" alt={t('appTitle')} />
           <div className="gw-head-right">
             <div className="gw-title">
-              <div className="big">{t('appTitle')}</div>
               <div className="sub">{t('appSub')}</div>
               {plan.town.name && <div className="town">{plan.town.name} · {t('day')} {currentDay(plan)}</div>}
             </div>
