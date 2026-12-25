@@ -6,7 +6,7 @@ import { BATH, PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal,
 import type { Citizen, Plan, Watcher } from '../engine/types';
 import { giveHeavy, reducer, transferStatus, type Action } from '../state';
 import { Icon, StatusChip, WornInto, riskColor } from './common';
-import { Bank } from './Bank';
+import { Bank, sortCarried } from './Bank';
 import { Consumables } from './Consumables';
 import { SurvivalBlock } from './Survival';
 import { TonightTown } from './TonightTown';
@@ -355,7 +355,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       )}
       <div className="items-box" aria-label={t('items')}>
         {Object.keys(w.items).length === 0 && <span className="empty">{t('noItems')}</span>}
-        {Object.entries(w.items).map(([id, n]) => <CardItem key={id} plan={plan} citizenId={c.id} itemId={id} count={n} />)}
+        {sortCarried(w.items, plan).map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
       </div>
       <div className="slots-left">
         {free === 0 ? t('refuse_slots') : t(free === 1 ? 'slotsFreeOne' : 'slotsFree', { n: free, total: slots })}
@@ -380,8 +380,8 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
   const fate = itemOutcome(it, plan.town);
   return (
     <span
-      className={`it ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
-      title={`${L(it.label)} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
+      className={`it ${it.heavy ? 'heavy' : ''} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      title={`${L(it.label)}${it.heavy ? ` · ${t('heavyOne')}` : ''} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
       // right click: one back to the bank
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } }); }}
     >

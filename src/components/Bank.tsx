@@ -36,6 +36,12 @@ export function groupItems(ids: string[], plan: Plan, subs = SUBS, first?: (it: 
   })).filter((g) => g.subs.length);
 }
 
+/** A watcher's items in a steady order: the heavy ones first (Caddie included), then the bank's order. */
+export function sortCarried(items: Record<string, number>, plan: Plan): [ItemProto, number][] {
+  const its = groupItems(Object.keys(items), plan).flatMap((g) => g.subs.flatMap((s) => s.items));
+  return [...its.filter((it) => it.heavy), ...its.filter((it) => !it.heavy)].map((it) => [it, items[it.id]]);
+}
+
 /** Title of a sub-group (a fate, or `emptied:<resource>`): icon, name, then a note (`bare`: without). */
 export function SubTitle({ sub, bare }: { sub: string; bare?: boolean }) {
   const { t, L } = useI18n();
