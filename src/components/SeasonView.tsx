@@ -105,6 +105,8 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
         {/* pinned under the menu bar while citizen rows are on screen: its items and statuses stay at hand to drag */}
         <div className="season-pin" ref={pinRef}><SurvivalBlock plan={viewOf(bandDay)} day={bandDay} left states showDay town /></div>
         <SortBar sort={sort} setSort={setSort} />
+        <div className="season-box">
+        <ScrollHints wrapRef={wrapRef} />
         <div className="season-wrap" ref={wrapRef}>
           <table className="season">
             <thead>
@@ -150,8 +152,55 @@ export function SeasonView({ plan, file, dispatch, onOpenDay, api }: {
             <ArmsRows plan={plan} days={days} dispatch={dispatch} />
           </table>
         </div>
+        </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * Arrows over the table's edges, on each side where columns are hidden (the left one right after the frozen names):
+ * they stay in the middle of the screen while the page scrolls, and a click brings the hidden columns in.
+ */
+function ScrollHints({ wrapRef }: { wrapRef: RefObject<HTMLDivElement | null> }) {
+  const { t } = useI18n();
+  const [hint, setHint] = useState({ left: false, right: false, names: 0 });
+  useEffect(() => {
+    const wrap = wrapRef.current, table = wrap?.querySelector('table.season');
+    if (!wrap || !table) return;
+    const update = () => {
+      const box = wrap.getBoundingClientRect();
+      const head = table.querySelector('tr.days');
+      const names = Math.round((head?.firstElementChild?.getBoundingClientRect().right ?? box.left) - box.left);
+      // the last column rather than the scroll width: the table can end with empty room (see the opening scroll)
+      const end = head?.lastElementChild?.getBoundingClientRect().right ?? box.right;
+      const left = wrap.scrollLeft > 4, right = end > box.right + 4;
+      setHint((h) => (h.left === left && h.right === right && h.names === names ? h : { left, right, names }));
+    };
+    update();
+    wrap.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(wrap);
+    ro.observe(table);
+    return () => { wrap.removeEventListener('scroll', update); ro.disconnect(); };
+  }, [wrapRef]);
+  const go = (dir: 1 | -1) => {
+    const wrap = wrapRef.current;
+    if (wrap) wrap.scrollBy({ left: dir * Math.max(80, (wrap.clientWidth - hint.names) * 0.8), behavior: 'smooth' });
+  };
+  return (
+    <>
+      {hint.left && (
+        <div className="scroll-hint left" style={{ left: hint.names }}>
+          <button type="button" title={t('scrollLeft')} aria-label={t('scrollLeft')} onClick={() => go(-1)}>‹</button>
+        </div>
+      )}
+      {hint.right && (
+        <div className="scroll-hint right">
+          <button type="button" title={t('scrollRight')} aria-label={t('scrollRight')} onClick={() => go(1)}>›</button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -266,7 +315,7 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
   const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   const row = (label: string, icon: string | null, cell: (p: (typeof per)[number]) => ReactNode, cls = '') => (
     <tr className={`tot ${cls}`}>
-      <th scope="row" className="who">{icon && <Icon name={icon} />}{label}</th>
+      <th scope="row" className="who"><span className="who-box">{icon && <Icon name={icon} />}{label}</span></th>
       {per.map((p) => <td key={p.d} className={p.d < cur ? 'past' : undefined}>{cell(p)}</td>)}
       <td />
     </tr>
@@ -574,7 +623,7 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       {data.sections.length === 0 && <tr><th className="who" /><td colSpan={days.length + 1} className="muted">{t('armsNone')}</td></tr>}
       {data.sections.length > 0 && (
         <tr className="room">
-          <th scope="row" className="who"><img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" /> <span className="nm">{t('roomTitle')}</span></th>
+          <th scope="row" className="who"><span className="who-box"><img className="icon" src={img.item(ITEMS.get('bag_#00')!)} alt="" /> <span className="nm">{t('roomTitle')}</span></span></th>
           {cols.map(({ s, room, pick, past }) => {
             const over = room.used > room.slots || room.heavy > room.heavyMax || room.bagsOver > 0;
             return (
@@ -617,13 +666,13 @@ function ArmsRows({ plan, days, dispatch }: { plan: Plan; days: number[]; dispat
       {[...RESOURCES.values()].map((r) => (
         <tr key={r.id}>
           <th scope="row" className="who" title={r.members ? `${L(r.label)} : ${r.members.map((m) => L(m.label)).join(', ')}` : L(r.label)}>
-            <span className="who-col">
+            <span className="who-box"><span className="who-col">
               <span className="who-line"><img className="icon" src={img.item(r)} alt="" /> <span className="nm">{L(r.label)}</span></span>
               {/* with MyHordes: what the game's bank really holds (secondary: the days show the plan's stock) */}
               {plan.game && (
                 <span className="stats"><span className="num held" title={t('heldTip')}>{t('heldBank')} {plan.game.stock[r.id] ?? 0}</span></span>
               )}
-            </span>
+            </span></span>
           </th>
           {data.cols.map(({ s, past }) => {
             const have = s.stock[r.id] ?? 0;
@@ -667,22 +716,24 @@ function ArmsRow({ items, cols, dispatch, held, fold, member }: {
   return (
     <tr className={`arm ${member ? 'member' : ''}`}>
       <th scope="row" className="who" title={items.map((it) => `${L(it.label)} ×${first?.bank[it.id] ?? 0}`).join(', ')}>
-        {fold
-          ? <button type="button" className="fold-btn" aria-expanded={fold.open} aria-label={`${fold.open ? '▾' : '▸'} ${names.join(', ')}`} onClick={fold.toggle}>{fold.open ? '▾' : '▸'}</button>
-          : member ? <span className="fold-btn" aria-hidden /> : null}
-        <span className="who-col">
-          <span className="who-line">
-            {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
-            <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
-          </span>
-          {/* the items of a row behave the same, so the first speaks for all (an unfolded member would repeat its
-              row's); with MyHordes, what the game's bank holds of them follows */}
-          {((!member && first) || held) && (
-            <span className="stats">
-              {!member && first && <ItemStats it={items[0]} town={first.town} />}
-              {held && <BankHeld held={held} items={items} />}
+        <span className="who-box">
+          {fold
+            ? <button type="button" className="fold-btn" aria-expanded={fold.open} aria-label={`${fold.open ? '▾' : '▸'} ${names.join(', ')}`} onClick={fold.toggle}>{fold.open ? '▾' : '▸'}</button>
+            : member ? <span className="fold-btn" aria-hidden /> : null}
+          <span className="who-col">
+            <span className="who-line">
+              {items.slice(0, 3).map((it) => <img key={it.id} className="icon" src={img.item(it)} alt="" />)}
+              <span className="nm">{names[0]}{items.length > 1 && <small> +{items.length - 1}</small>}</span>
             </span>
-          )}
+            {/* the items of a row behave the same, so the first speaks for all (an unfolded member would repeat its
+                row's); with MyHordes, what the game's bank holds of them follows */}
+            {((!member && first) || held) && (
+              <span className="stats">
+                {!member && first && <ItemStats it={items[0]} town={first.town} />}
+                {held && <BankHeld held={held} items={items} />}
+              </span>
+            )}
+          </span>
         </span>
       </th>
       {cols.map((c) => <DrawCell key={c.s.day} items={items} col={c} dispatch={dispatch} />)}
