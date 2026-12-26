@@ -87,7 +87,9 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       // the guardian's shield comes with the job: told with the states, not as equipment handed out
       const sts = [...c.statuses.map((s) => { const st = STATUSES.get(s); return st && `${STATUS_EMOTE[s] ? `${STATUS_EMOTE[s]} ` : ''}${L(st.label)}`; }), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => `${emoteOf(it) ? `${emoteOf(it)} ` : ''}${L(it.label)}`)].filter(Boolean);
       if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
-      for (const { it, n } of items.filter((x) => bankable(x.it.id))) {
+      const equipment = items.filter((x) => bankable(x.it.id));
+      if (equipment.length) out.push(`:arrowright: [i]${t('fvEquipment')} :[/i]`);
+      for (const { it, n } of equipment) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
         out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it) ? `${emoteOf(it)} ` : ''}${name}`);
       }

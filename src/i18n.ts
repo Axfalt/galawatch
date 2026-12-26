@@ -81,6 +81,7 @@ const fr = {
   fvMissing: 'Il manque {n} de défense',
   fvNobody: 'Personne ne veille.',
   fvStatuses: 'États',
+  fvEquipment: 'Équipement',
   fvMadeWith: 'Préparé avec',
   clearWatch: 'Vider la veille',
   // summary
@@ -489,6 +490,7 @@ const en: Record<Key, string> = {
   fvMissing: '{n} defense missing',
   fvNobody: 'Nobody is watching.',
   fvStatuses: 'States',
+  fvEquipment: 'Equipment',
   fvMadeWith: 'Prepared with',
   clearWatch: 'Clear the watch',
   totalsTitle: 'Watch summary',

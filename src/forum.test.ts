@@ -34,7 +34,10 @@ describe('forum post', () => {
     const detail = fold('Ana'), bob = fold('Bob');
     expect(detail).toMatch(/^:guard: \[i]Gardien · 1 veille\[\/i]$/m);
     expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
-    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, :guard: Bouclier antiémeute[/i]');
+    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, :guard: Bouclier antiémeute[/i]\n:arrowright: [i]Équipement :[/i]\n[*] ');
+    // nothing handed out: no equipment line
+    const bare = { ...plan, watch: [{ citizenId: 'a', items: { 'shield_#00': 1 } }] };
+    expect(forumPost(planForDay(bare, 3), makeT('fr'), 'fr', 'x')).not.toContain('Équipement');
     expect(detail).not.toMatch(/^\[\*].*Bouclier/m);
     expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
