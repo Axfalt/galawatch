@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { forumPost } from './forum';
+import { ITEMS } from './data/game';
+import { emoteOf, forumPost } from './forum';
 import { makeT } from './i18n';
 import { emptyPlan, emptyTown } from './state';
 import { planForDay } from './engine/rules';
@@ -25,20 +26,41 @@ describe('forum post', () => {
   it('sums up the night', () => {
     expect(post).toContain('[big][b]:guard: Veille du jour 3 · Gala[/b][/big]');
     expect(post).toContain(':zhead: Attaque estimée : [b]280–300[/b]');
-    expect(post).toContain('{hr}\n\n[b]:human: Veilleurs de la nuit (2/20)[/b]:\n[collapse=Détail]\n');
+    expect(post).toMatch(/:death: Au moins un mort : \[b]\d+(,\d)?\s%\[\/b] \[i]\(\d,\d\d en moyenne\)\[\/i]/);
+    expect(post).toContain('{hr}\n\n[b]:human: Veilleurs de la nuit (2/20)[/b]:\n[collapse=Ana]\n');
   });
 
-  it('folds each watcher: figures, states, then items with their emote, bulky ones in bold and first', () => {
-    const detail = post.slice(post.indexOf('[collapse=Détail]'), post.indexOf('[/collapse]'));
-    expect(detail).toMatch(/^:guard: \[b]Ana\[\/b] \[i]· Gardien · 1 veille\[\/i]$/m);
-    expect(detail).toMatch(/^\[\*] :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
-    expect(detail).toContain('[*] [i]États : Ivre[/i]');
+  it('folds each watcher under their name: job, figures, states, then items with their emote, bulky ones in bold and first', () => {
+    const fold = (name: string) => post.split(`[collapse=${name}]\n`)[1].split('[/collapse]')[0];
+    const detail = fold('Ana'), bob = fold('Bob');
+    expect(detail).toMatch(/^:guard: \[i]Gardien · 1 veille\[\/i]$/m);
+    expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
+    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, :guard: Bouclier antiémeute[/i]\n:arrowright: [i]Équipement :[/i]\n[*] ');
+    // nothing handed out: no equipment line
+    const bare = { ...plan, watch: [{ citizenId: 'a', items: { 'shield_#00': 1 } }] };
+    expect(forumPost(planForDay(bare, 3), makeT('fr'), 'fr', 'x')).not.toContain('Équipement');
+    expect(detail).not.toMatch(/^\[\*].*Bouclier/m);
     expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
-    expect(detail).toContain(':human: [b]Bob[/b]');
-    expect(detail).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
+    expect(bob).toContain(':human: [i]');
+    expect(bob).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
     // no per-item figures any more
     expect(detail).not.toMatch(/\+\d+ :def:/);
+  });
+
+  it('gives a state its emote when there is one', () => {
+    const p = { ...plan, citizens: plan.citizens.map((c) => ({ ...c, statuses: ['wound1', 'infection', 'ghoul'] })) };
+    expect(forumPost(planForDay(p, 3), makeT('fr'), 'fr', 'x')).toContain('États : :wound: Blessure - Tête, Infecté(e), :ghoul: Goule');
+  });
+
+  it('gives an item its own emote, :bag: to the extra bag, that of the empty version to some weapons, none to the others', () => {
+    const e = (id: string) => emoteOf(ITEMS.get(id)!);
+    expect(['bed_#00', 'bag_#00'].map(e)).toEqual([':item_bed:', ':bag:']);
+    expect([1, 2, 3, 4].map((n) => e(`lpoint${n}_#00`))).toEqual(Array(4).fill(':item_lpoint:'));
+    expect([1, 2, 3].map((n) => e(`watergun_${n}_#00`))).toEqual(Array(3).fill(':item_watergun_empty:'));
+    expect(e('pilegun_#00')).toBe(':item_pilegun_empty:');
+    expect(['watergun_opt_1_#00', 'pilegun_up_#00'].map(e)).toEqual([null, null]);
+    expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00'].map(e)).toEqual(Array(4).fill(null));
   });
 
   it('flags what goes wrong as [bad]: coverage short, defense missing', () => {

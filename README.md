@@ -1,6 +1,6 @@
 # GalaWatch
 
-Planificateur de veille pour [MyHordes](https://myhordes.eu) — night-watch planner.
+Planificateur de veille pour [MyHordes](https://myhordes.eu) (night-watch planner).
 
 Choose who watches tonight, with which items, and see the town's watch defense, each watcher's
 death / wound / terror chance and what tomorrow will look like (hangovers, lost items…).

@@ -69,7 +69,7 @@ function HeroSkills({ plan, dispatch }: { plan: Plan; dispatch: (a: Action) => v
         <button key={n} type="button" role="radio" aria-checked={c[key] === n} className={c[key] === n ? 'on' : ''}
           title={n < 0 ? t('skillNone') : undefined}
           onClick={() => set(c, { [key]: c[key] === n ? -1 : n })}>
-          {n < 0 ? '—' : `${letter}${n + 1}`}
+          {n < 0 ? '-' : `${letter}${n + 1}`}
         </button>
       ))}
     </div>

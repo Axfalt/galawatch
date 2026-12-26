@@ -128,7 +128,7 @@ function AccountBar({ account, townKey, setTownKey, status, onLogin, onLogout }:
   }
   if (!towns.has(townKey) && townKey !== free) towns.set(townKey, `#${baseKeyOf(townKey)}`);
   towns.set(free, t('townFree'));
-  const at = account.liveAt ? new Date(account.liveAt).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const at = account.liveAt ? new Date(account.liveAt).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }) : '-';
   const liveNote = live?.error ? t('liveDisabled') : !live ? t('liveNone') : t('refreshTitle', { at });
   const avatar = avatarUrl(account.user.avatar);
   return (
@@ -272,7 +272,7 @@ function Shell({ plan, file, dispatch, view, viewDispatch, day, setDay, lang, se
     return () => { ro.disconnect(); root.style.removeProperty('--bar-h'); };
   }, []);
   useEffect(() => {
-    document.title = `${t('appTitle')} — ${plan.town.name || t('appSub')}`;
+    document.title = `${t('appTitle')} · ${plan.town.name || t('appSub')}`;
   }, [plan.town.name, t]);
   useEffect(() => {
     if (!toast) return;

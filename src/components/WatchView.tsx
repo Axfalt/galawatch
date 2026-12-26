@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
-import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
+import { fmtChance, fmtDeaths, fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { BATH, PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, carrySlots, usedSlots, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
@@ -122,7 +122,6 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
     const used = new Set(list.map((s) => s.name));
     for (let i = 0; ; i++) { const n = t('scenarioName', { x: letter(i) }); if (!used.has(n)) return n; }
   };
-  const num = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="scenbar" role="tablist" aria-label={t('scenarios')}>
       <span className="lbl" title={t('scenarioHint')}>{t('scenarios')}</span>
@@ -148,8 +147,8 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
                 {s.name}
               </button>
             )}
-            <span className="st">
-              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '—'} · {num(tot.expectedDeaths)}<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
+            <span className="st" title={t('deathsHint', { n: fmtDeaths(lang, tot.expectedDeaths) })}>
+              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '-'} · {fmtChance(lang, tot.anyDeath)} ({fmtDeaths(lang, tot.expectedDeaths)})<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
             </span>
             {list.length > 1 && (
               <button type="button" className="gw-x" aria-label={`${t('scenarioDelete')} : ${s.name}`} title={t('scenarioDelete')}
@@ -172,7 +171,6 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
   const covColor = totals.need === 0 || cov >= 100 ? 'var(--ok)' : cov >= 85 ? 'var(--warn)' : 'var(--bad)';
   const ghost = (a: number, b: number | undefined, fmt = (x: number) => String(x)) =>
     b !== undefined && b !== a ? <span className="ghost">→ {fmt(b)}</span> : null;
-  const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="tiles" aria-live="polite">
       <div className="tile"><div className="lbl"><Icon name="small_zombie" />{t('sumAttack')}</div><div className="val">{town.attackMin === town.attackMax ? town.attackMax : `${town.attackMin}–${town.attackMax}`}</div></div>
@@ -188,12 +186,13 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
       </div>
       <div className="tile">
         <div className="lbl">{t('sumCoverage')}</div>
-        <div className="val" style={{ color: covColor }}>{totals.need ? fmtPct(lang, cov) : '—'}{preview && totals.need ? ghost(cov, Math.round(preview.coverage * 100), (x) => fmtPct(lang, x)) : null}</div>
+        <div className="val" style={{ color: covColor }}>{totals.need ? fmtPct(lang, cov) : '-'}{preview && totals.need ? ghost(cov, Math.round(preview.coverage * 100), (x) => fmtPct(lang, x)) : null}</div>
         <div className="bar"><span style={{ width: `${Math.min(100, cov)}%`, background: covColor }} /></div>
       </div>
-      <div className="tile">
+      <div className="tile" title={t('deathsHint', { n: fmtDeaths(lang, totals.expectedDeaths) })}>
         <div className="lbl"><Icon name="death" />{t('sumDeaths')}</div>
-        <div className="val">{deaths(totals.expectedDeaths)}{preview ? ghost(Number(deaths(totals.expectedDeaths).replace(',', '.')), Number(preview.expectedDeaths.toFixed(2)), (x) => deaths(x)) : null}<small>{totals.count} {t('sumWatchers').toLowerCase()}</small></div>
+        <div className="val">{fmtChance(lang, totals.anyDeath)}{preview && fmtChance(lang, preview.anyDeath) !== fmtChance(lang, totals.anyDeath) ? <span className="ghost">→ {fmtChance(lang, preview.anyDeath)}</span> : null}
+          <small>{t('deathsAvg', { n: fmtDeaths(lang, totals.expectedDeaths) })} · {totals.count} {t('sumWatchers').toLowerCase()}</small></div>
       </div>
     </div>
   );
@@ -284,6 +283,10 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
   // rucksack room left (base, Endurant, bags; profession items take none)
   const slots = carrySlots(c, w.items);
   const free = Math.max(0, slots - usedSlots(w.items));
+  // the guardian's shield comes with the job: shown with the states, not with the equipment handed out
+  const carried = sortCarried(w.items, plan);
+  const passive = carried.filter(([it]) => !bankable(it.id));
+  const equipment = carried.filter(([it]) => bankable(it.id));
   const drag = useDrag({ kind: 'citizen', citizenId: c.id, from: 'watch' });
   const drop = useDrop(`card:${c.id}`, (p): Resolution => {
     if (p.kind === 'status') return statusDrop(p, c);
@@ -340,9 +343,10 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       <div className="stats">
         <span title={t('defense')}><Icon name="small_def" alt={t('defense')} />{calc.def}</span>
         <span title={t('death')} style={{ color: riskColor(calc.death) }}><Icon name="death" alt={t('death')} />{fmtPct(lang, calc.death)}</span>
-        <span className="minor" title={`${t('wound')} / ${t('terror')}`}>{t('wound')} {fmtPct(lang, calc.wound)} · {t('terror')} {plan.town.trebuchet ? '—' : fmtPct(lang, calc.terror)}</span>
+        <span className="minor" title={t('wound')}><img className="icon" src={img.status('wound1')} alt={t('wound')} />{fmtPct(lang, calc.wound)}</span>
+        <span className="minor" title={t('terror')}><img className="icon" src={img.status('terror')} alt={t('terror')} />{fmtPct(lang, calc.terror)}</span>
       </div>
-      {c.statuses.length > 0 && (
+      {c.statuses.length + passive.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
           {c.statuses.map((s) => (
             // later days: only what the plan can give (survival statuses, hooked, hangover, ghoul, the Bassin's bath) can be
@@ -351,11 +355,12 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
               ? <StatusChip key={s} id={s} />
               : <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
           ))}
+          {passive.map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
         </div>
       )}
       <div className="items-box" aria-label={t('items')}>
-        {Object.keys(w.items).length === 0 && <span className="empty">{t('noItems')}</span>}
-        {sortCarried(w.items, plan).map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
+        {equipment.length === 0 && <span className="empty">{t('noItems')}</span>}
+        {equipment.map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
       </div>
       <div className="slots-left">
         {free === 0 ? t('refuse_slots') : t(free === 1 ? 'slotsFreeOne' : 'slotsFree', { n: free, total: slots })}
@@ -380,7 +385,7 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
   const fate = itemOutcome(it, plan.town);
   return (
     <span
-      className={`it ${it.heavy ? 'heavy' : ''} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      className={`it ${it.heavy ? 'heavy' : ''} ${bankable(itemId) ? '' : 'passive'} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
       title={`${L(it.label)}${it.heavy ? ` · ${t('heavyOne')}` : ''} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
       // right click: one back to the bank
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } }); }}

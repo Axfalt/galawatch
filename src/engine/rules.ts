@@ -208,14 +208,17 @@ export interface WatchTotals {
   need: number;
   needMin: number;
   coverage: number;
+  /** average number of deaths (the watchers' death chances added up) */
   expectedDeaths: number;
+  /** chance (0 to 1) that at least one watcher dies: 1 minus the chance that they all survive */
+  anyDeath: number;
   calcs: Map<string, WatcherCalc>;
 }
 
 export function computeWatch(plan: Plan): WatchTotals {
   const { town } = plan;
   const calcs = new Map<string, WatcherCalc>();
-  let raw = 0, counsel = false, expectedDeaths = 0;
+  let raw = 0, counsel = false, expectedDeaths = 0, allSurvive = 1;
   const byId = new Map(plan.citizens.map((c) => [c.id, c]));
   for (const w of plan.watch) {
     const c = byId.get(w.citizenId);
@@ -224,6 +227,7 @@ export function computeWatch(plan: Plan): WatchTotals {
     calcs.set(c.id, calc);
     raw += calc.def;
     expectedDeaths += calc.death / 100;
+    allSurvive *= 1 - calc.death / 100;
     if ((w.items[COUNSEL_ID] ?? 0) > 0) counsel = true;
   }
   if (counsel) raw += COUNSEL_DEF * calcs.size;
@@ -245,7 +249,7 @@ export function computeWatch(plan: Plan): WatchTotals {
   const needMin = Math.max(0, town.attackMin - fullTownDef(town));
   return {
     cap: watcherCap(town), count: calcs.size, raw, undealt, counsel, scale, total, need, needMin,
-    coverage: need > 0 ? total / need : 1, expectedDeaths, calcs,
+    coverage: need > 0 ? total / need : 1, expectedDeaths, anyDeath: 1 - allSurvive, calcs,
   };
 }
 
