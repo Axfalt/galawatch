@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { forumPost } from './forum';
+import { ITEMS } from './data/game';
+import { emoteOf, forumPost } from './forum';
 import { makeT } from './i18n';
 import { emptyPlan, emptyTown } from './state';
 import { planForDay } from './engine/rules';
@@ -31,14 +32,23 @@ describe('forum post', () => {
   it('folds each watcher: figures, states, then items with their emote, bulky ones in bold and first', () => {
     const detail = post.slice(post.indexOf('[collapse=Détail]'), post.indexOf('[/collapse]'));
     expect(detail).toMatch(/^:guard: \[b]Ana\[\/b] \[i]· Gardien · 1 veille\[\/i]$/m);
-    expect(detail).toMatch(/^\[\*] :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
-    expect(detail).toContain('[*] [i]États : Ivre[/i]');
-    expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
+    expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
+    expect(detail).toContain(':arrowright: [i]États : Ivre[/i]');
+    expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] :def: Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
     expect(detail).toContain(':human: [b]Bob[/b]');
     expect(detail).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
     // no per-item figures any more
     expect(detail).not.toMatch(/\+\d+ :def:/);
+  });
+
+  it('gives every item an emote: its own, the bag, or a close one that exists', () => {
+    const e = (id: string) => emoteOf(ITEMS.get(id)!);
+    expect(['bag_#00', 'bagxl_#00', 'cart_#00', 'pocket_belt_#00'].map(e)).toEqual(Array(4).fill(':bag:'));
+    expect(e('watergun_opt_5_#00')).toBe(':water:');
+    const own = new Set([...ITEMS.values()].filter((i) => i.emote).map((i) => `:item_${i.icon}:`));
+    const free = [':bag:', ':guard:', ':ap:', ':xmas:', ':water:', ':def:', ':warning:'];
+    for (const i of ITEMS.values()) expect(own.has(emoteOf(i)) || free.includes(emoteOf(i)), i.id).toBe(true);
   });
 
   it('flags what goes wrong as [bad]: coverage short, defense missing', () => {

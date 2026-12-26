@@ -1,5 +1,5 @@
 // Tonight's watch as a MyHordes forum post (Twino markup), to paste on the town forum (FV).
-import { ITEMS, PROFESSIONS, STATUSES, type Lang } from './data/game';
+import { ITEMS, PROFESSIONS, STATUSES, type ItemProto, type Lang } from './data/game';
 import { fmtPct, watchesLabel, type T } from './i18n';
 import { computeWatch, fullTownDef } from './engine/rules';
 import type { Plan } from './engine/types';
@@ -12,13 +12,25 @@ const JOB_EMOTE: Record<string, string> = {
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
-/** The game's emote for an item (`:item_<icon>:`), when it has one. */
-const emoteOf = (it: { icon: string; emote?: boolean }) => (it.emote ? `:item_${it.icon}:` : null);
+/**
+ * Items without an emote of their own: the closest one everybody can use (no emote to unlock), by icon name, its
+ * number of charges left out.
+ */
+const CLOSE_EMOTE: Record<string, string> = {
+  shield: ':guard:', coffee: ':ap:', renne: ':xmas:',
+  water_can: ':water:', watergun: ':water:', watergun_opt: ':water:', kalach: ':water:', jerrygun: ':water:', bgrenade: ':item_grenade:',
+  knife: ':item_small_knife:', swiss_knife: ':item_small_knife:', cutter: ':item_small_knife:',
+  chair: ':item_chair_basic:', home_box_xl: ':item_home_box:', dish: ':item_dish_tasty:', undef: ':item_meat:',
+};
+
+/** An item's forum emote: its own (`:item_<icon>:`), the bag's for what extends the rucksack, a close one, else defense (a warning when it lowers it). */
+export const emoteOf = (it: ItemProto): string =>
+  it.emote ? `:item_${it.icon}:` : it.bag ? ':bag:' : CLOSE_EMOTE[it.icon.replace(/_?\d+$/, '')] ?? (it.def < 0 ? ':warning:' : ':def:');
 
 /**
  * The post: the night in figures (attack, defenses, coverage, deaths), then the watchers folded in one part: each one's
- * figures, states and items. `plan` is the day's view (the watch shown). Items show with their forum emote when the
- * game has one, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
+ * figures and states on :arrowright: lines, then the items as a list. `plan` is the day's view (the watch shown). Items
+ * show with a forum emote, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
  */
 /** `link`: the town's share link (GalaWatch opens on this town and watch). */
 export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
@@ -60,14 +72,14 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       if (i) out.push('');
       const job = PROFESSIONS.get(c.profession);
       out.push(`${JOB_EMOTE[c.profession] ?? ':human:'} [b]${c.name}[/b] [i]· ${job ? `${L(job.label)} · ` : ''}${watchesLabel(t, c.pastWatches)}[/i]`);
-      out.push(`[*] :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${pct(calc.terror)}`);
+      out.push(`:arrowright: :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${pct(calc.terror)}`);
       const sts = c.statuses.map((s) => STATUSES.get(s)?.label[lang]).filter(Boolean);
-      if (sts.length) out.push(`[*] [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
+      if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
       const items = Object.entries(w.items).flatMap(([id, n]) => { const it = ITEMS.get(id); return it ? [{ it, n }] : []; })
         .sort((a, b) => Number(b.it.heavy) - Number(a.it.heavy));
       for (const { it, n } of items) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
-        out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it) ? `${emoteOf(it)} ` : ''}${name}`);
+        out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it)} ${name}`);
       }
     });
     out.push('[/collapse]');
