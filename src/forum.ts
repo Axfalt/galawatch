@@ -17,7 +17,7 @@ export const emoteOf = (it: ItemProto): string | null =>
   it.emote ? `:item_${it.icon}:` : it.icon === 'bag' ? ':bag:' : null;
 
 /**
- * The post: the night in figures (attack, defenses, coverage, deaths), then the watchers folded in one part: each one's
+ * The post: the night in figures (attack, defenses, coverage, deaths), then a fold per watcher, titled with their name: job,
  * figures and states on :arrowright: lines, then the items as a list. `plan` is the day's view (the watch shown). Items
  * show with their forum emote when there is one, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
  */
@@ -49,18 +49,18 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
   out.push(`:death: ${t('sumDeaths')} : [b]${dec(tot.expectedDeaths)}[/b]`);
   out.push('{hr}');
 
-  // ---- the watchers, folded: each one's figures, states and items (bulky ones in bold, first)
+  // ---- the watchers, a fold each: figures, states and items (bulky ones in bold, first)
   out.push('', `[b]:human: ${t('watchers')} (${tot.count}/${tot.cap})[/b]:`);
   if (!plan.watch.length) out.push(`[i]${t('fvNobody')}[/i]`);
   else {
-    out.push(`[collapse=${t('fvDetail')}]`);
-    plan.watch.forEach((w, i) => {
+    plan.watch.forEach((w) => {
       const c = byId.get(w.citizenId);
       const calc = tot.calcs.get(w.citizenId);
       if (!c || !calc) return;
-      if (i) out.push('');
+      // a tag's value cannot hold brackets
+      out.push(`[collapse=${c.name.replace(/[[\]]/g, '')}]`);
       const job = PROFESSIONS.get(c.profession);
-      out.push(`${JOB_EMOTE[c.profession] ?? ':human:'} [b]${c.name}[/b] [i]· ${job ? `${L(job.label)} · ` : ''}${watchesLabel(t, c.pastWatches)}[/i]`);
+      out.push(`${JOB_EMOTE[c.profession] ?? ':human:'} [i]${job ? `${L(job.label)} · ` : ''}${watchesLabel(t, c.pastWatches)}[/i]`);
       out.push(`:arrowright: :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${pct(calc.terror)}`);
       const sts = c.statuses.map((s) => STATUSES.get(s)?.label[lang]).filter(Boolean);
       if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
@@ -70,8 +70,8 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
         out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it) ? `${emoteOf(it)} ` : ''}${name}`);
       }
+      out.push('[/collapse]');
     });
-    out.push('[/collapse]');
   }
 
   out.push('');

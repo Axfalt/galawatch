@@ -26,18 +26,19 @@ describe('forum post', () => {
   it('sums up the night', () => {
     expect(post).toContain('[big][b]:guard: Veille du jour 3 · Gala[/b][/big]');
     expect(post).toContain(':zhead: Attaque estimée : [b]280–300[/b]');
-    expect(post).toContain('{hr}\n\n[b]:human: Veilleurs de la nuit (2/20)[/b]:\n[collapse=Détail]\n');
+    expect(post).toContain('{hr}\n\n[b]:human: Veilleurs de la nuit (2/20)[/b]:\n[collapse=Ana]\n');
   });
 
-  it('folds each watcher: figures, states, then items with their emote, bulky ones in bold and first', () => {
-    const detail = post.slice(post.indexOf('[collapse=Détail]'), post.indexOf('[/collapse]'));
-    expect(detail).toMatch(/^:guard: \[b]Ana\[\/b] \[i]· Gardien · 1 veille\[\/i]$/m);
+  it('folds each watcher under their name: job, figures, states, then items with their emote, bulky ones in bold and first', () => {
+    const fold = (name: string) => post.split(`[collapse=${name}]\n`)[1].split('[/collapse]')[0];
+    const detail = fold('Ana'), bob = fold('Bob');
+    expect(detail).toMatch(/^:guard: \[i]Gardien · 1 veille\[\/i]$/m);
     expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
     expect(detail).toContain(':arrowright: [i]États : Ivre[/i]');
     expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
-    expect(detail).toContain(':human: [b]Bob[/b]');
-    expect(detail).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
+    expect(bob).toContain(':human: [i]');
+    expect(bob).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
     // no per-item figures any more
     expect(detail).not.toMatch(/\+\d+ :def:/);
   });
