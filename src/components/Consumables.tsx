@@ -88,10 +88,11 @@ export function Consumables({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
     );
   };
 
-  // what runs short tonight, shown even when the block is folded
-  const short = reloads.filter((n) => n.need > n.stock).length
-    + BOOSTS.filter((b) => (boostUse[b.id] ?? 0) > (plan.stock?.[b.id] ?? 0)).length
-    + rows.filter((r) => r.tonight > r.stock).length;
+  // how many objects are missing tonight, all kinds together; shown even when the block is folded
+  const lack = (need: number, stock: number) => Math.max(0, need - stock);
+  const short = reloads.reduce((a, n) => a + lack(n.need, n.stock), 0)
+    + BOOSTS.reduce((a, b) => a + lack(boostUse[b.id] ?? 0, plan.stock?.[b.id] ?? 0), 0)
+    + rows.reduce((a, r) => a + lack(r.tonight, r.stock), 0);
 
   return (
     <section className="gw-cell cons-block" aria-labelledby="cons-h">
