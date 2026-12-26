@@ -9,6 +9,16 @@ const JOB_EMOTE: Record<string, string> = {
   basic: ':basic:', collec: ':scav:', guardian: ':guard:', hunter: ':scout:', survivalist: ':surv:', shaman: ':sham:', tech: ':tech:', tamer: ':tamer:',
 };
 
+/**
+ * The states' emotes: those that show the same picture as the game's state icon. None for the others (hangover,
+ * addiction, dehydration, good smell; the infection's has to be unlocked).
+ */
+const STATUS_EMOTE: Record<string, string> = {
+  drunk: ':item_vodka:', drugged: ':drug:', immune: ':item_disinfect:', terror: ':horror:', healed: ':heal:', thirst1: ':water:', ghoul: ':ghoul:',
+  tamer_guard_1: ':tamer:', tamer_guard_2: ':tamer:',
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`wound${n}`, ':wound:'])),
+};
+
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
@@ -75,7 +85,7 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       const items = Object.entries(w.items).flatMap(([id, n]) => { const it = ITEMS.get(id); return it ? [{ it, n }] : []; })
         .sort((a, b) => Number(b.it.heavy) - Number(a.it.heavy));
       // the guardian's shield comes with the job: told with the states, not as equipment handed out
-      const sts = [...c.statuses.map((s) => STATUSES.get(s)?.label[lang]), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => L(it.label))].filter(Boolean);
+      const sts = [...c.statuses.map((s) => { const st = STATUSES.get(s); return st && `${STATUS_EMOTE[s] ? `${STATUS_EMOTE[s]} ` : ''}${L(st.label)}`; }), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => L(it.label))].filter(Boolean);
       if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
       for (const { it, n } of items.filter((x) => bankable(x.it.id))) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);

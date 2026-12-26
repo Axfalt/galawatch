@@ -34,7 +34,7 @@ describe('forum post', () => {
     const detail = fold('Ana'), bob = fold('Bob');
     expect(detail).toMatch(/^:guard: \[i]Gardien · 1 veille\[\/i]$/m);
     expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
-    expect(detail).toContain(':arrowright: [i]États : Ivre, Bouclier antiémeute[/i]');
+    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, Bouclier antiémeute[/i]');
     expect(detail).not.toMatch(/^\[\*].*Bouclier/m);
     expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
@@ -42,6 +42,11 @@ describe('forum post', () => {
     expect(bob).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
     // no per-item figures any more
     expect(detail).not.toMatch(/\+\d+ :def:/);
+  });
+
+  it('gives a state its emote when there is one', () => {
+    const p = { ...plan, citizens: plan.citizens.map((c) => ({ ...c, statuses: ['wound1', 'infection', 'ghoul'] })) };
+    expect(forumPost(planForDay(p, 3), makeT('fr'), 'fr', 'x')).toContain('États : :wound: Blessure - Tête, Infecté(e), :ghoul: Goule');
   });
 
   it('gives an item its own emote, :bag: to the extra bag, that of the empty version to some weapons, none to the others', () => {
