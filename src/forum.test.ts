@@ -44,10 +44,13 @@ describe('forum post', () => {
     expect(detail).not.toMatch(/\+\d+ :def:/);
   });
 
-  it('gives an item its own emote, :bag: to the extra bag, one for all laser pointers, none to the others', () => {
+  it('gives an item its own emote, :bag: to the extra bag, that of the empty version to some weapons, none to the others', () => {
     const e = (id: string) => emoteOf(ITEMS.get(id)!);
     expect(['bed_#00', 'bag_#00'].map(e)).toEqual([':item_bed:', ':bag:']);
     expect([1, 2, 3, 4].map((n) => e(`lpoint${n}_#00`))).toEqual(Array(4).fill(':item_lpoint:'));
+    expect([1, 2, 3].map((n) => e(`watergun_${n}_#00`))).toEqual(Array(3).fill(':item_watergun_empty:'));
+    expect(e('pilegun_#00')).toBe(':item_pilegun_empty:');
+    expect(['watergun_opt_1_#00', 'pilegun_up_#00'].map(e)).toEqual([null, null]);
     expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual(Array(5).fill(null));
   });
 

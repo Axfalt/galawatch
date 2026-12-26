@@ -12,12 +12,19 @@ const JOB_EMOTE: Record<string, string> = {
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
+/** Items without an emote of their own that borrow one: the forum's rucksack, or the emote of the weapon's empty version. */
+const BORROWED: Record<string, string> = {
+  bag: ':bag:',
+  lpoint1: ':item_lpoint:', lpoint2: ':item_lpoint:', lpoint3: ':item_lpoint:', lpoint4: ':item_lpoint:',
+  watergun_1: ':item_watergun_empty:', watergun_2: ':item_watergun_empty:', watergun_3: ':item_watergun_empty:',
+  pilegun: ':item_pilegun_empty:',
+};
+
 /**
- * An item's forum emote: its own (`:item_<icon>:`), or :bag: for the extra bag, and the
- * laser pointer's whatever its charges. None for the others (larger bag, Caddie and belt included).
+ * An item's forum emote: its own (`:item_<icon>:`) or a borrowed one. None for the others (larger bag, Caddie and belt included).
  */
 export const emoteOf = (it: ItemProto): string | null =>
-  it.emote ? `:item_${it.icon}:` : it.icon === 'bag' ? ':bag:' : /^lpoint\d$/.test(it.icon) ? ':item_lpoint:' : null;
+  it.emote ? `:item_${it.icon}:` : BORROWED[it.icon] ?? null;
 
 /**
  * The post: the night in figures (attack, defenses, coverage, deaths), then a fold per watcher, titled with their name: job,
