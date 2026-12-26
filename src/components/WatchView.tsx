@@ -284,6 +284,10 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
   // rucksack room left (base, Endurant, bags; profession items take none)
   const slots = carrySlots(c, w.items);
   const free = Math.max(0, slots - usedSlots(w.items));
+  // the guardian's shield comes with the job: shown with the states, not with the equipment handed out
+  const carried = sortCarried(w.items, plan);
+  const passive = carried.filter(([it]) => !bankable(it.id));
+  const equipment = carried.filter(([it]) => bankable(it.id));
   const drag = useDrag({ kind: 'citizen', citizenId: c.id, from: 'watch' });
   const drop = useDrop(`card:${c.id}`, (p): Resolution => {
     if (p.kind === 'status') return statusDrop(p, c);
@@ -342,7 +346,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
         <span title={t('death')} style={{ color: riskColor(calc.death) }}><Icon name="death" alt={t('death')} />{fmtPct(lang, calc.death)}</span>
         <span className="minor" title={`${t('wound')} / ${t('terror')}`}>{t('wound')} {fmtPct(lang, calc.wound)} · {t('terror')} {fmtPct(lang, calc.terror)}</span>
       </div>
-      {c.statuses.length > 0 && (
+      {c.statuses.length + passive.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
           {c.statuses.map((s) => (
             // later days: only what the plan can give (survival statuses, hooked, hangover, ghoul, the Bassin's bath) can be
@@ -351,11 +355,12 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
               ? <StatusChip key={s} id={s} />
               : <StatusChip key={s} id={s} payload={{ kind: 'status', status: s, from: { citizenId: c.id } }} onRemove={() => dispatch({ type: 'removeStatus', citizenId: c.id, status: s })} />
           ))}
+          {passive.map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
         </div>
       )}
       <div className="items-box" aria-label={t('items')}>
-        {Object.keys(w.items).length === 0 && <span className="empty">{t('noItems')}</span>}
-        {sortCarried(w.items, plan).map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
+        {equipment.length === 0 && <span className="empty">{t('noItems')}</span>}
+        {equipment.map(([it, n]) => <CardItem key={it.id} plan={plan} citizenId={c.id} itemId={it.id} count={n} />)}
       </div>
       <div className="slots-left">
         {free === 0 ? t('refuse_slots') : t(free === 1 ? 'slotsFreeOne' : 'slotsFree', { n: free, total: slots })}
@@ -380,7 +385,7 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
   const fate = itemOutcome(it, plan.town);
   return (
     <span
-      className={`it ${it.heavy ? 'heavy' : ''} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      className={`it ${it.heavy ? 'heavy' : ''} ${bankable(itemId) ? '' : 'passive'} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
       title={`${L(it.label)}${it.heavy ? ` · ${t('heavyOne')}` : ''} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
       // right click: one back to the bank
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } }); }}
