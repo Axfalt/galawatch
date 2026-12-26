@@ -34,7 +34,7 @@ describe('forum post', () => {
     const detail = fold('Ana'), bob = fold('Bob');
     expect(detail).toMatch(/^:guard: \[i]Gardien · 1 veille\[\/i]$/m);
     expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
-    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, Bouclier antiémeute[/i]');
+    expect(detail).toContain(':arrowright: [i]États : :item_vodka: Ivre, :guard: Bouclier antiémeute[/i]');
     expect(detail).not.toMatch(/^\[\*].*Bouclier/m);
     expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
@@ -56,7 +56,7 @@ describe('forum post', () => {
     expect([1, 2, 3].map((n) => e(`watergun_${n}_#00`))).toEqual(Array(3).fill(':item_watergun_empty:'));
     expect(e('pilegun_#00')).toBe(':item_pilegun_empty:');
     expect(['watergun_opt_1_#00', 'pilegun_up_#00'].map(e)).toEqual([null, null]);
-    expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual(Array(5).fill(null));
+    expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00'].map(e)).toEqual(Array(4).fill(null));
   });
 
   it('flags what goes wrong as [bad]: coverage short, defense missing', () => {

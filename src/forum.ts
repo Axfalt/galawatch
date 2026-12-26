@@ -22,9 +22,9 @@ const STATUS_EMOTE: Record<string, string> = {
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
-/** Items without an emote of their own that borrow one: the forum's rucksack, or the emote of the weapon's empty version. */
+/** Items without an emote of their own that borrow one: the forum's rucksack, the guardian's shield, or the emote of the weapon's empty version. */
 const BORROWED: Record<string, string> = {
-  bag: ':bag:',
+  bag: ':bag:', shield: ':guard:',
   lpoint1: ':item_lpoint:', lpoint2: ':item_lpoint:', lpoint3: ':item_lpoint:', lpoint4: ':item_lpoint:',
   watergun_1: ':item_watergun_empty:', watergun_2: ':item_watergun_empty:', watergun_3: ':item_watergun_empty:',
   pilegun: ':item_pilegun_empty:',
@@ -85,7 +85,7 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       const items = Object.entries(w.items).flatMap(([id, n]) => { const it = ITEMS.get(id); return it ? [{ it, n }] : []; })
         .sort((a, b) => Number(b.it.heavy) - Number(a.it.heavy));
       // the guardian's shield comes with the job: told with the states, not as equipment handed out
-      const sts = [...c.statuses.map((s) => { const st = STATUSES.get(s); return st && `${STATUS_EMOTE[s] ? `${STATUS_EMOTE[s]} ` : ''}${L(st.label)}`; }), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => L(it.label))].filter(Boolean);
+      const sts = [...c.statuses.map((s) => { const st = STATUSES.get(s); return st && `${STATUS_EMOTE[s] ? `${STATUS_EMOTE[s]} ` : ''}${L(st.label)}`; }), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => `${emoteOf(it) ? `${emoteOf(it)} ` : ''}${L(it.label)}`)].filter(Boolean);
       if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
       for (const { it, n } of items.filter((x) => bankable(x.it.id))) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
