@@ -42,10 +42,10 @@ describe('forum post', () => {
     expect(detail).not.toMatch(/\+\d+ :def:/);
   });
 
-  it('gives an item its own emote, :bag: to the bags, none to the others', () => {
+  it('gives an item its own emote, :bag: to the extra bag, none to the others', () => {
     const e = (id: string) => emoteOf(ITEMS.get(id)!);
-    expect(['bed_#00', 'bag_#00', 'bagxl_#00'].map(e)).toEqual([':item_bed:', ':bag:', ':bag:']);
-    expect(['cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual([null, null, null, null]);
+    expect(['bed_#00', 'bag_#00'].map(e)).toEqual([':item_bed:', ':bag:']);
+    expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual(Array(5).fill(null));
   });
 
   it('flags what goes wrong as [bad]: coverage short, defense missing', () => {
