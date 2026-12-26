@@ -43,9 +43,10 @@ describe('forum post', () => {
     expect(detail).not.toMatch(/\+\d+ :def:/);
   });
 
-  it('gives an item its own emote, :bag: to the extra bag, none to the others', () => {
+  it('gives an item its own emote, :bag: to the extra bag, one for all laser pointers, none to the others', () => {
     const e = (id: string) => emoteOf(ITEMS.get(id)!);
     expect(['bed_#00', 'bag_#00'].map(e)).toEqual([':item_bed:', ':bag:']);
+    expect([1, 2, 3, 4].map((n) => e(`lpoint${n}_#00`))).toEqual(Array(4).fill(':item_lpoint:'));
     expect(['bagxl_#00', 'cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual(Array(5).fill(null));
   });
 

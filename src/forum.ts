@@ -12,9 +12,12 @@ const JOB_EMOTE: Record<string, string> = {
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
-/** An item's forum emote: its own (`:item_<icon>:`), or :bag: for the extra bag. None for the others (larger bag, Caddie and belt included). */
+/**
+ * An item's forum emote: its own (`:item_<icon>:`), or :bag: for the extra bag, and the
+ * laser pointer's whatever its charges. None for the others (larger bag, Caddie and belt included).
+ */
 export const emoteOf = (it: ItemProto): string | null =>
-  it.emote ? `:item_${it.icon}:` : it.icon === 'bag' ? ':bag:' : null;
+  it.emote ? `:item_${it.icon}:` : it.icon === 'bag' ? ':bag:' : /^lpoint\d$/.test(it.icon) ? ':item_lpoint:' : null;
 
 /**
  * The post: the night in figures (attack, defenses, coverage, deaths), then a fold per watcher, titled with their name: job,
