@@ -383,18 +383,14 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
   const drag = useDrag({ kind: 'item', itemId, from: { kind: 'watcher', citizenId } });
   const d = itemDefense(it, plan.town);
   const fate = itemOutcome(it, plan.town);
-  // the guardian's shield, among the states: named, with a cross, like them
-  const passive = !bankable(itemId);
-  const remove = () => dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } });
   return (
     <span
-      className={`it ${it.heavy ? 'heavy' : ''} ${passive ? 'passive' : ''} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
+      className={`it ${it.heavy ? 'heavy' : ''} ${bankable(itemId) ? '' : 'passive'} ${drag.active ? 'is-dragged' : ''}`} {...drag.props}
       title={`${L(it.label)}${it.heavy ? ` · ${t('heavyOne')}` : ''} · ${t(`fate_${fate === 'kept' ? 'intact' : fate}`)} · ${t('rightClickRemove')}`}
       // right click: one back to the bank
-      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); remove(); }}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'moveItem', itemId, from: { kind: 'watcher', citizenId }, to: { kind: 'bank' } }); }}
     >
       <img className="icon" src={img.item(it)} alt="" />
-      {passive && <span>{L(it.label)}</span>}
       {count > 1 && <span>×{count}</span>}
       {d !== 0 && <span>{fmtSigned(d * count)}</span>}
       {it.survival !== 0 && <span style={{ color: 'var(--ok)' }}>{fmtSigned(-(it.stack ? it.survival * count : it.survival))}%</span>}
@@ -405,9 +401,6 @@ function CardItem({ plan, citizenId, itemId, count }: { plan: Plan; citizenId: s
           {/* worn: and what it becomes (a burnt-out torch…) */}
           {fate === 'worn' && <WornInto it={it} />}
         </span>
-      )}
-      {passive && (
-        <button type="button" className="gw-x" aria-label={`${t('remove')} ${L(it.label)}`} onClick={(e) => { e.stopPropagation(); remove(); }}>✕</button>
       )}
     </span>
   );
