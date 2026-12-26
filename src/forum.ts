@@ -60,7 +60,7 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       if (i) out.push('');
       const job = PROFESSIONS.get(c.profession);
       out.push(`${JOB_EMOTE[c.profession] ?? ':human:'} [b]${c.name}[/b] [i]· ${job ? `${L(job.label)} · ` : ''}${watchesLabel(t, c.pastWatches)}[/i]`);
-      out.push(`[*] :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${town.trebuchet ? '—' : pct(calc.terror)}`);
+      out.push(`[*] :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${pct(calc.terror)}`);
       const sts = c.statuses.map((s) => STATUSES.get(s)?.label[lang]).filter(Boolean);
       if (sts.length) out.push(`[*] [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
       const items = Object.entries(w.items).flatMap(([id, n]) => { const it = ITEMS.get(id); return it ? [{ it, n }] : []; })

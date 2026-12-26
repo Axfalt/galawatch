@@ -149,7 +149,7 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
               </button>
             )}
             <span className="st">
-              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '—'} · {num(tot.expectedDeaths)}<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
+              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '-'} · {num(tot.expectedDeaths)}<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
             </span>
             {list.length > 1 && (
               <button type="button" className="gw-x" aria-label={`${t('scenarioDelete')} : ${s.name}`} title={t('scenarioDelete')}
@@ -188,7 +188,7 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
       </div>
       <div className="tile">
         <div className="lbl">{t('sumCoverage')}</div>
-        <div className="val" style={{ color: covColor }}>{totals.need ? fmtPct(lang, cov) : '—'}{preview && totals.need ? ghost(cov, Math.round(preview.coverage * 100), (x) => fmtPct(lang, x)) : null}</div>
+        <div className="val" style={{ color: covColor }}>{totals.need ? fmtPct(lang, cov) : '-'}{preview && totals.need ? ghost(cov, Math.round(preview.coverage * 100), (x) => fmtPct(lang, x)) : null}</div>
         <div className="bar"><span style={{ width: `${Math.min(100, cov)}%`, background: covColor }} /></div>
       </div>
       <div className="tile">
@@ -340,7 +340,7 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       <div className="stats">
         <span title={t('defense')}><Icon name="small_def" alt={t('defense')} />{calc.def}</span>
         <span title={t('death')} style={{ color: riskColor(calc.death) }}><Icon name="death" alt={t('death')} />{fmtPct(lang, calc.death)}</span>
-        <span className="minor" title={`${t('wound')} / ${t('terror')}`}>{t('wound')} {fmtPct(lang, calc.wound)} · {t('terror')} {plan.town.trebuchet ? '—' : fmtPct(lang, calc.terror)}</span>
+        <span className="minor" title={`${t('wound')} / ${t('terror')}`}>{t('wound')} {fmtPct(lang, calc.wound)} · {t('terror')} {fmtPct(lang, calc.terror)}</span>
       </div>
       {c.statuses.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>

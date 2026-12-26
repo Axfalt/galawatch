@@ -51,7 +51,7 @@ export function Breakdown({ plan, citizenId, onClose }: { plan: Plan; citizenId:
 
       <h3 style={{ margin: '14px 0 4px' }}>{t('bdWoundTerror')}</h3>
       <table className="calc"><tbody>
-        <tr><td>{t('wound')} / {t('terror')} ({t('bdShown')})</td><td className="v">{p(calc.wound)} / {plan.town.trebuchet ? '—' : p(calc.terror)}</td></tr>
+        <tr><td>{t('wound')} / {t('terror')} ({t('bdShown')})</td><td className="v">{p(calc.wound)} / {p(calc.terror)}</td></tr>
         <tr><td>{t('bdReal')}</td><td className="v">{p(calc.woundReal)} / {p(calc.terrorReal)}</td></tr>
       </tbody></table>
 

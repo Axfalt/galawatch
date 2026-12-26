@@ -42,7 +42,7 @@ function StockRow({ icon, name, stock, onSet, need, title, foot }: {
         <button type="button" className="gw-btn small" aria-label={`+ ${name}`} onClick={() => onSet(stock + 1)}>+</button>
       </span>
       <span className="need" title={title}>
-        {need > 0 ? <>−{need} → <b style={{ color: left < 0 ? 'var(--bad)' : left === 0 ? 'var(--warn)' : 'var(--ok)' }}>{left}</b></> : <span className="muted">—</span>}
+        {need > 0 ? <>−{need} → <b style={{ color: left < 0 ? 'var(--bad)' : left === 0 ? 'var(--warn)' : 'var(--ok)' }}>{left}</b></> : <span className="muted">-</span>}
       </span>
       {foot && <span className="nights" style={{ color: left < 0 ? 'var(--bad)' : 'var(--strip-text)' }}>{foot}</span>}
     </div>
