@@ -344,7 +344,8 @@ function WatcherCard({ plan, citizen: c, watcher: w, totals, future, onDetails, 
       <div className="stats">
         <span title={t('defense')}><Icon name="small_def" alt={t('defense')} />{calc.def}</span>
         <span title={t('death')} style={{ color: riskColor(calc.death) }}><Icon name="death" alt={t('death')} />{fmtPct(lang, calc.death)}</span>
-        <span className="minor" title={`${t('wound')} / ${t('terror')}`}>{t('wound')} {fmtPct(lang, calc.wound)} · {t('terror')} {fmtPct(lang, calc.terror)}</span>
+        <span className="minor" title={t('wound')}><img className="icon" src={img.status('wound1')} alt={t('wound')} />{fmtPct(lang, calc.wound)}</span>
+        <span className="minor" title={t('terror')}><img className="icon" src={img.status('terror')} alt={t('terror')} />{fmtPct(lang, calc.terror)}</span>
       </div>
       {c.statuses.length + passive.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
