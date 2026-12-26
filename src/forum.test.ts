@@ -26,6 +26,7 @@ describe('forum post', () => {
   it('sums up the night', () => {
     expect(post).toContain('[big][b]:guard: Veille du jour 3 · Gala[/b][/big]');
     expect(post).toContain(':zhead: Attaque estimée : [b]280–300[/b]');
+    expect(post).toMatch(/:death: Au moins un mort : \[b]\d+(,\d)?\s%\[\/b] \[i]\(\d,\d\d en moyenne\)\[\/i]/);
     expect(post).toContain('{hr}\n\n[b]:human: Veilleurs de la nuit (2/20)[/b]:\n[collapse=Ana]\n');
   });
 

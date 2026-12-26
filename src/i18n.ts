@@ -91,7 +91,9 @@ const fr = {
   sumNeed: 'Zombies à arrêter',
   sumWatch: 'Défense de la veille',
   sumCoverage: 'Couverture',
-  sumDeaths: 'Morts attendues',
+  sumDeaths: 'Au moins un mort',
+  deathsAvg: '{n} en moyenne',
+  deathsHint: 'Chance qu’au moins un veilleur meure · en moyenne : {n} mort(s)',
   sumWatchers: 'Veilleurs',
   noNeed: 'La ville tient seule',
   // roster
@@ -335,7 +337,7 @@ const fr = {
   planEmptyTitle: 'Nouveau plan sans veille ni construction prévue (états de ce soir gardés)',
   planDelete: 'Supprimer le plan',
   planDeleteConfirm: 'Supprimer le plan « {name} » ?',
-  planFigures: 'Sur les jours affichés : défense totale apportée par la veille · chance de mort totale (somme de celles de chaque veilleur)',
+  planFigures: 'Sur les jours affichés : défense totale apportée par la veille · chance qu’au moins un veilleur meure (et nombre moyen de morts)',
   planOf: 'Plan',
   seasonRangeTitle: 'Période du plan de veille',
   seasonFrom: 'Du jour',
@@ -499,7 +501,9 @@ const en: Record<Key, string> = {
   sumNeed: 'Zombies to stop',
   sumWatch: 'Watch defense',
   sumCoverage: 'Coverage',
-  sumDeaths: 'Expected deaths',
+  sumDeaths: 'At least one death',
+  deathsAvg: '{n} on average',
+  deathsHint: 'Chance that at least one watcher dies · on average: {n} death(s)',
   sumWatchers: 'Watchers',
   noNeed: 'The town holds on its own',
   citizens: 'Available citizens',
@@ -732,7 +736,7 @@ const en: Record<Key, string> = {
   planEmptyTitle: "New plan with no watch or planned building (tonight's statuses kept)",
   planDelete: 'Delete the plan',
   planDeleteConfirm: 'Delete the plan “{name}”?',
-  planFigures: 'Over the shown days: total defense from the watch · total death chance (sum of every watcher’s)',
+  planFigures: 'Over the shown days: total defense from the watch · chance that at least one watcher dies (and average number of deaths)',
   planOf: 'Plan',
   seasonRangeTitle: 'Watch plan period',
   seasonFrom: 'From day',
@@ -823,6 +827,13 @@ export const useI18n = () => useContext(LangContext);
 
 /** "12 %" in French, "12%" in English */
 export const fmtPct = (lang: Lang, n: number) => (lang === 'fr' ? `${n} %` : `${n}%`);
+/** A chance (0 to 1) in %, one decimal; never rounded up to 100 % unless certain. */
+export const fmtChance = (lang: Lang, p: number) => {
+  const n = p >= 1 ? 100 : Math.min(99.9, Math.round(p * 1000) / 10);
+  return fmtPct(lang, n).replace('.', lang === 'fr' ? ',' : '.');
+};
+/** An average number of deaths, two decimals. */
+export const fmtDeaths = (lang: Lang, n: number) => n.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
 /** "3 veilles" / "1 veille" */
 export const watchesLabel = (t: T, n: number) => `${n} ${n === 1 ? t('watchOne') : t('watchesDone')}`;
 

@@ -16,6 +16,13 @@ const cit = (o: Partial<Citizen> = {}): Citizen => ({
 const item = (id: string) => ITEMS.get(id)!;
 
 describe('death chance', () => {
+  it('gives the chance of at least one death apart from the average number of deaths', () => {
+    const of = (citizens: Citizen[]) => computeWatch({ version: 1, town: town(), citizens, bank: {}, season: {}, watch: citizens.map((c) => ({ citizenId: c.id, items: {} })) });
+    const two = of([cit(), cit({ id: 'b', pastWatches: 3 })]); // 8 % and 17 %
+    expect(two.expectedDeaths).toBeCloseTo(0.25);
+    expect(two.anyDeath).toBeCloseTo(1 - 0.92 * 0.83);
+    expect(of([]).anyDeath).toBe(0);
+  });
   it('follows the fatigue table', () => {
     expect(computeWatcher(cit(), {}, town()).death).toBe(8);
     expect(computeWatcher(cit({ pastWatches: 3 }), {}, town()).death).toBe(17);

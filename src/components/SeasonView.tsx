@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { BUILDINGS, GAME, ITEMS, RESOURCES, STATUSES, img, type ItemProto } from '../data/game';
-import { fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
+import { fmtChance, fmtDeaths, fmtPct, fmtSigned, useI18n, watchesLabel, type Key } from '../i18n';
 import {
   BATH, BUILD_STEP, BUILD_STEPS, SEASON_MAX_DAYS, attackRange, currentDay, unknownAttack, isBuilt, type BuildStep, bankLeft, bankable, canCarry, personalRefusal, carriedOf, drawRoom, computeWatch, computeWatcher, dayStates, planForDay, projectSeason,
   reserveAt, seasonDays, STATE_STATUSES, statusRefusal, watchKey, type DayState, type SeasonCell,
@@ -312,7 +312,6 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
     return { d, town: v.town, tot: computeWatch(v), own: d <= today ? null : plan.dayTown?.[d] };
   });
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
-  const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   const row = (label: string, icon: string | null, cell: (p: (typeof per)[number]) => ReactNode, cls = '') => (
     <tr className={`tot ${cls}`}>
       <th scope="row" className="who"><span className="who-box">{icon && <Icon name={icon} />}{label}</span></th>
@@ -361,7 +360,9 @@ function DayTotals({ plan, days, dispatch }: { plan: Plan; days: number[]; dispa
         );
       })}
       {row(t('sumWatchers'), 'small_human', (p) => <>{p.tot.count}<small>/{p.tot.cap}</small></>)}
-      {row(t('sumDeaths'), 'death', (p) => deaths(p.tot.expectedDeaths))}
+      {row(t('sumDeaths'), 'death', (p) => (
+        <span title={t('deathsHint', { n: fmtDeaths(lang, p.tot.expectedDeaths) })}>{fmtChance(lang, p.tot.anyDeath)} <small>({fmtDeaths(lang, p.tot.expectedDeaths)})</small></span>
+      ))}
     </tbody>
   );
 }
@@ -1057,15 +1058,16 @@ export function SeasonRange({ plan, dispatch }: { plan: Plan; dispatch: (a: Acti
   );
 }
 
-/** A plan over the shown days: the watch defense it provides and its death chance, both summed over every watch. */
+/** A plan over the shown days: the watch defense it provides (summed), the chance that at least one watcher dies, and the average number of deaths. */
 function planFigures(p: Plan, days: number[]) {
-  let def = 0, death = 0;
+  let def = 0, deaths = 0, allSurvive = 1;
   for (const d of days) {
     const tot = computeWatch(planForDay(p, d));
     def += tot.total;
-    death += tot.expectedDeaths * 100;
+    deaths += tot.expectedDeaths;
+    allSurvive *= 1 - tot.anyDeath;
   }
-  return { def, death };
+  return { def, deaths, anyDeath: 1 - allSurvive };
 }
 
 /**
@@ -1102,7 +1104,7 @@ function PlanBar({ file, days, dispatch }: { file: TownFile; days: number[]; dis
               </button>
             )}
             <span className="st" title={t('planFigures')}>
-              {f.def.toLocaleString(lang)}<Icon name="small_def" alt={t('defense')} /> · {fmtPct(lang, Math.round(f.death * 10) / 10)}<Icon name="death" alt={t('death')} />
+              {f.def.toLocaleString(lang)}<Icon name="small_def" alt={t('defense')} /> · {fmtChance(lang, f.anyDeath)} ({fmtDeaths(lang, f.deaths)})<Icon name="death" alt={t('death')} />
             </span>
             {file.plans.length > 1 && (
               <button type="button" className="gw-x" aria-label={`${t('planDelete')} : ${p.name}`} title={t('planDelete')}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ITEMS, RESOURCES, STATUSES, img } from '../data/game';
-import { fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
+import { fmtChance, fmtDeaths, fmtPct, fmtSigned, useI18n, watchesLabel } from '../i18n';
 import { useDnd, useDrag, useDrop, type Payload, type Resolution } from '../dnd';
 import { BATH, PLAN_STATUSES, SEASON_MAX_DAYS, SURVIVAL_STATUSES, statusRefusal, fullTownDef, bankLeft, bankable, canCarry, carrySlots, usedSlots, personalRefusal, computeWatch, computeWatcher, fitWatch, itemDefense, itemOutcome, type WatchTotals } from '../engine/rules';
 import type { Citizen, Plan, Watcher } from '../engine/types';
@@ -122,7 +122,6 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
     const used = new Set(list.map((s) => s.name));
     for (let i = 0; ; i++) { const n = t('scenarioName', { x: letter(i) }); if (!used.has(n)) return n; }
   };
-  const num = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="scenbar" role="tablist" aria-label={t('scenarios')}>
       <span className="lbl" title={t('scenarioHint')}>{t('scenarios')}</span>
@@ -148,8 +147,8 @@ function ScenarioBar({ plan, totals, dispatch }: { plan: Plan; totals: WatchTota
                 {s.name}
               </button>
             )}
-            <span className="st">
-              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '-'} · {num(tot.expectedDeaths)}<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
+            <span className="st" title={t('deathsHint', { n: fmtDeaths(lang, tot.expectedDeaths) })}>
+              {tot.total} {lang === 'fr' ? 'déf' : 'def'} · {tot.need ? fmtPct(lang, cov) : '-'} · {fmtChance(lang, tot.anyDeath)} ({fmtDeaths(lang, tot.expectedDeaths)})<Icon name="death" alt={t('sumDeaths')} /> · {tot.count}<Icon name="small_human" alt={t('sumWatchers')} />
             </span>
             {list.length > 1 && (
               <button type="button" className="gw-x" aria-label={`${t('scenarioDelete')} : ${s.name}`} title={t('scenarioDelete')}
@@ -172,7 +171,6 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
   const covColor = totals.need === 0 || cov >= 100 ? 'var(--ok)' : cov >= 85 ? 'var(--warn)' : 'var(--bad)';
   const ghost = (a: number, b: number | undefined, fmt = (x: number) => String(x)) =>
     b !== undefined && b !== a ? <span className="ghost">→ {fmt(b)}</span> : null;
-  const deaths = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   return (
     <div className="tiles" aria-live="polite">
       <div className="tile"><div className="lbl"><Icon name="small_zombie" />{t('sumAttack')}</div><div className="val">{town.attackMin === town.attackMax ? town.attackMax : `${town.attackMin}–${town.attackMax}`}</div></div>
@@ -191,9 +189,10 @@ function Summary({ plan, totals, preview }: { plan: Plan; totals: WatchTotals; p
         <div className="val" style={{ color: covColor }}>{totals.need ? fmtPct(lang, cov) : '-'}{preview && totals.need ? ghost(cov, Math.round(preview.coverage * 100), (x) => fmtPct(lang, x)) : null}</div>
         <div className="bar"><span style={{ width: `${Math.min(100, cov)}%`, background: covColor }} /></div>
       </div>
-      <div className="tile">
+      <div className="tile" title={t('deathsHint', { n: fmtDeaths(lang, totals.expectedDeaths) })}>
         <div className="lbl"><Icon name="death" />{t('sumDeaths')}</div>
-        <div className="val">{deaths(totals.expectedDeaths)}{preview ? ghost(Number(deaths(totals.expectedDeaths).replace(',', '.')), Number(preview.expectedDeaths.toFixed(2)), (x) => deaths(x)) : null}<small>{totals.count} {t('sumWatchers').toLowerCase()}</small></div>
+        <div className="val">{fmtChance(lang, totals.anyDeath)}{preview && fmtChance(lang, preview.anyDeath) !== fmtChance(lang, totals.anyDeath) ? <span className="ghost">→ {fmtChance(lang, preview.anyDeath)}</span> : null}
+          <small>{t('deathsAvg', { n: fmtDeaths(lang, totals.expectedDeaths) })} · {totals.count} {t('sumWatchers').toLowerCase()}</small></div>
       </div>
     </div>
   );

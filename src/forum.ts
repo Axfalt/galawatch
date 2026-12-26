@@ -1,6 +1,6 @@
 // Tonight's watch as a MyHordes forum post (Twino markup), to paste on the town forum (FV).
 import { ITEMS, PROFESSIONS, STATUSES, type ItemProto, type Lang } from './data/game';
-import { fmtPct, watchesLabel, type T } from './i18n';
+import { fmtChance, fmtDeaths, fmtPct, watchesLabel, type T } from './i18n';
 import { bankable, computeWatch, fullTownDef } from './engine/rules';
 import type { Plan } from './engine/types';
 
@@ -47,7 +47,6 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
   const { town } = plan;
   const tot = computeWatch(plan);
   const byId = new Map(plan.citizens.map((c) => [c.id, c]));
-  const dec = (x: number) => x.toFixed(2).replace('.', lang === 'fr' ? ',' : '.');
   const pct = (x: number) => fmtPct(lang, x);
   const bad = (s: string) => `[bad]${s}[/bad]`;
   const risk = (d: number) => (d > RISKY ? bad(`[b]${pct(d)}[/b]`) : `[b]${pct(d)}[/b]`);
@@ -66,7 +65,7 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
   } else {
     out.push(`:done: [b]${t('fvNoNeed')}[/b] · ${t('sumWatch')} : [b]${tot.total}[/b]`);
   }
-  out.push(`:death: ${t('sumDeaths')} : [b]${dec(tot.expectedDeaths)}[/b]`);
+  out.push(`:death: ${t('sumDeaths')} : [b]${fmtChance(lang, tot.anyDeath)}[/b] [i](${t('deathsAvg', { n: fmtDeaths(lang, tot.expectedDeaths) })})[/i]`);
   out.push('{hr}');
 
   // ---- the watchers, a fold each: figures, states and items (bulky ones in bold, first)
