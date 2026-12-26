@@ -1,7 +1,7 @@
 // Tonight's watch as a MyHordes forum post (Twino markup), to paste on the town forum (FV).
 import { ITEMS, PROFESSIONS, STATUSES, type ItemProto, type Lang } from './data/game';
 import { fmtPct, watchesLabel, type T } from './i18n';
-import { computeWatch, fullTownDef } from './engine/rules';
+import { bankable, computeWatch, fullTownDef } from './engine/rules';
 import type { Plan } from './engine/types';
 
 /** The job emote of each profession (always available on the forum); none for the undecided. */
@@ -65,11 +65,12 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
       const job = PROFESSIONS.get(c.profession);
       out.push(`${JOB_EMOTE[c.profession] ?? ':human:'} [i]${job ? `${L(job.label)} · ` : ''}${watchesLabel(t, c.pastWatches)}[/i]`);
       out.push(`:arrowright: :def: [b]${calc.def}[/b] · :death: ${risk(calc.death)} · :wound: ${pct(calc.wound)} · :horror: ${pct(calc.terror)}`);
-      const sts = c.statuses.map((s) => STATUSES.get(s)?.label[lang]).filter(Boolean);
-      if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
       const items = Object.entries(w.items).flatMap(([id, n]) => { const it = ITEMS.get(id); return it ? [{ it, n }] : []; })
         .sort((a, b) => Number(b.it.heavy) - Number(a.it.heavy));
-      for (const { it, n } of items) {
+      // the guardian's shield comes with the job: told with the states, not as equipment handed out
+      const sts = [...c.statuses.map((s) => STATUSES.get(s)?.label[lang]), ...items.filter(({ it }) => !bankable(it.id)).map(({ it }) => L(it.label))].filter(Boolean);
+      if (sts.length) out.push(`:arrowright: [i]${t('fvStatuses')} : ${sts.join(', ')}[/i]`);
+      for (const { it, n } of items.filter((x) => bankable(x.it.id))) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
         out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it) ? `${emoteOf(it)} ` : ''}${name}`);
       }
