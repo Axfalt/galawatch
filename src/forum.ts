@@ -12,25 +12,17 @@ const JOB_EMOTE: Record<string, string> = {
 /** Above this death chance (%), a watcher's risk is shown as a warning (the app's orange/red). */
 const RISKY = 20;
 
-/**
- * Items without an emote of their own: the closest one everybody can use (no emote to unlock), by icon name, its
- * number of charges left out.
- */
-const CLOSE_EMOTE: Record<string, string> = {
-  shield: ':guard:', coffee: ':ap:', renne: ':xmas:',
-  water_can: ':water:', watergun: ':water:', watergun_opt: ':water:', kalach: ':water:', jerrygun: ':water:', bgrenade: ':item_grenade:',
-  knife: ':item_small_knife:', swiss_knife: ':item_small_knife:', cutter: ':item_small_knife:',
-  chair: ':item_chair_basic:', home_box_xl: ':item_home_box:', dish: ':item_dish_tasty:', undef: ':item_meat:',
-};
+/** The two bags: no item emote, but the forum has a rucksack. */
+const BAGS = ['bag', 'bagxl'];
 
-/** An item's forum emote: its own (`:item_<icon>:`), the bag's for what extends the rucksack, a close one, else defense (a warning when it lowers it). */
-export const emoteOf = (it: ItemProto): string =>
-  it.emote ? `:item_${it.icon}:` : it.bag ? ':bag:' : CLOSE_EMOTE[it.icon.replace(/_?\d+$/, '')] ?? (it.def < 0 ? ':warning:' : ':def:');
+/** An item's forum emote: its own (`:item_<icon>:`), or :bag: for a bag. None for the others (Caddie and belt included). */
+export const emoteOf = (it: ItemProto): string | null =>
+  it.emote ? `:item_${it.icon}:` : BAGS.includes(it.icon) ? ':bag:' : null;
 
 /**
  * The post: the night in figures (attack, defenses, coverage, deaths), then the watchers folded in one part: each one's
  * figures and states on :arrowright: lines, then the items as a list. `plan` is the day's view (the watch shown). Items
- * show with a forum emote, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
+ * show with their forum emote when there is one, bulky ones in bold; warnings (coverage short, defense missing, high risk) as [bad].
  */
 /** `link`: the town's share link (GalaWatch opens on this town and watch). */
 export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
@@ -79,7 +71,7 @@ export function forumPost(plan: Plan, t: T, lang: Lang, link: string): string {
         .sort((a, b) => Number(b.it.heavy) - Number(a.it.heavy));
       for (const { it, n } of items) {
         const name = it.heavy ? `[b]${L(it.label)}[/b]` : L(it.label);
-        out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it)} ${name}`);
+        out.push(`[*] ${n > 1 ? `${n}× ` : ''}${emoteOf(it) ? `${emoteOf(it)} ` : ''}${name}`);
       }
     });
     out.push('[/collapse]');

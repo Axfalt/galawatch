@@ -34,7 +34,7 @@ describe('forum post', () => {
     expect(detail).toMatch(/^:guard: \[b]Ana\[\/b] \[i]· Gardien · 1 veille\[\/i]$/m);
     expect(detail).toMatch(/^:arrowright: :def: \[b]\d+\[\/b] · :death: \[b]\d+\s%\[\/b] · :wound: \d+\s% · :horror: \d+\s%$/m);
     expect(detail).toContain(':arrowright: [i]États : Ivre[/i]');
-    expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] :def: Torche\n/);
+    expect(detail).toMatch(/\[\*] :item_cutcut: Coupe-Coupe\n\[\*] Torche\n/);
     // the bed is bulky and has an emote; it comes before the rest of Bob's items
     expect(detail).toContain(':human: [b]Bob[/b]');
     expect(detail).toContain('[*] 2× :item_bed: [b]Matelas[/b]');
@@ -42,13 +42,10 @@ describe('forum post', () => {
     expect(detail).not.toMatch(/\+\d+ :def:/);
   });
 
-  it('gives every item an emote: its own, the bag, or a close one that exists', () => {
+  it('gives an item its own emote, :bag: to the bags, none to the others', () => {
     const e = (id: string) => emoteOf(ITEMS.get(id)!);
-    expect(['bag_#00', 'bagxl_#00', 'cart_#00', 'pocket_belt_#00'].map(e)).toEqual(Array(4).fill(':bag:'));
-    expect(e('watergun_opt_5_#00')).toBe(':water:');
-    const own = new Set([...ITEMS.values()].filter((i) => i.emote).map((i) => `:item_${i.icon}:`));
-    const free = [':bag:', ':guard:', ':ap:', ':xmas:', ':water:', ':def:', ':warning:'];
-    for (const i of ITEMS.values()) expect(own.has(emoteOf(i)) || free.includes(emoteOf(i)), i.id).toBe(true);
+    expect(['bed_#00', 'bag_#00', 'bagxl_#00'].map(e)).toEqual([':item_bed:', ':bag:', ':bag:']);
+    expect(['cart_#00', 'pocket_belt_#00', 'torch_#00', 'shield_#00'].map(e)).toEqual([null, null, null, null]);
   });
 
   it('flags what goes wrong as [bad]: coverage short, defense missing', () => {
